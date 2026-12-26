@@ -46,6 +46,8 @@ var dolly := 0.0
 var ink := SubViewport.new()
 var laundry := SubViewport.new()
 var projection := Sprite2D.new()
+var penumbra := Sprite2D.new()
+var scattering := ShaderMaterial.new()
 var navigation := Label.new()
 var voyage_time := 0.0
 var margin := Vector2.ZERO
@@ -85,6 +87,10 @@ func _ready() -> void:
 	add_child(laundry)
 	projection.centered = false
 	projection.texture = laundry.get_texture()
+	scattering.shader = preload("res://cloth/seams.gdshader")
+	scattering.set_shader_parameter("whale",whale)
+	penumbra.material = scattering
+	add_child(penumbra)
 	add_child(projection)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -204,6 +210,8 @@ func _frame(dt: float) -> void:
 	lift = move_toward(lift, 1.0 if looking or dolly > 0.17 else 0.0, dt * (1.12 if looking else 2.6))
 	if lift>0.0 or dolly>0.0:
 		projection.position.y = -(786.0+margin.y)*smoothstep(0,1,lift)
+		if lift>=1.:
+			penumbra.hide()
 		hud.modulate.a = 1.0 - smoothstep(0,0.51,lift)
 		if lift > 0.0:
 			var aim := (pointer-Vector2(800,450)).clamp(Vector2(-800,-450),Vector2(800,450))
@@ -434,8 +442,42 @@ func _swim() -> void:
 	var opening := smoothstep(12.,104.,offsets[2].x-offsets[1].x)
 	for sheet in sheets:
 		sheet.project_whale(bounds,visibility,opening)
+	_cast_between(bounds,visibility,opening,strength)
 	_wake.pose(elapsed if phase == Phase.SURF else -1.,course<0.,strength,ocean)
 	scenery.linen.light_from_below(lerpf(-1.11,-3.91,smoothstep(.75,3.43,elapsed)),backwash)
+
+
+# Leave the real air and the buildings visible through the hems. The
+# translucent projection behind the cotton is limited to two vertical strips.
+func _gap(left: int) -> Vector4:
+	var a: Vector2 = sheets[left].point(Vector2(1.,0.))
+	var b: Vector2 = sheets[left+1].point(Vector2(0.,0.))
+	var c: Vector2 = sheets[left].point(Vector2(1.,1.))
+	var d: Vector2 = sheets[left+1].point(Vector2(0.,1.))
+	return Vector4(minf(a.x,c.x)-54.,maxf(a.y,b.y)-8.,maxf(b.x,d.x)+54.,minf(c.y,d.y)+8.)
+
+
+func _cast_between(bounds: Vector4, opacity: float, opening: float, breach: float) -> void:
+	penumbra.visible = opacity>.001 and lift<1.
+	if not penumbra.visible:
+		return
+	ocean.copy_projection(penumbra)
+	penumbra.position+=margin+projection.position
+	var overlap := 1.
+	if phase==Phase.BRIDGE or phase==Phase.ARRIVAL:
+		overlap = 0.
+	elif phase==Phase.CARRY:
+		# Release the shadow as either corner loses the neighbouring sheet.
+		overlap = smoothstep(0.,26.,_contact_width(kerchief))*smoothstep(0.,.31,elapsed)
+	var top: Vector2 = sheets[3].point(Vector2(.5,0.))
+	var bottom: Vector2 = sheets[3].point(Vector2(.5,1.))
+	scattering.set_shader_parameter("whale_bounds",bounds)
+	scattering.set_shader_parameter("presence",opacity*(1.-.68*breach))
+	scattering.set_shader_parameter("first_gap",_gap(0))
+	scattering.set_shader_parameter("second_gap",_gap(1))
+	scattering.set_shader_parameter("overlap",overlap)
+	scattering.set_shader_parameter("connected",opening)
+	scattering.set_shader_parameter("scarf",Vector2(top.y,bottom.y))
 
 
 func _in_cloth(i: int, at: Vector2) -> bool:
@@ -452,11 +494,15 @@ func _in_cloth(i: int, at: Vector2) -> bool:
 	return at.x >= a.x-28 and at.x <= b.x+28 and at.y >= top.y-27 and at.y <= hem.y+54
 
 
-func _touches_both(center: Vector2) -> bool:
+func _contact_width(center: Vector2) -> float:
 	var v := clampf((center.y-160.0)/498.0,0,1)
 	var left: Vector2 = sheets[1].point(Vector2(1,v))
 	var right: Vector2 = sheets[2].point(Vector2(0,v))
-	return center.x-122 <= left.x+12 and center.x+111 >= right.x-12 and absf(center.y-CROSSING.y)<115
+	return minf(left.x+12.-(center.x-122.),center.x+111.-(right.x-12.))
+
+
+func _touches_both(center: Vector2) -> bool:
+	return _contact_width(center)>=0. and absf(center.y-CROSSING.y)<115
 
 
 func _pick(at: Vector2) -> int:
@@ -594,7 +640,7 @@ func _overlay() -> void:
 	hud.cursor = pointer
 	hud.muted = sound.muted
 	hud.clock = clock
-	hud.curtain = 1.0-smoothstep(0,0.86,elapsed) if phase == Phase.BREEZE else 0
+	hud.curtain = 1.0-smoothstep(0,0.86,elapsed) if phase == Phase.BREEZE and not hud.journey else 0
 	# A gesture earns immediate feedback. Wait before giving away a solution.
 	hud.text_alpha = smoothstep(4.13,4.81,idle) if hold<0 else 1.
 	if phase == Phase.WAIT and elapsed < 2.8:

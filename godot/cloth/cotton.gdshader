@@ -10,12 +10,10 @@ uniform vec3 curl;
 uniform bool kerchief;
 uniform vec2 inside_edges;
 uniform float title_ink = 1.0;
-uniform vec4 whale_bounds;
-uniform float presence;
 uniform vec2 opening;
 uniform sampler2D courtyard : source_color, hint_default_transparent, filter_linear, repeat_disable;
 uniform sampler2D sewing : filter_linear, repeat_disable;
-uniform sampler2D whale : source_color, hint_default_transparent, filter_linear, repeat_disable;
+#include "res://cloth/diffusion.gdshaderinc"
 uniform sampler2D shoal : source_color, hint_default_transparent, filter_linear, repeat_disable;
 uniform vec3 air; // time, wind pressure, top sag
 uniform vec2 tug;
@@ -182,18 +180,15 @@ vec4 whale_ink(vec2 at, vec2 tex, float nap) {
 	vec2 sides = mix(vec2(999.),vec2(tex.x,span.x-tex.x),inside_edges);
 	float dist = min(sides.x,sides.y);
 	if (kerchief) dist = min(dist,min(tex.y,span.y-tex.y));
-	// More light enters the broad opening between the middle and right sheets.
+	// The entire print softens towards a seam, including where the
+	// fabrics overlap. The stitches and the embroidered fish stay sharp.
 	float gap = tex.x < span.x*.5 ? opening.x : opening.y;
-	float feather = kerchief ? 18. : mix(24.,48.,gap);
-	float fog = 1.-smoothstep(0.,feather,dist+(2.+2.4*gap)*nap);
+	float feather = kerchief ? 26. : mix(40.,49.,gap);
+	float fog = 1.-smoothstep(0.,feather,dist+2.2*nap);
 	if (fog > .001) {
-		vec2 d = (1.15+(4.6+2.65*gap)*fog)/whale_bounds.zw;
-		vec4 nearby = texture(whale,uv+vec2(d.x,0.))+texture(whale,uv-vec2(d.x,0.))
-			+texture(whale,uv+vec2(0.,d.y))+texture(whale,uv-vec2(0.,d.y));
-		vec4 corners = texture(whale,uv+d)+texture(whale,uv-d)
-			+texture(whale,uv+vec2(d.x,-d.y))+texture(whale,uv-vec2(d.x,-d.y));
-		ink = mix(ink,(4.*ink+2.*nearby+corners)*.0625,fog);
-		ink *= 1.-mix(.58,.995,gap)*fog;
+		ink = mix(ink,diffuse_whale(uv,4.+13.*fog),fog);
+		ink.rgb = mix(ink.rgb,ink.rgb*.80+vec3(.146,.177,.179)*ink.a,fog);
+		ink *= 1.-.159*fog;
 	}
 	return ink*presence;
 }

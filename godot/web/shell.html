@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>$GODOT_PROJECT_NAME</title>
+$GODOT_HEAD_INCLUDE
+<style>
+html,body{padding:0;margin:0;height:100%;overflow:hidden;background:#11394a;touch-action:none}
+canvas{display:block;outline:0}
+#curtain,#still,#sun,#wash{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#curtain{isolation:isolate;overflow:hidden;color:#fff5d7;transition:opacity .36s ease-in-out}
+#curtain[hidden],#curtain.away{opacity:0}
+#sun{background:radial-gradient(ellipse at 60% 34%,#fffacf 0%,transparent 38%),linear-gradient(#85bde5,#ffceb4 28%,#fff0cc 39%,#72bbbc 39.1%,#24778d 58%,#134966 79%,#12374b)}
+#sun::before{content:"";position:absolute;left:60%;top:30%;width:8.5vmin;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:#fffee2;box-shadow:0 0 8vmin 4vmin #fffbd1b5}
+#coast{position:absolute;top:39%;left:0;width:100%;height:61%;background:linear-gradient(174deg,#90d5cb36,transparent 60%)}
+#ripples{position:absolute;top:0;width:112%;height:93%;left:-6%;opacity:.54;animation:flow 6s ease-in-out infinite alternate}
+#beacon{position:absolute;top:39.1%;left:19%;width:clamp(110px,35vmin,38vw);transform:translate(-46%,-100%)}
+#gulls{position:absolute;top:30%;left:17%;width:clamp(90px,28vmin,31vw);animation:glide 11s ease-in-out infinite alternate;will-change:transform}
+#reflections{position:absolute;left:60%;top:0;width:37%;height:38%;animation:shimmer 3.2s ease-in-out infinite alternate}
+.glint{position:absolute;left:56%;top:13%;width:clamp(14px,3.1vw,56px);height:2px;border-radius:50%;background:#fffadd;box-shadow:0 0 9px 2px #fff5b283;animation:glint 3.3s ease-in-out infinite;will-change:opacity,transform}
+.glint.second{left:63%;top:21%;animation-delay:-1.14s;animation-duration:2.7s}
+.glint.third{left:58%;top:29%;animation-delay:-2.05s;animation-duration:3.7s}
+#swells{position:absolute;top:64%;left:50%;width:min(65vw,78vh,700px);transform:translate(-50%,-50%);--done:0%}
+#swells>svg{display:block;width:100%;overflow:visible}
+#catch{position:absolute;inset:0;clip-path:inset(-20% calc(100% - var(--done)) -20% -3px);transition:clip-path .65s ease-out}
+#tip{position:absolute;top:50%;left:0;width:100%;transform:translate3d(var(--done),0,0);transition:transform .65s ease-out;will-change:transform}
+#minnow{position:absolute;left:-6%;width:13%;animation:swim 1.58s ease-in-out infinite alternate;will-change:transform}
+#minnow svg{display:block;width:100%;overflow:visible}
+#tip .tail{transform-origin:26px 24px;animation:tail .62s ease-in-out infinite alternate}
+/* Only the shoal's position on the route depends on loading. The bubbles
+   use compositor animations even during long WebAssembly turns. */
+.bubble{position:absolute;left:88%;top:44%;width:clamp(6px,1.16vmin,12px);aspect-ratio:1;box-sizing:border-box;border:1.4px solid #fff9df;border-radius:50%;background:radial-gradient(circle at 31% 24%,#fffdf0 0 9%,#e1fff638 15%,transparent 55%);box-shadow:inset -1px -1px 2px #b9faff7d;opacity:0;will-change:transform,opacity;animation:rise 2.65s linear infinite;--drift:1.5em;--height:-4.1em;--bend:.88em;font-size:clamp(11px,1.8vmin,18px)}
+.bubble.b{width:clamp(4px,.72vmin,8px);animation-delay:-2.28s;--drift:1.02em;--height:-3.3em;--bend:1.24em}
+.bubble.c{width:clamp(5px,.93vmin,10px);animation-delay:-1.89s;--drift:2.56em;--height:-4.65em;--bend:.59em}
+.bubble.d{width:clamp(4px,.64vmin,7px);animation-delay:-1.25s;--drift:1.92em;--height:-2.9em;--bend:1.08em}
+@keyframes rise{
+  0%{opacity:0;transform:translate3d(-45%,-45%,0) scale(.18)}
+  7%{opacity:.98;transform:translate3d(.28em,-.48em,0) scale(.62)}
+  26%{opacity:.9;transform:translate3d(var(--bend),calc(var(--height)*.37),0) scale(.86)}
+  48%{opacity:.76;transform:translate3d(calc(var(--drift)*.63),calc(var(--height)*.68),0) scale(1)}
+  65%{opacity:.44;transform:translate3d(var(--drift),calc(var(--height)*.94),0) scale(1.1)}
+  71%,100%{opacity:0;transform:translate3d(var(--drift),var(--height),0) scale(1.33)}
+}
+@keyframes glide{0%{transform:translate3d(-6%,-3%,0)}44%{transform:translate3d(21%,-18%,0)}100%{transform:translate3d(67%,5%,0)}}
+@keyframes glint{0%,85%,100%{transform:translate3d(-18%,0,0) scaleX(.24);opacity:0}32%{transform:translate3d(5%,0,0) scaleX(1);opacity:.82}64%{transform:translate3d(17%,0,0) scaleX(.54);opacity:0}}
+#swells.finish #tip,#swells.finish #catch{transition-duration:.23s}
+#curtain.away:not(.crossing){transition-delay:.24s}
+@keyframes flow{from{transform:translate3d(-4%,0,0)}to{transform:translate3d(4%,2%,0)}}
+@keyframes swim{from{transform:translateY(-66%) rotate(-5deg)}to{transform:translateY(-36%) rotate(5deg)}}
+@keyframes shimmer{from{transform:translate3d(-51%,0,0) scaleX(.9);opacity:.59}to{transform:translate3d(-49%,0,0) scaleX(1.07);opacity:.94}}
+@keyframes tail{to{transform:scaleX(.78) skewY(10deg)}}
+#still,#wash{display:none}
+#curtain.crossing #sun{display:none}
+#curtain.crossing #still{display:block;will-change:transform;animation:push 6s cubic-bezier(.28,.36,.4,1) forwards}
+#curtain.crossing #wash{display:block;background:linear-gradient(117deg,#fffdd200 17%,#ffe4b475 44%,#fff8e4a8 49%,#fff5e875 52%,#e8fff410 78%);animation:gleam 3.8s ease-in-out infinite alternate;will-change:transform}
+@keyframes push{from{transform:scale(1)}to{transform:scale(1.115)}}
+@keyframes gleam{from{transform:translate3d(-86%,0,0)}to{transform:translate3d(79%,0,0)}}
+#notice{position:fixed;inset:auto 12% 8%;text-align:center;color:white;font:17px/1.6 system-ui}
+@media(prefers-reduced-motion:reduce){#curtain *{animation:none!important}#minnow{transform:translateY(-50%)}#reflections{transform:translateX(-50%)}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="$GODOT_PROJECT_NAME"></canvas>
+<div id="curtain">
+ <div id="sun">
+ <svg id="beacon" viewBox="0 0 340 151">
+  <path fill="#93929a" d="M0 151l51-16 25 2 44-21 39 3 15-4 37 13 46 4 42 12 41 7"/>
+  <path fill="#5b727a" d="M38 151l74-19 53-5 25-6 93 30"/>
+  <path fill="#fff2d9" d="M135 126l8-72h22l9 72z"/><path fill="#e9b899" d="M135 126l8-72h10l-6 72z"/>
+  <path fill="#c5563b" d="M140 72h27l3 21h-32zM133 54h43v-5h-43zM135 28l19-13 20 13z"/>
+  <path fill="#355566" d="M141 29h26v20h-26zM150 126v-14a4 4 0 0 1 8 0v14z"/>
+  <path fill="#ffde84" d="M145 32h7v13h-7zM155 32h8v13h-8z"/>
+  <path fill="none" stroke-width="2" stroke-linecap="round" stroke="#4e6879" d="M154 21V8m-20 42V39h41v11"/>
+ </svg>
+ <svg id="gulls" viewBox="0 0 262 78" fill="none" stroke="#fff9e8" stroke-width="2.2" stroke-linecap="round">
+  <path d="M34 60q11-8 20 3 9-7 21-5m21-24q7-6 13 1 6-8 15-6M183 23q7-8 18-4 5-8 15-8"/>
+ </svg>
+ <div id="coast">
+  <svg id="ripples" viewBox="0 0 1440 460" preserveAspectRatio="none">
+   <defs><pattern id="sea" width="440" height="66" patternUnits="userSpaceOnUse">
+    <path fill="none" stroke-linecap="round" stroke="#ffefd2" d="M9 21q18-2 56 0t103 0m38 2l30-2m88-11q38-6 76 0M45 5l27 1M96 51c24 1 47-5 108-2m74-10q23-5 92 0m-48 14l12-1"/>
+    <path fill="none" stroke="#70c6c7" stroke-width="2" d="M-18 42q22-5 74-3m101-28q12-5 98-4m-46 50q32-4 112 1M379 26l44 1"/>
+   </pattern><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".58" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+   <mask id="f"><path fill="url(#fade)" d="M0 0h1440v460H0z"/></mask></defs>
+   <path mask="url(#f)" fill="url(#sea)" d="M0 0h1440v460H0z"/>
+  </svg>
+  <svg id="reflections" viewBox="0 0 400 130" preserveAspectRatio="none" fill="#fff1ba">
+   <path d="M110 0h165l-48 2h-70zm16 5q131-3 148 0l-61 3 18 2-88 1 61-4zm11 10 102-4 29 3-85 4zm-38 9q138-12 213-4l-42 3-47-1-6 4-61 1zm54 8 96-5-9 4-58 3zm-2 7 66-4 15 3-54 3zm-22 10 107-5 44 2-87 4zm79 5 57-3-8 3-51 3zm-87 12 74-7 48 5-53-1zm55 12 82-7 8 3-46 2zm-67 5 59-2-21 4zm70 7 74-5-20 4zm54 12 44-3-11 3zm-102 8 62-4-24 4z"/>
+  </svg>
+  <i class="glint"></i><i class="glint second"></i><i class="glint third"></i>
+ </div>
+ <div id="swells" role="progressbar" aria-label="加载" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <svg viewBox="0 0 600 80">
+   <defs><g id="waves" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 40q15-10 30 0t30 0t30 0t30 0q8-5 14-12 10-12 23-4-13-1-9 9 4 9 13 10 11 2 19-3t30 0t30 0t30 0t30 0t30 0t30 0t30 0t30 0q8-5 14-12 10-12 23-4-13-1-9 9 4 9 13 10 11 2 19-3t30 0t30 0t30 0t30 0"/>
+    <path stroke-width="1.4" d="M26 50q20 6 32-1m38 3c24 13 36-19 53-6q12 10 29 3m-39-11 3-3m117 17q17-7 34-2m54-1q16 10 32 1m24-2q25-7 37-2t31 3m-32-11 3-3m62 15q17 7 33-1m35 5 12-3"/>
+    <circle cx="136" cy="18" r="1.3"/><circle cx="128" cy="24" r=".8"/><circle cx="438" cy="15" r="1.3"/>
+   </g></defs>
+   <use href="#waves" opacity=".34"/>
+  </svg>
+  <svg id="catch" viewBox="0 0 600 80"><use href="#waves"/></svg>
+  <div id="tip"><div id="minnow" aria-hidden="true"><svg viewBox="0 0 90 48">
+   <g stroke="#ffddad" stroke-linejoin="round" stroke-width="1.6" fill="#f36540">
+    <path d="M32 15Q35 2 54 5l8 8m-23 19 13 10 5-8Z"/>
+    <path class="tail" d="M30 24Q15 11 2 9q10 13-1 29 14-2 29-14Z"/>
+    <path d="M24 24Q49-6 79 22Q57 52 24 24Z"/>
+    <path d="M61 12q-9 10 1 21M40 19l-4 5 5 5m6-12-5 7 6 7" fill="none"/>
+   </g>
+   <circle cx="68" cy="21" r="2.6" fill="#fff6d3"/>
+  </svg>
+  <i class="bubble"></i><i class="bubble b"></i><i class="bubble c"></i><i class="bubble d"></i>
+  </div></div>
+ </div>
+ </div>
+ <canvas id="still"></canvas><div id="wash"></div>
+</div>
+<div id="notice" role="alert"></div>
+<script src="$GODOT_URL"></script>
+<script>
+const game = document.getElementById('canvas');
+const curtain = document.getElementById('curtain');
+const still = document.getElementById('still');
+// A transient copy of the outgoing frame keeps the compositor moving while
+// single-threaded WebGL creates the next room. No readback to disk or network.
+const swells = document.getElementById('swells');
+let done = 0;
+function progress(fraction) {
+  if (!Number.isFinite(fraction) || fraction <= done) return;
+  done = Math.min(1, fraction);
+  swells.style.setProperty('--done', (100 * done) + '%');
+  swells.setAttribute('aria-valuenow', Math.round(100 * done));
+}
+window.SeaCurtain = {
+  progress,
+  hold() {
+    still.width = game.width;
+    still.height = game.height;
+    still.getContext('2d').drawImage(game,0,0);
+    curtain.style.transition = 'none';
+    curtain.className = 'crossing';
+    curtain.hidden = false;
+  },
+  reveal() {
+    swells.classList.add('finish');
+    progress(1);
+    curtain.style.transition = '';
+    curtain.classList.add('away');
+  }
+};
+curtain.addEventListener('transitionend', e => {
+  if (e.target !== curtain || !curtain.classList.contains('away')) return;
+  curtain.hidden = true;
+  still.width = still.height = 1;
+});
+const config = $GODOT_CONFIG;
+config.canvas = game;
+const engine = new Engine(config);
+function failed(reason) {
+  document.getElementById('notice').textContent = String(reason);
+  console.error(reason);
+}
+const missing = Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED});
+if (missing.length) failed(missing.join(' · '));
+else engine.startGame({
+  onProgress: (loaded,total) => { if (total > 0) progress(.78 * loaded / total); }
+}).then(() => progress(.83)).catch(failed);
+</script>
+</body>
+</html>

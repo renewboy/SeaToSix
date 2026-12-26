@@ -1,8 +1,8 @@
 extends "res://ui/breeze.gd"
-## Floor names, single-pointer navigation and an ink wash between chapters.
+## Floor navigation and the close-up that carries each chapter title.
 const NAMES := ["回到封面","铁皮涨潮","晾衣巷","有人把落日夹走了","整栋楼是一枚海螺","把墙往回翻二十年","你拉好那头"]
 const NUM := ["","一","二","三","四","五","六"]
-const ACCENT := [Color("265766"),Color("994a30"),Color("245e6a"),Color("a66129"),Color("255169"),Color("47685f"),Color("984834")]
+const Page := preload("res://ui/chapters/page.gd")
 var epilogue := false
 var current := 0
 var edges := Vector2.ZERO
@@ -10,8 +10,11 @@ var selected := 1
 var menu := false
 var hide_controls := false
 var wash := 0.
+var entrance := 0.0
+var duration := 2.45
 var transition_to := 0
 var shade := ColorRect.new()
+var page := Page.new()
 
 
 func _ready() -> void:
@@ -23,6 +26,7 @@ func _ready() -> void:
 	shade.material = paint
 	shade.show_behind_parent = true
 	add_child(shade)
+	add_child(page)
 
 
 func sync(actor: Node, idle: float, street: bool) -> void:
@@ -42,10 +46,22 @@ func sync(actor: Node, idle: float, street: bool) -> void:
 		if current==1 and actor.clock<4.6 and actor.step==0 and idle>.05:
 			message = "“到哪儿啦？”" if actor.clock<2.13 else "“楼下。今天浪可大了。”"
 			text_alpha = smoothstep(.16,.56,actor.clock)*(1.-smoothstep(4.12,4.57,actor.clock))
+		if wash > 0.0 or (actor.clock < 0.12 and idle <= 0.05):
+			text_alpha = 0.0
 		guide = actor.marker
 		direction = actor.arrow
 		glow = smoothstep(.9,2.,idle) if guide!=Vector2.ZERO else 0.
 	layout()
+
+
+func layout() -> void:
+	super.layout()
+	if wash > 0.0 and transition_to > 0:
+		var caption: String = "尾声回浪" if transition_to == 7 else NUM[transition_to] + "楼" + NAMES[transition_to]
+		var moment := entrance if entrance > 0.0 else -0.35 * (1.0 - wash)
+		page.sample_at(transition_to, caption, edges, moment, wash, duration)
+	elif page.visible:
+		page.close()
 
 
 func row_at(p: Vector2) -> int:
@@ -76,10 +92,8 @@ func _draw() -> void:
 				if glow>0.:
 					_hint()
 				_centered(LETTER,message,Vector2(800,824),30,Color(WHITE,text_alpha))
-	if wash > 0.:
+	if wash > 0. and transition_to == 0:
 		draw_rect(Rect2(-edges,Vector2(1600,900)+edges*2.),Color("fff4da",wash))
-		if transition_to:
-			_caption(transition_to,smoothstep(.64,1.,wash))
 
 
 func _directory() -> void:
@@ -94,22 +108,3 @@ func _directory() -> void:
 		if i==selected:
 			_stroke(p+Vector2(-8,27),p+Vector2(143,15),p+Vector2(238,37),p+Vector2(421,22),ink,2.)
 	draw_string(LETTER,Vector2(90,804),NAMES[0],0,-1,27,Color("ffdb9d") if selected==0 else WHITE)
-
-
-func _caption(index: int, alpha: float) -> void:
-	var c := Color(ACCENT[index],alpha)
-	_centered(LETTER,NUM[index]+" 楼",Vector2(800,371),27,c)
-	_centered(DISPLAY,NAMES[index],Vector2(800,478),60,c)
-	var base := Vector2(800,535)
-	for i in 3:
-		var r := i*6.5
-		if index==4:
-			draw_arc(base,18.+r,-.7,4.7,56,c,1.6,true)
-		elif index==3:
-			draw_arc(base-Vector2(0,6),26.+r,.14,3.,56,c,1.6,true)
-		elif index==1:
-			draw_line(base+Vector2(-86,r),base+Vector2(86,r),c,2.,true)
-		elif index==5:
-			draw_line(base+Vector2(-26,r),base+Vector2(8+12*i,r),c,1.8,true)
-		else:
-			_stroke(base+Vector2(-84,r),base+Vector2(-5,r-19),base+Vector2(15,r+21),base+Vector2(84,r),c,1.7)

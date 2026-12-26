@@ -23,6 +23,8 @@ const EDGE := preload("res://sound/paper_edge.wav")
 const SHELL := preload("res://sound/shell.wav")
 const SILENT := -70.
 const EXIT := .30
+# Trigger early by the lead-in to each recording's attack at its playback rate.
+const TITLE_START := [0.,.23,.20,.39,.065,.16,.32,.47]
 
 var muted := false
 var surf: AudioStreamPlayer
@@ -86,7 +88,7 @@ func _start(voice: AudioStreamPlayer) -> void:
 		voice.play()
 
 
-func enter(index: int, ending := false) -> void:
+func enter(index: int, ending := false, showing_title := false) -> void:
 	_floor = index
 	_ending = ending
 	_age = 0.
@@ -96,9 +98,29 @@ func enter(index: int, ending := false) -> void:
 		_start(_sea)
 	if index>=3 and not ending:
 		_start(_room)
-	if ending:
+	if not showing_title:
+		start_scene_music()
+
+
+func on_title(previous: float, now: float) -> void:
+	var card := 7 if _ending else _floor
+	var beat: float = TITLE_START[card]
+	if previous>=beat or now<beat:
+		return
+	match card:
+		1: _hit(GATE,-18.,1.16)
+		2: _hit(CLOTH,-19.,.95)
+		3: _hit(DROP,-16.,1.22)
+		4: _hit(SHELL,-16.,1.09)
+		5: _hit(EDGE,-14.,.88)
+		6: _hit(GRIP,-13.,.87)
+		7: _hit(DROP,-13.,.83)
+
+
+func start_scene_music() -> void:
+	if _ending:
 		_score(HARBOUR,0.,.96,-4.,5.12)
-	elif index==3:
+	elif _floor==3:
 		_score(HARBOUR,11.1,.914,-6.)
 
 

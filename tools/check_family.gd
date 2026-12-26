@@ -157,6 +157,11 @@ func run() -> void:
 	check(farthest<.002,"Fabric is outside the grip")
 	check(most_separation<.007,"Finger pads are too far apart")
 	check(max_turn<22.,"Joint rotation discontinuity")
+	# All 1,138 poses run within one iteration. Let the mixer receive
+	# the last cloth and chime cues before removing their players.
+	await process_frame
+	await process_frame
 	level.queue_free()
-	await create_timer(.33).timeout
+	await process_frame
+	await create_timer(.55).timeout
 	quit(1 if faults else 0)
