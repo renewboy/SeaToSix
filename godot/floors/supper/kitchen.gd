@@ -96,7 +96,7 @@ func build(table: Node3D, scene: Node) -> void:
 	kettle.position = Vector3(-.431,.054*.467,-.191)
 	var leaf_geo := Ware.Surface.new()
 	var garden := Garden.new(leaf_geo)
-	garden.pot(Vector3.ZERO,-X,.164,Garden.Species.BOUGAINVILLEA,Garden.Form.CLAY,true)
+	garden.pot(Vector3.ZERO,Z,.164,Garden.Species.BOUGAINVILLEA,Garden.Form.CLAY,true)
 	leaves.shader = preload("res://world/details/balcony.gdshader")
 	leaves.set_shader_parameter("clay",preload("res://materials/white_plaster_rough_01_diff_1k.jpg"))
 	var herb := Ware.part(table,leaf_geo,leaves,Vector3(.418,.0965,-.366))

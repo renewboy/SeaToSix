@@ -36,6 +36,8 @@ const SHAPES := [
 const MUD_LINE := [1.188,.644,1.419,.974,1.374,1.586]
 const MOUTH := [.846,.882,.733,.858,.867,.69]
 var form: int
+var over_rail := false
+var _across := Vector3.BACK
 
 
 const STEM := Color("66712b")
@@ -178,30 +180,28 @@ func _bloom(p: Vector3, motion: float, scale: float, detail: bool) -> void:
 func _sprig(start: Vector3, bend: Vector3, end: Vector3, count: int,
 		blooms: int, size: float, detail: bool) -> void:
 	var angle := rng.randf_range(0,TAU)
-	start += X.rotated(U,angle) * (0.034*size)
-	bend += size*(Z*0.093*cos(angle)+X*0.037*sin(angle))
+	bend += size*_across*.036*cos(angle)
 	var previous := start
 	var delta := (end-start).normalized()
 	var tangent := delta.cross(U if absf(delta.y) < 0.8 else Z).normalized()
-	var sway := rng.randf_range(0.018,0.043)*size
+	var sway := rng.randf_range(0.009,0.022)*size
 	for i in count:
 		var v := float(i+1)/count
 		var center := start.lerp(bend,v).lerp(bend.lerp(end,v),v)
-		center += Z * (sin(PI*v)*0.017*sin(angle+v*5.4)*size)
+		center += _across * (sin(PI*v)*0.017*sin(angle+v*5.4)*size)
 		var movement := Vector2(sway * i / count,sway*v)
 		var width := (0.0041 - 0.0024*v)*size
 		var tint := Color("745029").lerp(STEM,smoothstep(0.05,0.52,v))
-		if i == 0:
-			_root(previous,center,width+0.0024*size/count,width,tint,movement.y)
-		else:
-			geo.rod(previous,center,width+0.0024*size/count,tint,5,width,false,movement)
+		geo.rod(previous,center,width+0.0024*size/count,tint,7,width,false,movement)
 		previous = center
 		var d := tangent.rotated(delta,angle+2.38*i)
 		if v < 0.15:
 			continue
 		var axis := (d*0.84 + delta*0.48 + _scatter(0.21)).normalized()
-		if size < 0.60:
-			axis = Vector3(0.39 * axis.x,0.48+absf(axis.y),axis.z).normalized()
+		# The first pair rises from the fork. At a tip the leaves turn
+		# outward and a few can point down, without cutting into the pot.
+		axis.y = maxf(axis.y,lerpf(.25,-.65,v))
+		axis = axis.normalized()
 		var shade := _choose(GREEN).darkened(0.21*(1.0-v))
 		var face := Vector3(0.45,0.90,0.36)+_scatter(0.57)
 		_blade(center,axis*size*rng.randf_range(0.106,0.206),face,size*rng.randf_range(0.038,0.069),
@@ -212,32 +212,50 @@ func _sprig(start: Vector3, bend: Vector3, end: Vector3, count: int,
 		_bloom(spot,sway,rng.randf_range(0.043,0.078)*size,detail)
 
 
-func _trailing(root: Vector3, out: Vector3, detail: bool) -> void:
-	# Every trail begins in this pot's soil, rises above the edge, then spills down.
-	for i in (15 if detail else 11):
-		var phi := 2.4*i
-		var reach := out*rng.randf_range(0.21,0.55)+Z*cos(phi)*0.37
-		reach.y = 0.04 + sin(phi)*0.24
-		reach += out * maxf(0.0,0.20-reach.y)*0.49
-		var count := rng.randi_range(2,5) if i%4 != 0 else 0
-		_sprig(root,root+U*0.31+out*0.30,root+reach,8,count,1.0,detail)
-	for i in (7 if detail else 4):
-		var droop := out*rng.randf_range(0.46,0.67)-U*rng.randf_range(0.37,0.76)
-		droop += Z*rng.randf_range(-0.32,0.29)
-		_sprig(root,root+out*0.63+U*0.32,root+droop,11,2 if i%2 else 0,0.88,detail)
-	for i in (7 if detail else 4):
-		var tip := root+out*0.59+Z*0.24*sin(2.4*i)+U*0.22*cos(i*2.6)
-		_sprig(root,root+out*0.35+U*0.27,tip,8,4,1.05,detail)
+func _bougainvillea(root: Vector3, out: Vector3, r: float, bias: float, detail: bool) -> void:
+	# Woody leaders stay over the root ball. Buds and side shoots grow from
+	# the same forks, with a separate habit for plants on an open railing.
+	var forks: Array[Vector3] = []
+	for i in range(-1,2):
+		var side := _across*i
+		var start := root+side*r*.102
+		var joint := root+r*(side*.24+U*(.65-.18*absf(i))+out*.084)
+		_stalk(start, start+U*r*.46, joint, r*(.059 if i==0 else .041), 0., Color("795031"))
+		forks.append(joint)
+	var count := 15 if detail else 12
+	for i in count:
+		var level := float(i)/(count-1)
+		var angle := i*2.4+bias*1.8
+		var spread := cos(angle)*(.28+.90*level)
+		var height := 2.76-1.49*level+rng.randf_range(-.16,.17)
+		var depth := .14+.47*sin(angle)+(.108 if over_rail else 0.)
+		var branch := 1 if absf(spread)<.37 else (0 if spread<0. else 2)
+		var start := forks[branch]
+		var tip := root+r*(U*height+_across*spread+out*depth)
+		var bend := start+U*r*(.81+.30*(1.-level))+_across*r*(.18*spread)
+		var flowers := rng.randi_range(2,4) if i%4!=1 else 0
+		var size := r*rng.randf_range(3.18,4.00)
+		_sprig(start,bend,tip,7,flowers,size,detail)
+	if over_rail:
+		for i in 3:
+			var side := _across*(i-1)
+			var tip := root+r*(out*rng.randf_range(2.40,2.92)+side*1.04-U*rng.randf_range(.63,1.73))
+			var bend := root+r*(out*2.27+U*1.62+side*.52)
+			_sprig(forks[i],bend,tip,11,2 if i!=1 else 0,r*3.68,detail)
 
 
 func pot(base: Vector3, outward: Vector3, radius: float, plant: int, shape: int, detail: bool) -> void:
+	# Derive the second horizontal axis from the ledge orientation.
+	_across = outward.cross(U).normalized()
+	if _across.z < 0.:
+		_across = -_across
 	form = shape
 	var root := _vessel(base,radius,detail)
 	var bias := rng.randf_range(-0.38,0.38)
 	var scale := minf(radius,0.232)*rng.randf_range(0.93,1.10)
 	match plant:
 		Species.BOUGAINVILLEA:
-			_trailing(root,outward,detail)
+			_bougainvillea(root,outward,scale,bias,detail)
 		Species.SPIDER:
 			_fountain(root,outward,scale,bias,true)
 		Species.ROSETTE:
@@ -283,9 +301,9 @@ func _fountain(root: Vector3, out: Vector3, r: float, bias: float, spider: bool)
 		var low := float(i)/count
 		var angle := 2.40*i+bias
 		var depth := sin(angle)
-		var spread := out*(0.34+depth*0.76) + Z*cos(angle)
+		var spread := out*(0.34+depth*0.76) + _across*cos(angle)
 		if confined:
-			spread = out*(0.19+0.32*depth)+Z*cos(angle)*0.83
+			spread = out*(0.19+0.32*depth)+_across*cos(angle)*0.83
 		var reach := rng.randf_range(0.90,1.16)*(0.39+1.53*low)
 		var high := lerpf(2.14,-0.12,low) if spider else lerpf(2.48,0.74,low)
 		var fall := low*(1.48 if spider else 0.62)
@@ -316,7 +334,7 @@ func _rosette(root: Vector3, out: Vector3, r: float, bias: float) -> void:
 	for i in 28:
 		var v := float(i)/28.0
 		var a := 2.39996*i+bias
-		var dir := out*cos(a)+Z*sin(a)
+		var dir := out*cos(a)+_across*sin(a)
 		var reach := 1.05-0.86*v
 		var blade := dir*reach + U*(0.26+0.89*v) + out*0.13
 		var lateral := dir.cross(U)
@@ -364,7 +382,7 @@ func _flowers(root: Vector3, out: Vector3, r: float, bias: float, lily: bool) ->
 	var heads := 4 if lily else 8
 	for i in heads:
 		var angle := i*2.4+bias
-		var reach := out*(0.37+0.37*sin(angle)) + Z*cos(angle)*1.16
+		var reach := out*(0.37+0.37*sin(angle)) + _across*cos(angle)*1.16
 		var high := rng.randf_range(2.23,3.16) if lily else rng.randf_range(1.16,2.31)
 		var point := root + r*(reach*(0.45+i*0.081) + U*high)
 		var bend := root + r*(U*high*0.59 + reach*0.29)
@@ -374,9 +392,9 @@ func _flowers(root: Vector3, out: Vector3, r: float, bias: float, lily: bool) ->
 			for k in range(2,6):
 				var t := k*0.125
 				var on_stem := (root+reach*r*0.11).lerp(bend,t).lerp(bend.lerp(point,t),t)
-				var direction := out*0.25+U*0.23+Z*(0.51*sin(k*3.45+angle))
+				var direction := out*0.25+U*0.23+_across*(0.51*sin(k*3.45+angle))
 				_blade(on_stem,r*direction,U,r*0.113,_choose(GREEN),sway*t,5)
-		var axis := (out*(0.74+0.26*sin(angle)) + U*(0.55+0.29*cos(angle)) + Z*sin(angle)*0.89).normalized()
+		var axis := (out*(0.74+0.26*sin(angle)) + U*(0.55+0.29*cos(angle)) + _across*sin(angle)*0.89).normalized()
 		var sector := axis.cross(U).normalized().rotated(axis,angle)
 		var size := r*rng.randf_range(0.39,0.55) if lily else r*rng.randf_range(0.245,0.358)
 		var tint := Color("f8862d").lerp(Color("ef4a1e"),rng.randf()*0.68) if lily else Color("fff7de")
@@ -412,17 +430,17 @@ func _citrus(root: Vector3, out: Vector3, r: float, bias: float) -> void:
 	for i in 7:
 		var a := i*2.4+bias
 		var t := 0.79+0.22*sin(a*1.2)
-		var tip := root + U*high*t + r*(out*(0.57+0.55*sin(a))+Z*(cos(a)*1.33))
-		var bend := root+U*high*0.59 + Z*sin(a)*r*0.65
+		var tip := root + U*high*t + r*(out*(0.57+0.55*sin(a))+_across*(cos(a)*1.33))
+		var bend := root+U*high*0.59 + _across*sin(a)*r*0.65
 		var sway := r*rng.randf_range(0.079,0.131)
 		_stalk(root,bend,tip,0.029*r,sway,Color("6e4b2d"))
 		for k in range(3,9):
 			var v := k*0.125
 			var at := root.lerp(bend,v).lerp(bend.lerp(tip,v),v)
 			var lobes := a+2.37*k
-			var dir := out*(0.25+0.49*cos(lobes))+Z*0.79*sin(lobes)+U*0.29
+			var dir := out*(0.25+0.49*cos(lobes))+_across*0.79*sin(lobes)+U*0.29
 			_blade(at,dir*r,U+out*0.45,r*0.144,Color("296546").lightened(0.144*sin(lobes)),sway*v,6)
-		_blade(tip,r*(out*0.16+U*0.48+Z*0.39*sin(a)),U+out,r*0.153,
+		_blade(tip,r*(out*0.16+U*0.48+_across*0.39*sin(a)),U+out,r*0.153,
 				Color("537939"),sway,7)
 		if i%4 != 0:
 			var fruit := tip-U*0.22*r+out*r*0.14

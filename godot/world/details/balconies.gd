@@ -116,6 +116,7 @@ func _plant(site: Dictionary, key: Vector3i, garden: Garden) -> void:
 			radius = 0.081
 		_:
 			return
+	garden.over_rail = site.kind=="balcony"
 	garden.rng.seed = 52605 + key.x*718 + key.y*61 + key.z*11
 	for i in offsets.size():
 		var foot := center+Z*float(offsets[i])

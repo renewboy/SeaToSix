@@ -1,5 +1,6 @@
 extends SceneTree
 ## Exercise the shipped director, real touch/mouse coordinates and cross-floor memories.
+const Planters := preload("./check_planters.gd")
 const Story := preload("res://journey.gd")
 var book: Story
 var failures := 0
@@ -94,6 +95,8 @@ func run() -> void:
 			continue
 		level.advance(1.62)
 		var label: String = book.CHAPTERS[index]
+		for issue in Planters.inspect(level,label):
+			check(false,issue)
 		var test = load("res://floors/%s/playtest.gd"%[label]).new()
 		if index==1 and book.memory.has("first_route"):
 			test.route = "awning"

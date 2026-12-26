@@ -2,11 +2,12 @@ extends SceneTree
 
 # From the repository root, run godot --headless --path godot --script "$PWD/tools/inspect_garden.gd".
 # Capture transforms during construction: the headless renderer returns identity transforms for MultiMesh.
+const Planters := preload("./check_planters.gd")
 const UNIT := AABB(Vector3.ONE*-0.5,Vector3.ONE)
 const EPS := 0.0005
 # Bounds of sway*breeze in balcony.gdshader for every time and wind in [0,1].
-const WIND_LOW := Vector3(-1.7284,-0.2204,-0.638)
-const WIND_HIGH := Vector3(-0.0308,0.2204,0.638)
+const WIND_LOW := Planters.MINIMUM
+const WIND_HIGH := Planters.MAXIMUM
 
 
 class Buildings:
@@ -282,6 +283,7 @@ func _diversity(pots: Array[Dictionary]) -> void:
 func _inspect_pot(p: Dictionary) -> void:
 	var origin: Vector3 = p.base
 	var geo := street.probe.geo if p.site.kind == "street" else details.probe.geo
+	faults.append_array(Planters.check_crown(p.site.kind,geo.vertices,geo.response,p.first,p.end))
 	var nearby := _nearby(AABB(origin-Vector3.ONE,Vector3.ONE*2.0))
 	var mounted: bool = p.site.kind == "balcony"
 	var touch := false
