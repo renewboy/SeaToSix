@@ -11,6 +11,7 @@ const SHOAL := preload("res://cast/shoal.gd")
 var _stage: SubViewport
 var _whale: Sprite2D
 var _density := 1.0
+var _separate := false
 var _skin: ShaderMaterial
 var _fish: Node2D
 
@@ -65,7 +66,7 @@ func resize(density: float) -> void:
 func pose(t: float, nose: Vector2, length_px: float, rise: float,
 		presence: float, fish: Array, blink: float) -> void:
 	var active := presence > 0.001 and length_px > 0.0
-	_whale.visible = active
+	_whale.visible = active and not _separate
 	_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
 	if active:
 		_whale.position = nose
@@ -84,6 +85,20 @@ func pose(t: float, nose: Vector2, length_px: float, rise: float,
 
 func arch_whale(bend: float) -> void:
 	_skin.set_shader_parameter("spine_arc",bend)
+
+
+# A fabric receiving the two projections separately can diffuse only the
+# whale at a hem. The shoal stays in the canvas at its original resolution.
+func separate_whale() -> Texture2D:
+	_separate = true
+	_whale.hide()
+	return _stage.get_texture()
+
+
+func whale_bounds() -> Vector4:
+	var corner := _whale.position+_whale.offset*_whale.scale
+	var extent := Vector2(_stage.size)*_whale.scale
+	return Vector4(corner.x,corner.y,extent.x,extent.y)
 
 
 func copy_projection(target: Sprite2D) -> void:

@@ -75,6 +75,7 @@ func _ready() -> void:
 	add_child(ink)
 	ink.add_child(ocean)
 	ocean.setup()
+	var whale := ocean.separate_whale()
 
 	laundry.size = ink.size
 	laundry.own_world_3d = true
@@ -94,7 +95,7 @@ func _ready() -> void:
 	for i in PANELS.size():
 		var cloth := Linen.new()
 		laundry.add_child(cloth)
-		cloth.setup(PANELS[i], i, ink.get_texture())
+		cloth.setup(PANELS[i], i, ink.get_texture(), whale)
 		cloth.set_backdrop(scenery.view.get_texture())
 		sheets.append(cloth)
 	var label := SubViewport.new()
@@ -276,19 +277,8 @@ func _update_cloth(dt: float) -> void:
 	offsets[2] = offsets[2].lerp(Vector2(right, -right*0.09),blend)
 	offsets[3] = kerchief - HOME
 	rig.kerchief_loose = clampf(kerchief.distance_to(HOME)/100,0.0,1.0)
-	# The selvages meet below the fastened pegs. The middle-to-right
-	# opening remains a real hole until the handkerchief spans it.
-	var seam := 1.0-smoothstep(0.0,82.0,mid)
-	var joined := 1.0-smoothstep(0.0,100.0,right)
-	var bridge := 0.0
-	if phase == Phase.CARRY:
-		bridge = smoothstep(0.0,0.38,elapsed)
-	elif phase == Phase.SURF:
-		bridge = 1.0-smoothstep(.79,1.32,elapsed)
-	sheets[0].spread(0.0,33.*seam,0.0)
-	sheets[1].spread(33.*seam,34.*joined,0.0)
-	sheets[2].spread(34.*joined,0.0,0.0)
-	sheets[3].spread(12.*bridge,12.*bridge,bridge)
+	# The floor title belongs to the hanging sign. Only the fish travels.
+	sheets[3].set_lettering(1.-smoothstep(1.,5. if hold==3 else 19.,offsets[3].length()))
 	var power := 0.23 + 0.35*splash
 	if phase >= Phase.BREEZE and phase <= Phase.SEAM:
 		power = 0.035 + 0.45*splash
@@ -376,6 +366,8 @@ func _swim() -> void:
 			red = Vector2(251,492)
 		Phase.CARRY:
 			nose = Vector2(1000+350*travel, 354-19*travel+0.88*(kerchief.y-CROSSING.y))
+			# Follow the scalloped top edge as the eye moves onto the kerchief.
+			nose.y += 22.*smoothstep(.0,.66,travel)
 			carried_nose = nose
 			pitch = -0.24 + (kerchief.y-CROSSING.y)*0.0018
 			_carried_pitch = pitch
@@ -438,6 +430,10 @@ func _swim() -> void:
 	var blink := smoothstep(0,0.12,eye_dt) * (1-smoothstep(0.23,0.57,eye_dt))
 	ocean.arch_whale(bend)
 	ocean.pose(clock,nose,length,pitch,visibility,fish,blink)
+	var bounds := ocean.whale_bounds()
+	var opening := smoothstep(12.,104.,offsets[2].x-offsets[1].x)
+	for sheet in sheets:
+		sheet.project_whale(bounds,visibility,opening)
 	_wake.pose(elapsed if phase == Phase.SURF else -1.,course<0.,strength,ocean)
 	scenery.linen.light_from_below(lerpf(-1.11,-3.91,smoothstep(.75,3.43,elapsed)),backwash)
 

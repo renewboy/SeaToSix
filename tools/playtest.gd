@@ -29,7 +29,10 @@ func advance(seconds: float) -> void:
 func capture(label: String) -> void:
 	if frames.is_empty() or DisplayServer.get_name() == "headless":
 		return
-	await process_frame
+	# Keep the injected drag in one event cycle. A focus change while
+	# waiting for the renderer would correctly cancel the active pointer.
+	if game.hold<0:
+		await process_frame
 	for i in 3:
 		RenderingServer.force_draw(false)
 	var im := root.get_texture().get_image()
@@ -73,6 +76,10 @@ func seam_x(panel: int, edge: float, y: float) -> float:
 		else:
 			high = v
 	return point.x
+
+
+func title_ink() -> float:
+	return game.sheets[3]._dye.get_shader_parameter("title_ink")
 
 
 func run() -> void:
@@ -132,18 +139,24 @@ func run() -> void:
 		await capture("04_nose")
 		advance(5)
 		verify(game.phase==Game.Phase.BRIDGE,"arriving at gap")
+		verify(is_equal_approx(title_ink(),1.),"Hanging kerchief needs its title")
 		await capture("05_broken")
 		pull(game.HOME,Vector2(700,430))
 		advance(1.4)
 		verify(game.phase==Game.Phase.BRIDGE and game.kerchief.distance_to(game.HOME)<2, "missed bridge must rebound")
+		verify(is_equal_approx(title_ink(),1.),"Title did not return on rebound")
 		touch(game.HOME,true)
+		move(game.HOME+Vector2(0,7))
+		verify(is_zero_approx(title_ink()),"Title still visible after pulling the kerchief down")
 		move(game.HOME.lerp(game.CROSSING,.54))
+		verify(is_zero_approx(title_ink()),"Title travelled with the fish")
 		await capture("05a_needlework")
 		move(game.CROSSING)
 		touch(game.CROSSING,false)
 		advance(.45)
 		verify(game.phase==Game.Phase.CARRY,"handkerchief needs to connect")
 		advance(4.1)
+		verify(is_zero_approx(title_ink()),"Title covered the whale")
 		await capture("06_eye")
 		var to := game.CROSSING + Vector2(4,100 if dive else -100)
 		touch(game.CROSSING,true)
@@ -153,6 +166,7 @@ func run() -> void:
 		touch(to,false)
 		await capture("07_direction_"+suffix)
 		verify(game.phase==Game.Phase.SURF and (game.course>0)==dive,"dive/leap")
+		var gaps := [Vector2(INF,-INF),Vector2(INF,-INF)]
 		var prior := 0.0
 		for t: float in [.41,1.12,1.92,2.72,3.26,4.05]:
 			advance(t-prior)
@@ -160,11 +174,21 @@ func run() -> void:
 			verify(game.phase == Game.Phase.SURF,"Branch reward cut short")
 			verify(game._wake.leap != dive and game._wake.visible,"Wrong whale direction")
 			for y: float in [276,364,438,503]:
-				var a := seam_x(0,1.0,y)
-				var b := seam_x(1,0.0,y)
-				verify(a >= b,"Left seam opened at height %f by %.1f px"%[y,b-a])
+				for i in 2:
+					if i==1 and t<1.12:
+						continue
+					var width := seam_x(i+1,0.,y)-seam_x(i,1.,y)
+					gaps[i].x = minf(gaps[i].x,width)
+					gaps[i].y = maxf(gaps[i].y,width)
 			await capture("08_"+suffix+"_"+str(roundi(t*100)))
+		# Even when wind keeps two hems touching throughout these samples,
+		# the overlap should vary and stay close to the natural panel spacing.
+		for gap: Vector2 in gaps:
+			verify(gap.y-gap.x>4. and gap.y>-24.,"Forced cloth overlap in "+suffix)
+			verify(gap.y<48.,"Wind carried the cloth beyond the falloff in "+suffix)
+		print("Free seams ",suffix," ",gaps)
 		advance(2.5)
+		verify(is_equal_approx(title_ink(),1.),"Hanging title missing after "+suffix)
 		verify(game.phase==Game.Phase.WAIT,"little fish")
 		await capture("09_wait")
 		var red := game.late_fish

@@ -8,11 +8,15 @@ uniform vec2 pins;
 uniform float seed_phase;
 uniform vec3 curl;
 uniform bool kerchief;
-uniform vec2 selvage;
-uniform float bridge;
+uniform vec2 inside_edges;
+uniform float title_ink = 1.0;
+uniform vec4 whale_bounds;
+uniform float presence;
+uniform vec2 opening;
 uniform sampler2D courtyard : source_color, hint_default_transparent, filter_linear, repeat_disable;
 uniform sampler2D sewing : filter_linear, repeat_disable;
-uniform sampler2D ocean : source_color, hint_default_transparent, filter_linear, repeat_disable;
+uniform sampler2D whale : source_color, hint_default_transparent, filter_linear, repeat_disable;
+uniform sampler2D shoal : source_color, hint_default_transparent, filter_linear, repeat_disable;
 uniform vec3 air; // time, wind pressure, top sag
 uniform vec2 tug;
 uniform vec3 wave;
@@ -71,8 +75,6 @@ vec3 drape(vec2 uv) {
 	}
 	vec2 xy = span * vec2(x, y);
 	xy += tug * grip;
-	xy.x += smoothstep(0.0,0.112,v)*(selvage.y*square(u*u)-selvage.x*square(square(1.0-u)));
-	xy.y += bridge*(48.0*v2-104.0*square(1.0-v));
 	float swell = wave.z * v * (0.36 + 0.64 * v) * exp(-1.65 * square((xy.x - wave.x) / max(1.0, wave.y)));
 	xy.y -= swell;
 	// The pinch travels toward the viewer. Loose cotton still hangs below the fingers.
@@ -170,6 +172,32 @@ vec3 embroidery(vec2 uv, vec3 cotton, float light, float fleck) {
 	return mix(thread_color, silk, bubbles * 0.69);
 }
 
+// Diffuse only the projected whale on the last few centimetres of each
+// facing hem. Sample premultiplied colour so transparent texels add no halo.
+vec4 whale_ink(vec2 at, vec2 tex, float nap) {
+	if (presence <= .001) return vec4(0.);
+	vec2 uv = (at-whale_bounds.xy)/whale_bounds.zw;
+	if (any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)))) return vec4(0.);
+	vec4 ink = texture(whale,uv);
+	vec2 sides = mix(vec2(999.),vec2(tex.x,span.x-tex.x),inside_edges);
+	float dist = min(sides.x,sides.y);
+	if (kerchief) dist = min(dist,min(tex.y,span.y-tex.y));
+	// More light enters the broad opening between the middle and right sheets.
+	float gap = tex.x < span.x*.5 ? opening.x : opening.y;
+	float feather = kerchief ? 18. : mix(24.,48.,gap);
+	float fog = 1.-smoothstep(0.,feather,dist+(2.+2.4*gap)*nap);
+	if (fog > .001) {
+		vec2 d = (1.15+(4.6+2.65*gap)*fog)/whale_bounds.zw;
+		vec4 nearby = texture(whale,uv+vec2(d.x,0.))+texture(whale,uv-vec2(d.x,0.))
+			+texture(whale,uv+vec2(0.,d.y))+texture(whale,uv-vec2(0.,d.y));
+		vec4 corners = texture(whale,uv+d)+texture(whale,uv-d)
+			+texture(whale,uv+vec2(d.x,-d.y))+texture(whale,uv-vec2(d.x,-d.y));
+		ink = mix(ink,(4.*ink+2.*nearby+corners)*.0625,fog);
+		ink *= 1.-mix(.58,.995,gap)*fog;
+	}
+	return ink*presence;
+}
+
 void fragment() {
 	vec2 tex = UV * span;
 	vec2 grain_uv = tex*0.00284;
@@ -224,14 +252,15 @@ void fragment() {
 	// Project the swimmers first. Both kinds of needlework sit above the dye,
 	// using the same material coordinates as the scalloped hem.
 	vec2 sea = on_stage + (vec2(n.x, n.y)*1.85 + vec2(0.008,-0.014)*billow);
-	vec4 shadow = texture(ocean,sea/vec2(1600.0,900.0));
+	vec4 fish = texture(shoal,sea/vec2(1600.0,900.0));
+	vec4 shadow = fish + (1.-fish.a)*whale_ink(sea,tex,nap);
 	vec3 blue = shadow.rgb/max(shadow.a,0.03);
 	float highlights = smoothstep(0.51,1.0,dot(blue,vec3(0.24,0.66,0.10)));
 	vec3 wash_blue = blue*(0.76+0.39*light)+vec3(0.038,0.058,0.069);
 	blue = mix(wash_blue,blue,highlights);
 	if (kerchief) {
 		vec2 inset = (UV - vec2(0.08,0.080)) / vec2(0.84,0.572);
-		float lettering = texture(sewing, inset).a;
+		float lettering = title_ink * texture(sewing, inset).a;
 		float relief = texture(sewing, inset+vec2(0.003,0.003)).a - texture(sewing, inset-vec2(0.003,0.003)).a;
 		float floss = 0.5 + 0.5 * sin((tex.x + 0.31*tex.y) * 2.77 + 0.23 * fleck);
 		vec3 indigo = vec3(0.035, 0.166, 0.24) * (0.74 + light*0.55) + 0.099 * floss - 0.082*relief;

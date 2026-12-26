@@ -20,11 +20,9 @@ var _wave: Vector3
 var _time: float
 var _gust: float
 var _slack: float
-var _selvage := Vector2.ZERO
-var _bridge := 0.0
 
 
-func setup(area: Rect2, variant_id: int, ocean: Texture2D) -> void:
+func setup(area: Rect2, variant_id: int, shoal: Texture2D, whale: Texture2D) -> void:
 	_area = area
 	_kind = variant_id
 	var kerchief := _kind == 3
@@ -44,7 +42,9 @@ func setup(area: Rect2, variant_id: int, ocean: Texture2D) -> void:
 	_dye.set_shader_parameter("pins", PINS[_kind])
 	_dye.set_shader_parameter("seed_phase", SEEDS[_kind])
 	_dye.set_shader_parameter("kerchief", kerchief)
-	_dye.set_shader_parameter("ocean", ocean)
+	_dye.set_shader_parameter("shoal", shoal)
+	_dye.set_shader_parameter("whale", whale)
+	_dye.set_shader_parameter("inside_edges", Vector2(float(_kind!=0),float(_kind!=2)))
 	_dye.set_shader_parameter("fabric", preload("res://materials/cotton_jersey_diff_1k.jpg"))
 	_dye.set_shader_parameter("fabric_bump", preload("res://materials/cotton_jersey_nor_gl_1k.jpg"))
 	_cloth.material_override = _dye
@@ -56,13 +56,15 @@ func set_backdrop(texture: Texture2D) -> void:
 	_dye.set_shader_parameter("courtyard", texture)
 
 
-# The vertical edges unfurl below the pegs. The handkerchief opens more fully
-# under the whale, giving its back and throat room to clear the two hems.
-func spread(left: float, right: float, bridge: float) -> void:
-	_selvage = Vector2(left,right)
-	_bridge = bridge
-	_dye.set_shader_parameter("selvage",_selvage)
-	_dye.set_shader_parameter("bridge",bridge)
+func set_lettering(strength: float) -> void:
+	_dye.set_shader_parameter("title_ink",strength)
+
+
+func project_whale(bounds: Vector4, opacity: float, opening: float) -> void:
+	if _kind in [1,2]:
+		_dye.set_shader_parameter("opening",Vector2(0.,opening) if _kind==1 else Vector2(opening,0.))
+	_dye.set_shader_parameter("whale_bounds",bounds)
+	_dye.set_shader_parameter("presence",opacity)
 
 
 func pose(t: float, offset: Vector2, pull: Vector2, wave: Vector3, energy: float) -> void:
@@ -131,8 +133,6 @@ func point(uv: Vector2) -> Vector2:
 		y += v2 * v2 * (0.008 - 0.008 * cos(u * TAU * 16.0))
 	var xy := _area.size * Vector2(x, y)
 	xy += _pull * grip
-	xy.x += smoothstep(0.0,0.112,v)*(_selvage.y*pow(u,4.0)-_selvage.x*pow(1.0-u,4.0))
-	xy.y += _bridge*(48.0*v2-104.0*(1.0-v)*(1.0-v))
 	var distance := (_origin.x + xy.x - _wave.x) / maxf(1.0, _wave.y)
 	xy.y -= _wave.z * v * (0.36 + 0.64 * v) * exp(-1.65 * distance * distance)
 	var hoist := minf(0.36*_area.size.y,maxf(0.0,-_pull.y))*grip
