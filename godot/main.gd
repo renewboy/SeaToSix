@@ -199,6 +199,7 @@ func _frame(dt: float) -> void:
 	navigation.modulate.a = smoothstep(1.22,2.04,voyage_time) * (.85+.13*float((pointer+margin).distance_to(navigation.position+navigation.size*.5)<108.))
 	if not looking or not paused_camera:
 		dolly = move_toward(dolly, 1.0 if looking else 0.0, dt * (0.064 if looking else 1.15))
+	sound.sea_view(dolly)
 	lift = move_toward(lift, 1.0 if looking or dolly > 0.17 else 0.0, dt * (1.12 if looking else 2.6))
 	if lift>0.0 or dolly>0.0:
 		projection.position.y = -(786.0+margin.y)*smoothstep(0,1,lift)
@@ -568,6 +569,7 @@ func release(at: Vector2) -> void:
 				_next(Phase.CARRY)
 			Phase.CARRY:
 				course = clampf(pull.y/106.0,-1.0,1.0)
+				sound.cue(&"jump" if course<0. else &"dive")
 				_crest(675, 51, 438)
 				sound.sing(1.10 if course < 0.0 else 0.78)
 				_next(Phase.SURF)

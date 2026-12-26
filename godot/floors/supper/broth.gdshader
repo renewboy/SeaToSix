@@ -7,41 +7,63 @@ uniform float basin;
 uniform vec2 focus;
 uniform vec2 bow;
 uniform float launch;
+uniform sampler2D waves : repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 world;
-void vertex() {
-	vec2 q = UV;
-	float waves = sin(22.*q.y+clock*2.3+q.x*3.) + .43*sin(37.*q.x-2.9*clock+4.*q.y);
-	VERTEX.y += (.00035+.0017*depth)*waves*(1.-smoothstep(.72,1.,length(q)));
-	world = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
+
+void vertex(){
+	vec2 q=UV;
+	float tide=.54*sin(14.8*q.y+7.*q.x-clock*3.1)+.33*sin(21.*q.x-1.2*clock+5.5*q.y);
+	float swell=sin(length(q-bow)*36.-clock*3.8)*exp(-2.3*length(q-bow));
+	VERTEX.y+=(.00034+.0016*depth)*(tide+.47*swell*launch)*(1.-smoothstep(.72,1.,length(q)));
+	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
-void fragment() {
-	vec2 q = UV;
-	float x = q.x;
-	float y = q.y;
-	float t = clock;
-	float r = length(q);
-	float ripple = sin(x*8.2 + sin(y*6.3+t)*1.4) * cos(y*41.-t*2.7+sin(x*3.+t));
-	float chop = sin(x*19.-y*31.+t*1.1)*cos(y*26.-t*2.1+x*4.);
-	vec3 gold = vec3(1.,.73,.31);
-	vec3 sea = mix(vec3(.089,.212,.371),vec3(.119,.609,.722),.54+.31*sin(y*5.+t*.5)+ripple*.19);
-	sea += .114*chop+.046*ripple;
-	float sky = smoothstep(.12,.38,-y+.072*ripple);
-	sea = mix(sea,vec3(.89,.61,.405)+vec3(.071,.15,.17)*chop,sky);
-	vec3 base = mix(vec3(.649,.291,.063),vec3(.281,.494,.564),basin);
-	base *= .89+.08*ripple+.079*chop;
-	vec3 color = mix(base,sea,depth);
-	float horizon = y+.203-.052*sin(3.*x+t*.65);
-	float sparkle = smoothstep(.52,.86,.69*ripple+.64*chop);
-	color += vec3(.57,.38,.16)*sparkle*(.29+.37*depth);
-	float flare = length((q-focus)*vec2(1.,.78));
-	float glitter = exp(-5.7*abs(x-focus.x+.044*chop));
-	float glow = (1.-smoothstep(.131,.158,flare)) + .73*exp(-flare*5.4);
-	glow += sparkle*glitter*.97 + exp(-abs(horizon)*46.)*(.13+depth*.38);
-	color += gold*glow*tilt;
-	float distance_boat = length((q-bow)*vec2(.68,1.0));
-	color *= 1.-launch*.52*exp(-14.*distance_boat);
-	color += vec3(.91,.97,.91)*launch*smoothstep(.53,1.,cos(distance_boat*34.-t*6.))*exp(-4.2*distance_boat);
-	color *= 1.-.62*smoothstep(.83,.99,r);
-	color += gold*exp(-abs(r-.978)*180.)*.51;
-	ALBEDO = color;
+
+float bell(float x){return exp(-x*x);}
+void fragment(){
+	vec2 q=UV;
+	float r=length(q);
+	vec2 drift=clock*vec2(-.013,.035);
+	vec4 broad=texture(waves,q*vec2(.394,.43)+drift)-.5;
+	vec4 chop=texture(waves,q*vec2(.86,1.36)-drift*.77+.065*broad.rg)-.5;
+	vec4 cap=texture(waves,q*vec2(2.,2.7)-drift*1.2+.094*chop.rg)-.5;
+	vec2 tilt_field=broad.rg+chop.rg*.49+cap.rg*.19;
+	float wake=length((q-bow)*vec2(.81,1.0));
+	float circle=sin(wake*39.-3.94*clock+2.1*broad.b)*exp(-wake*3.3);
+	tilt_field+=vec2(0.,circle*.292*launch);
+	vec3 eye=normalize(CAMERA_POSITION_WORLD-world);
+	vec3 n=normalize(vec3(tilt_field.x*(.11+.21*depth),1.,tilt_field.y*(.17+.31*depth)));
+	vec3 ray=reflect(-eye,n);
+	vec3 gold=vec3(1.,.733,.339);
+	float crest=clamp(.5+broad.b+chop.b*.58+cap.a*.22,0.,1.);
+	vec3 sea=mix(vec3(.066,.259,.395),vec3(.175,.655,.722),crest);
+	sea+=.075*chop.a+.104*cap.b;
+	float horizon=q.y+.33+.095*tilt_field.y;
+	vec3 sky=mix(vec3(.994,.743,.445),vec3(.42,.54,.736),smoothstep(0.,.45,-horizon));
+	sea=mix(sea,sky,1.-smoothstep(-.056,.025,horizon));
+	float window=bell(34.*(ray.x+.39))+bell(48.*(ray.x-.13))+bell(20.*(ray.y-.517));
+	vec3 amber=mix(vec3(.465,.182,.031),vec3(.882,.482,.131),.48+.35*crest+.075*q.y);
+	vec3 soup=mix(amber,vec3(.314,.555,.603),basin);
+	soup=mix(soup,sky,.21*(.44+.56*ray.y))*(1.-.27*window);
+	vec3 result=mix(soup,sea,depth);
+	float sun_x=q.x-focus.x+.38*tilt_field.x;
+	float sun_y=q.y-focus.y+.087*tilt_field.y;
+	float path=bell(4.9*sun_x);
+	float spark=smoothstep(.626,.915,crest+.42*chop.a);
+	float disc=1.-smoothstep(.122,.152,length(vec2(sun_x,sun_y)));
+	float scatter=exp(-5.1*length(vec2(sun_x,sun_y)));
+	result+=gold*(disc*.78+scatter*.56+path*(.17+spark*1.55))*tilt;
+	result+=vec3(.912,.846,.596)*spark*(.09+.24*depth);
+	// Reflections are broken up by the actual waves underneath the hull.
+	vec2 mirror=q-bow;
+	mirror.x+=.139*tilt_field.x;
+	mirror.y+=.057*tilt_field.y;
+	float sail=1.-smoothstep(.01,.061,abs(mirror.x)-.275+.38*mirror.y);
+	sail*=smoothstep(.01,.15,mirror.y)*(1.-smoothstep(.52,.71,mirror.y));
+	vec3 flax=mix(vec3(.99,.858,.658),vec3(.94,.314,.123),bell(31.*(mirror.y-.244)));
+	result=mix(result,flax,sail*launch*.45);
+	result*=1.-launch*.73*bell(7.8*length((q-bow)*vec2(.39,1.)));
+	result+=vec3(.61,.88,.915)*launch*max(0.,circle)*.47;
+	result *= 1.-.37*smoothstep(.767,.995,r);
+	result += gold*exp(-abs(r-.988)*192.)*(.46+.27*crest);
+	ALBEDO=result;
 }

@@ -94,9 +94,7 @@ func _mount(index: int, ending := false) -> void:
 		chapter = Coda.new() if ending else load(path).new()
 		chapter.memory = memory
 		viewport.add_child(chapter)
-		chapter.sound.begin()
-		if index in [3,5,6]:
-			chapter.sound.music()
+		chapter.sound.enter(index,ending)
 	chapter.sound.set_muted(muted)
 	_fit()
 	screen.epilogue = epilogue
@@ -126,6 +124,7 @@ func go(index: int, ending := false) -> void:
 	if changing:
 		return
 	changing = true
+	chapter.sound.leave()
 	_abort()
 	screen.menu = false
 	screen.transition_to = 0 if ending else index

@@ -11,122 +11,10 @@ const RUST := Color("b9531a")
 const PINK := Color("dd8171")
 const EYE := Color("2e2927")
 
-var head := Node3D.new()
-var arm := Node3D.new()
-var tail := Node3D.new()
-var pupils: Array[Node3D]=[]
+var kitten := preload("res://floors/tide/kitten.gd").new()
 var swimmers: Array[MeshInstance3D]=[]
 var fabric: Array[ShaderMaterial]=[]
-var fur := ShaderMaterial.new()
 var stage: Node3D
-
-
-func _attach(parent: Node3D, batch: Batch, skin: Material) -> MeshInstance3D:
-	var model := MeshInstance3D.new()
-	model.mesh=batch.bake()
-	model.material_override=skin
-	parent.add_child(model)
-	return model
-
-
-func _oval(b: Batch, center: Vector3, extent: Vector3, dye: Color, slant := 0.0) -> void:
-	var first := b.vertices.size()
-	for i in 21:
-		var q := PI*(i/20.0-0.5)
-		for j in 36:
-			var phase := TAU*j/36.
-			var n := Vector3(cos(q)*sin(phase),sin(q),cos(q)*cos(phase))
-			var pos := center+(n*extent).rotated(Z,slant)
-			var normal := (n/extent).normalized().rotated(Z,slant)
-			b.vertex(pos,normal,dye,Vector2(j/36.,i/20.))
-			if i:
-				var k := first+i*36+j
-				var h := first+i*36+(j+1)%36
-				b.quad(k-36,k,h,h-36)
-
-
-func _ear(b: Batch, s: float) -> void:
-	var first := b.vertices.size()
-	for i in 13:
-		var t := i/12.0
-		var h := Vector3(s*(.121+.055*t),.091+.189*t,-.015-.024*t)
-		var radius := .106*pow(1.-t,.76)+.004
-		for j in 22:
-			var a := TAU*j/22.
-			var n := Vector3(cos(a),.31,sin(a))
-			var p := h+n*radius*Vector3(1,.0,.63)
-			var color := MARMALADE.lerp(RUST,t*.45)
-			if sin(a)>.39 and t<.86 and t>.14:
-				color=PINK.lerp(CREAM,absf(cos(a))*.54)
-				p.z-=.014*sin(a)
-			b.vertex(p,n.normalized(),color)
-			if i:
-				var k := first+i*22+j
-				var nxt := first+i*22+(j+1)%22
-				b.quad(k-22,nxt-22,nxt,k)
-
-
-func _kitten() -> void:
-	var cat := Node3D.new()
-	cat.position=Vector3(-1.967,.469,.868)
-	cat.scale=Vector3.ONE*1.10
-	add_child(cat)
-	fur.shader=preload("res://floors/tide/fur.gdshader")
-	var coat := Batch.new()
-	_oval(coat,Vector3(-.098,.169,-.011),Vector3(.348,.196,.204),MARMALADE)
-	_oval(coat,Vector3(.157,.157,.002),Vector3(.179,.153,.151),WHITE)
-	_oval(coat,Vector3(-.231,.133,.079),Vector3(.185,.133,.128),MARMALADE)
-	_oval(coat,Vector3(-.107,.048,.151),Vector3(.15,.048,.065),CREAM)
-	_oval(coat,Vector3(.188,.068,.085),Vector3(.147,.068,.071),MARMALADE)
-	_oval(coat,Vector3(.287,.048,.139),Vector3(.081,.05,.064),WHITE)
-	_attach(cat,coat,fur)
-	cat.add_child(arm)
-	arm.position=Vector3(.175,.179,-.03)
-	var paw := Batch.new()
-	_oval(paw,Vector3(.122,.012,.019),Vector3(.164,.073,.075),MARMALADE)
-	_oval(paw,Vector3(.261,.016,.029),Vector3(.114,.063,.071),CREAM)
-	_oval(paw,Vector3(.348,.013,.045),Vector3(.076,.068,.082),WHITE)
-	for j in 3:
-		_oval(paw,Vector3(.389,.04-j*.029,.066),Vector3(.034,.025,.042),WHITE)
-	_attach(arm,paw,fur)
-	cat.add_child(tail)
-	tail.position=Vector3(-.36,.111,.05)
-	var bush := Batch.new()
-	var last := Vector3.ZERO
-	for j in 17:
-		var k := (j+1)/17.
-		var p := Vector3(-.213*sin(PI*k),.236*k*k+.041*sin(PI*k),.145*k)
-		bush.rod(last,p,.052-.014*k,RUST if j%6<2 else MARMALADE,12)
-		last=p
-	_oval(bush,last,Vector3(.04,.041,.041),WHITE)
-	_attach(tail,bush,fur)
-	cat.add_child(head)
-	head.position=Vector3(.188,.315,.064)
-	var face := Batch.new()
-	_oval(face,Vector3.ZERO,Vector3(.214,.188,.174),MARMALADE)
-	_oval(face,Vector3(0,-.098,.081),Vector3(.139,.084,.102),WHITE)
-	for s: float in [-1.,1.]:
-		_ear(face,s)
-		_oval(face,Vector3(.059*s,-.063,.153),Vector3(.075,.056,.039),WHITE)
-		_oval(face,Vector3(.094*s,.077,.138),Vector3(.043,.013,.012),RUST,-.25*s)
-		var eye := Node3D.new()
-		head.add_child(eye)
-		eye.position=Vector3(s*.087,.012,.163)
-		eye.rotation.y=.39*s
-		pupils.append(eye)
-		var iris := Batch.new()
-		_oval(iris,Vector3.ZERO,Vector3(.038,.04,.015),EYE)
-		_oval(iris,Z*.007-U*.002,Vector3(.033,.034,.015),Color("92a858"))
-		_oval(iris,Z*.017+X*.006,Vector3(.021,.032,.011),Color("221411"))
-		_oval(iris,Z*.028+X*.014+U*.013,Vector3.ONE*.0076,Color.WHITE)
-		_attach(eye,iris,stage.style("ceramic",Color.WHITE))
-		for j in 3:
-			var start := Vector3(.086*s,-.065-.017*j,.176)
-			var end := start+Vector3(.163*s,.018-.031*j,.024)
-			face.rod(start,end,.0024,WHITE,5,.001)
-	_oval(face,Vector3(0,-.042,.195),Vector3(.024,.015,.012),Color("844235"))
-	face.rod(Vector3(0,-.048,.187),Vector3(0,-.09,.187),.003,EYE)
-	_attach(head,face,fur)
 
 
 func _jelly() -> Batch:
@@ -180,7 +68,8 @@ func _manta() -> Batch:
 
 func build(owner_floor: Node3D) -> void:
 	stage=owner_floor
-	_kitten()
+	add_child(kitten)
+	kitten.build()
 	var jelly := _jelly().bake()
 	var manta := _manta().bake()
 	for i in 8:
@@ -197,13 +86,7 @@ func build(owner_floor: Node3D) -> void:
 
 
 func pose(t: float, paw: float, route: String, power: float, rise: float, reach: float) -> void:
-	arm.rotation=Vector3(.06,-.28,lerpf(-.34,.49,paw))
-	arm.scale.x=1.0+.17*paw
-	head.rotation=Vector3(-.076+.093*sin(t*1.82),.69+.118*sin(t*1.23),-.126+.21*paw)
-	tail.rotation.x=.33*sin(t*1.57)
-	tail.rotation.z=.34*sin(t*1.84)
-	for eye in pupils:
-		eye.scale.y=maxf(.07,1.-exp(-pow((fposmod(t+1.23,4.81)-1.5)*17.,2.)))
+	kitten.pose(t,paw,stage.crest,kitten.interest)
 	for i in swimmers.size():
 		var active := (i<5 and route=="wheels") or (i>=5 and route=="awning")
 		var j := i if i<5 else (i-5)

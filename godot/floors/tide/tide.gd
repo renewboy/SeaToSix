@@ -30,6 +30,8 @@ var recoil := Vector3.ZERO
 var missed := false
 var _note := 0
 var _end := Vector3.ZERO
+var _catch := 0.0
+var _guide_light := OmniLight3D.new()
 
 
 func build() -> void:
@@ -59,6 +61,10 @@ func build() -> void:
 	creatures.build(self)
 	add_child(current)
 	current.build()
+	_guide_light.light_color = Color("67dfff")
+	_guide_light.omni_range = .86
+	_guide_light.light_energy = 0.0
+	add_child(_guide_light)
 	memory.erase("route")
 
 
@@ -142,7 +148,7 @@ func _guide() -> void:
 			return
 	if missed and age < 1.16:
 		words = "浪回来了，再试一次"
-	if progress >= 0.91 and holding:
+	if progress >= 0.91 and holding and (step != Step.CHOOSE or not choice.is_empty()):
 		words = "松手，把浪送出去"
 	var start := at(_anchor())
 	hint(words,start,at(_target())-start)
@@ -159,6 +165,7 @@ func press(p: Vector2) -> void:
 	if step == Step.RELAY:
 		handle = handle or p.distance_to(at(WHEELS[0] if route=="wheels" else SHADE[0]))<127.0
 	if not handle:
+		missed = false
 		return
 	holding = true
 	recoil = Vector3.ZERO
@@ -190,13 +197,18 @@ func drag(p: Vector2) -> void:
 					choice = "awning" if up < down else "wheels"
 				elif shift.x > 104.0 and absf(shift.y) > 44.0 and shift.x < 460.0 and absf(shift.y)<259.0:
 					choice = "awning" if shift.y < 0.0 else "wheels"
-			progress = clampf(shift.length()/maxf(70,span.length()),0.0,1.0)
+			var travel_to := high if up < down else low
+			progress = clampf(shift.length()/maxf(70.0,travel_to.distance_to(at(SOURCE))),0.0,1.0)
 			if previous != choice and not choice.is_empty():
 				sound.ripple(1.22 if choice=="awning" else 0.92)
-			var slide := (shift/Vector2(1600.0,900.0))*Vector2(7.22,-4.07)
-			_end = SOURCE + Vector3(clampf(slide.x,-1.5,2.8),clampf(slide.y,-1.08,1.56),0.61*progress)
+			# Track the fingertip in the same perspective space as the receiving object.
+			var depth := SOURCE.z+.65*progress
+			var pixel := point*get_viewport().get_visible_rect().size/Vector2(1600.,900.)
+			var ray := lens.project_ray_normal(pixel)
+			var aim := lens.global_position + ray*((depth-lens.global_position.z)/ray.z)
+			_end = aim.clamp(Vector3(-.94,.39,SOURCE.z),Vector3(3.81,3.09,1.32))
 			if not choice.is_empty():
-				_end = _target()
+				_end = _end.lerp(_target(),.44+.56*(1.-smoothstep(28.,reach,minf(up,down))))
 		Step.RELAY:
 			progress = clampf(shift.x/maxf(125.0,span.x*0.86),0.0,1.0)
 			var n := int(floor(progress*3.0+0.12))
@@ -216,14 +228,16 @@ func release(p: Vector2) -> void:
 	holding = false
 	if step == Step.CHOOSE and not choice.is_empty():
 		route = choice
+		var start := crest
 		_transition(Step.LAND)
-		sound.flap(0.77)
-		sound.sing(1.33 if route=="wheels" else 1.04)
+		recoil = start - _target_at_shop()
+		sound.cue(&"bell" if route=="wheels" else &"awning")
 	elif step != Step.CHOOSE and progress >= 0.85:
 		sound.flap(0.91)
 		sound.ripple(1.13)
 		if step == Step.LIFT:
 			_transition(Step.PAW)
+			sound.cue(&"gate")
 		elif step == Step.RELAY:
 			_transition(Step.RISE)
 		elif step == Step.HOIST:
@@ -244,6 +258,10 @@ func cancel() -> void:
 	holding = false
 
 
+func _target_at_shop() -> Vector3:
+	return BELL if route == "wheels" else EAVE
+
+
 func _move_wave() -> void:
 	var p := progress
 	match step:
@@ -258,7 +276,7 @@ func _move_wave() -> void:
 		Step.CHOOSE:
 			crest = _end if holding else SOURCE
 		Step.LAND, Step.RELAY:
-			var position_a := BELL if route == "wheels" else EAVE
+			var position_a := _target_at_shop()
 			if step == Step.LAND:
 				crest = position_a + Vector3(0,0.20*sin(PI*age/1.04),0.12)
 			else:
@@ -291,7 +309,7 @@ func tick(dt: float) -> void:
 		_transition(Step.HOIST)
 	elif step == Step.ARRIVE and age >= 1.67 and not completed:
 		memory["route"] = route
-		sound.sing(1.25)
+		sound.cue(&"bamboo")
 		finish()
 	_view()
 	_move_wave()
@@ -306,6 +324,16 @@ func tick(dt: float) -> void:
 	var up := smoothstep(0.0,2.23,age) if step == Step.RISE else float(step>Step.RISE)
 	var reach := progress if step == Step.HOIST else float(step==Step.ARRIVE)
 	var active := choice if step == Step.CHOOSE else route
+	_catch = move_toward(_catch,float(holding),dt*8.0)
+	if step == Step.CHOOSE and not choice.is_empty():
+		_guide_light.position = _target()+Vector3(0,.01,.17)
+	elif step == Step.LAND:
+		_guide_light.position = _target_at_shop()+Vector3(0,.01,.17)
+	elif holding:
+		_guide_light.position = crest+Vector3(0,.0,.105)
+	else:
+		_guide_light.position = crest
+	_guide_light.light_energy = .32*_catch + .36*smoothstep(.0,.28,progress)*float(not active.is_empty())
 	var paw := smoothstep(0.43,1.19,age)*(1.-smoothstep(1.33,1.99,age)) if step==Step.PAW else 0.0
 	shop.pose(clock,crest,lift,active,charge,up,reach)
 	creatures.pose(clock,paw,route,charge,up,reach)

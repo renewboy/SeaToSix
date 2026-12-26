@@ -118,7 +118,12 @@ func run() -> void:
 		book.chapter.advance(5.55)
 		check(book.chapter.completed and book.chapter.route==branch,"Wrong way home")
 		await snapshot("cat")
+	# Simulated gestures run faster than the audio clock. Let the mixer consume
+	# the last batch before releasing the scene, then wait for the deferred free.
+	await process_frame
+	await process_frame
 	book.queue_free()
-	await create_timer(.38).timeout
+	await process_frame
+	await create_timer(.55).timeout
 	print("Journey | %d failures" % failures)
 	quit(1 if failures else 0)

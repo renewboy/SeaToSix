@@ -14,6 +14,7 @@ const IVORY := Color("fff4d2")
 const BRASS := Color("d99944")
 
 var leaves := ShaderMaterial.new()
+var glass := ShaderMaterial.new()
 var lace := ShaderMaterial.new()
 
 
@@ -41,6 +42,22 @@ func build(table: Node3D, scene: Node) -> void:
 			hardware.rod(p+U*.019,p+U*.026,.0043,TEA,20)
 	painted.box(Vector3(0,.537,-.434),Vector3(1.44,.023,.053),FRAME)
 	painted.box(Vector3(0,.538,-.401),Vector3(1.44,.012,.014),GREEN)
+	var panes := Ware.Surface.new()
+	for strip in [Vector2(-.61,-.30),Vector2(-.30,.525),Vector2(.525,.615)]:
+		for band in [Vector2(.087,.535),Vector2(.535,.931)]:
+			var lo := Vector3(strip.x,band.x,-.428)
+			var hi := Vector3(strip.y,band.y,-.428)
+			panes.panel(lo,lo+U*(band.y-band.x),hi,hi-U*(band.y-band.x),Color.WHITE)
+			for y in [band.x+.013,band.y-.013]:
+				painted.box(Vector3((strip.x+strip.y)*.5,y,-.408),Vector3(strip.y-strip.x,.006,.017),GREEN)
+	glass.shader=preload("res://floors/supper/kitchen_glass.gdshader")
+	glass.set_shader_parameter("salt",preload("res://materials/white_plaster_rough_01_diff_1k.jpg"))
+	var window := Ware.part(table,panes,glass)
+	window.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x in [-.30,.525]:
+		var boss := Vector3(x,.295,-.388)
+		hardware.rod(boss,boss+Z*.022,.0094,BRASS,22,-1,true)
+		hardware.rod(boss+Z*.024,boss+Z*.024+X*.054,.0038,BRASS,20,.0032,true)
 	var wall := Clay.new()
 	for direction in [-1.,1.]:
 		var x := float(direction)*.944
@@ -81,8 +98,9 @@ func build(table: Node3D, scene: Node) -> void:
 	var garden := Garden.new(leaf_geo)
 	garden.pot(Vector3.ZERO,-X,.164,Garden.Species.BOUGAINVILLEA,Garden.Form.CLAY,true)
 	leaves.shader = preload("res://world/details/balcony.gdshader")
-	var herb := Ware.part(table,leaf_geo,leaves,Vector3(.444,.097,-.373))
-	herb.scale = Vector3.ONE*.377
+	leaves.set_shader_parameter("clay",preload("res://materials/white_plaster_rough_01_diff_1k.jpg"))
+	var herb := Ware.part(table,leaf_geo,leaves,Vector3(.418,.0965,-.366))
+	herb.scale = Vector3.ONE*.327
 	var jars := Clay.new()
 	for i in 2:
 		var p := Vector3(.363+.105*i,.0,-.215)
@@ -96,7 +114,7 @@ func build(table: Node3D, scene: Node) -> void:
 		jars.disk(p+U*(height+.009),U,.009,.01,TEA,32)
 	Ware.part(table,jars,scene.style("ceramic",Color.WHITE))
 	var curtain := Clay.new()
-	const WIDTH := 72
+	const WIDTH := 140
 	const LENGTH := 36
 	for side in [-1.,1.]:
 		var start := curtain.vertices.size()
@@ -104,7 +122,7 @@ func build(table: Node3D, scene: Node) -> void:
 			var v := float(i)/LENGTH
 			for j in WIDTH+1:
 				var u := float(j)/WIDTH
-				var x: float = side*(.69-u*(.33-.154*sin(2.31*v)))
+				var x: float = side*(.707-u*(.32-.187*sin(2.31*v)))
 				var wave := u*34.45+v*1.9
 				var p := Vector3(x,.795-v*.634,-.332+.027*sin(wave))
 				curtain.vertex(p,Vector3(cos(wave),0,.62).normalized(),IVORY,Vector2(u,v))
@@ -115,6 +133,8 @@ func build(table: Node3D, scene: Node) -> void:
 	Ware.part(table,curtain,lace).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func pose(t: float, breeze: float) -> void:
+func pose(t: float, breeze: float, sun: float) -> void:
+	glass.set_shader_parameter("clock",t)
+	glass.set_shader_parameter("sun",sun)
 	leaves.set_shader_parameter("weather",Vector2(t,breeze))
 	lace.set_shader_parameter("clock",t)

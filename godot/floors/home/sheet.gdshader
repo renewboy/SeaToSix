@@ -22,7 +22,12 @@ vec3 cloth_at(vec2 uv){
 	pt.x+=memory*(u-.5)*.68*sin(PI*t);
 	float arch=sin(PI*t);
 	float weight=1.-fold;
-	float bite = arch*.073 + span*.066;
+	float bite = arch*.057 + span*.059;
+	// Local pulling wrinkles fan out from each pinched corner.
+	vec2 corner = min(uv,1.-uv);
+	float angle = atan(corner.y+.0001,corner.x+.0001);
+	float reach = length(corner);
+	bite += .008*sin(12.*angle+reach*16.)*exp(-9.*reach)*smoothstep(.0,.038,reach);
 	float slack = .016*sin(27.*u+3.*t+1.8*clock)+.004*sin(64.*u-7.*t-clock);
 	float ripple = .017*sin(21.*t-2.4*clock+4.*u)+.019*cos(10.*u-2.*t+clock);
 	float gathered = sin(36.*u+9.*t+2.*sin(t*5.+u*7.))*.018;
@@ -30,11 +35,17 @@ vec3 cloth_at(vec2 uv){
 	pt.x += weight*arch*(.035*sin(clock+5.*t)+.025*sin(t*7.));
 	pt.z += weight*span*(.03*cos(clock*1.6+5.*u)+.019*sin(14.*u+3.*t));
 	float seam = abs(u-.5);
-	pt.x += fold*(.51-seam)*.012;
-	pt.x += .068*fold*sin(4.*PI*u);
-	pt.z += .059*fold*sin(4.*PI*t);
-	pt.y += .026*fold*(cos(4.*PI*u)+cos(4.*PI*t));
-	pt.y += fold*(.015*cos(t*PI)+.011*sin(8.*u));
+	pt.x += fold*(.5-seam)*.012;
+	// Tuck the corners between the pads. Keep a continuous profile through
+	// the last fold without turning either surface through itself.
+	float roll = smoothstep(.32,1.,fold);
+	pt.x += .012*roll*sin(4.*PI*u);
+	pt.z += .008*roll*sin(4.*PI*t);
+	pt.y += roll*(.006*(cos(6.*PI*u)+cos(4.*PI*t)-2.)+.022*arch);
+	pt.y += .009*fold*span;
+	float pinch = smoothstep(.0,.024,reach)*(1.-smoothstep(.024,.14,reach));
+	pt.y += pinch*.007*sin(angle*7.);
+	pt.y = max(pt.y,.80);
 	return pt;
 }
 void vertex(){
@@ -46,9 +57,9 @@ void fragment(){
 	float border=min(edge.x,edge.y);
 	float hem=1.-smoothstep(.018,.021,border);
 	float stitch=(1.-smoothstep(.0005,.0025,abs(border-.031)))*smoothstep(-.5,.3,cos(331.*(UV.x+UV.y)));
-	vec2 weave_uv=UV*3.3;
+	vec2 weave_uv=UV*vec2(2.23,2.35);
 	float thread=texture(cotton,weave_uv).r;
-	vec3 flax=vec3(.99,.911,.763)*(.68+.5*thread);
+	vec3 flax=vec3(.99,.945,.838)*(.5+.77*thread);
 	flax=mix(flax,vec3(.39,.579,.597),.66*hem+.86*stitch);
 	float shine = sin(16.*UV.y-4.*clock+sin(UV.x*12.+clock)*1.8)+.56*cos(UV.x*31.+4.*UV.y+clock);
 	float ripple=pow(clamp(1.-abs(shine)*.81,.0,1.),4.);
@@ -58,12 +69,15 @@ void fragment(){
 	float energy=(.85-.35*hem)*glow;
 	// Three fish sewn into the cloth, independent of the projected swimmers.
 	for(int i=0;i<3;i++){
-		vec2 p = (UV-vec2(.25+.102*float(i),.836+.02*sin(5.*float(i))))*vec2(1.,1.4);
+		vec2 pos = vec2(.25+.102*float(i),.836+.02*sin(5.*float(i)));
+		vec2 p = (UV-pos)*vec2(1.,mix(1.4,.50,fold));
 		if(i==2){p*=1.27;}
 		float line = abs(length(p*vec2(.79,1.51))-.021);
 		float tail = min(max(abs(abs(p.y)-(p.x-.026)*.94),abs(p.x-.035)-.009),max(abs(p.x-.044),abs(p.y)-.017));
 		float eye = length(p+vec2(.014,.002));
-		float ink = 1.-smoothstep(.0015,.0034,min(min(tail,line),eye-.001));
+		float gap = min(min(tail,line),eye-.001);
+		float footprint = clamp(fwidth(gap)*.55,.001,.009);
+		float ink = 1.-smoothstep(.0027-footprint,.0027+footprint,gap);
 		flax=mix(flax,i==2?vec3(.81,.226,.16):vec3(.094,.316,.372),ink);
 	}
 	vec3 water=mix(flax,sea,energy);

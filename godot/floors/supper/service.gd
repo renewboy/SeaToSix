@@ -135,9 +135,9 @@ static func ladle() -> Surface:
 
 static func half_egg() -> Clay:
 	var g := Clay.new()
-	turn(g,[0.,-.035,.009,-.033,.018,-.029,.027,-.022,.033,-.014,.036,-.006,
-		.037,-.002,.036,.0002,.034,.001,.026,.0012,.022,.0009,0,.001],Color("fff2cf"),O,80)
-	turn(g,[0,-.001,.02,0.,.021,.0019,.020,.0032,.017,.0048,.009,.006,0,.0069],
+	turn(g,[0.,-.035,.009,-.034,.018,-.029,.027,-.022,.033,-.014,.036,-.006,
+		.037,-.002,.036,.0002,.034,.001,.026,.0012,.022,.0009,.017,.0007,0,.001],Color("fff2cf"),O,80)
+	turn(g,[0,-.001,.02,0.,.021,.0019,.020,.0032,.017,.0048,.013,.0055,.009,.0058,.006,.0052,0,.0058],
 		Color("f49012"),Vector3(.001,0,-.003),80)
 	return g
 
@@ -149,29 +149,4 @@ static func chopstick() -> Clay:
 	for y in [.18,.187,.259,.266]:
 		g.ring(U*y,U,.0049,.00084,Color("edbe62"),TAU,0.,26)
 	g.rod(U*.192,U*.255,.005, Color("ab3025"),26,.00523)
-	return g
-
-
-static func minnow(red: bool) -> Surface:
-	var g := Surface.new()
-	var col := Color("e04322") if red else Color("88ddea")
-	for j in 33:
-		var t := float(j)/32.
-		var width := .0065 * pow(maxf(0.,sin(PI*t)),.68)*(.55+.75*t)
-		for i in 21:
-			var a := TAU*i/20.
-			var radial := U*cos(a)+Z*sin(a)
-			var c := col.lerp(Color("fff8cb"),.73*smoothstep(-.77,.57,-cos(a)))
-			g.vertex(X*((t-.46)*.040) + width*(U*cos(a)+Z*sin(a)*.65),radial,c)
-			if i and j:
-				var k := 21*j+i
-				g.quad(k-22,k-1,k,k-21)
-	for sign_y in [-1.,1.]:
-		var h := float(sign_y)
-		var p := X*(-.014)
-		g.panel(p-U*.001,p+U*.001,p-X*.014+h*U*.008,p-X*.010+U*.0001,col)
-	for s in [-1.,1.]:
-		var side := Z*float(s)
-		var eye := Vector3(.013,.0016,0) + side*.00245
-		g.rod(eye,eye+side*.0009,.001,Color("163c4c"),10,-1,true)
 	return g

@@ -1,0 +1,92 @@
+extends SceneTree
+const Stage := preload("res://sound/shore.gd")
+var stage: Stage
+var failures := 0
+
+
+func _initialize() -> void:
+	call_deferred("run")
+
+
+func verify(condition: bool, label: String) -> void:
+	if not condition:
+		failures += 1
+		push_error(label)
+
+
+func run() -> void:
+	stage = Stage.new()
+	root.add_child(stage)
+	# A shortcut can skip directly from the silent title into the bedroom.
+	stage.leave()
+	await process_frame
+	stage.queue_free()
+	await process_frame
+	stage = Stage.new()
+	root.add_child(stage)
+	verify(Stage.SEA.loop and Stage.FAN.loop and Stage.PAPER.loop_mode==AudioStreamWAV.LOOP_FORWARD,"loops")
+	stage.enter(5)
+	stage.cue(&"paper",.202)
+	await create_timer(.08).timeout
+	verify(not stage._paper.playing,"no drag on entry")
+	for t in 12:
+		stage.cue(&"paper",.2+t*.026)
+		await process_frame
+	verify(stage._paper.playing,"drag active")
+	await create_timer(.31).timeout
+	verify(not stage._paper.playing,"drag paused")
+	stage.cue(&"paper",.178)
+	await process_frame
+	await process_frame
+	verify(stage._paper.playing,"reverse")
+	stage.cue(&"aligned")
+	await create_timer(.29).timeout
+	verify(not stage._paper.playing and stage.piano.playing,"aligned")
+	stage.leave()
+	await create_timer(.32).timeout
+	verify(stage.piano.volume_db<=-68.,"fade")
+	stage.queue_free()
+	await process_frame
+	stage=Stage.new()
+	root.add_child(stage)
+	stage.begin()
+	stage.music()
+	for i in 200:
+		stage.flap(.72)
+		stage.ripple(1.17)
+		stage.take()
+	verify(stage._effects.filter(func(p):return p.playing).size()==3,"retrigger cap")
+	verify(stage.get_child_count()==12,"pool reuse")
+	stage.set_muted(true)
+	verify(AudioServer.is_bus_mute(0),"master muted")
+	stage.begin()
+	verify(stage.muted and not stage.piano.playing,"replay")
+	stage.set_muted(false)
+	verify(not AudioServer.is_bus_mute(0),"master unmuted")
+	stage.sea_view(1.)
+	await create_timer(.6).timeout
+	verify(stage._sea.volume_db > 1.4 and stage.surf.volume_db<-15.,"bay")
+	stage.queue_free()
+	await process_frame
+	stage=Stage.new()
+	root.add_child(stage)
+	stage.enter(6)
+	stage.cue(&"listen")
+	verify(not stage.piano.playing and not stage.breath.playing,"no melody over knocks")
+	stage.sing(.96)
+	stage.cue(&"memory")
+	await create_timer(.15).timeout
+	verify(stage.piano.playing and not stage.breath.playing,"piano before whale")
+	await create_timer(.56).timeout
+	var prior:=stage.piano.get_playback_position()
+	verify(stage.breath.playing,"whale")
+	stage.cue(&"memory")
+	await create_timer(.2).timeout
+	verify(stage.piano.get_playback_position()>prior,"memory continues without rewind")
+	stage.cue(&"fold")
+	await create_timer(2.46).timeout
+	verify(not stage.piano.playing,"fold closes score")
+	stage.queue_free()
+	await create_timer(.26).timeout
+	print("Audio checks ",failures," failures")
+	quit(int(failures>0))

@@ -24,11 +24,11 @@ var metal := Craft.new()
 var wood := Craft.new()
 var enamel := Craft.new()
 var planted := Batch.new()
-var fruit := Craft.new()
+var pantry := preload("res://floors/tide/pantry.gd").new()
 var shade := Batch.new()
 var curtain := ShaderMaterial.new()
 var wash := ShaderMaterial.new()
-var awnings: Array[ShaderMaterial] = []
+var awnings: Array[Node3D] = []
 var wheels: Array[Node3D] = []
 var bell := Node3D.new()
 var garden := Garden.new(planted)
@@ -66,7 +66,9 @@ func build(stage: Node3D) -> void:
 	_place(wood.bake(),timber)
 	_place(metal.bake(),timber)
 	_place(enamel.bake(),timber)
-	_place(fruit.bake(),timber)
+	var labels := ShaderMaterial.new()
+	labels.shader = preload("res://floors/tide/pantry.gdshader")
+	_place(pantry.bake(),labels)
 	var glazes := ShaderMaterial.new()
 	glazes.shader = preload("res://world/details/balcony.gdshader")
 	_place(planted.bake(),glazes)
@@ -103,8 +105,9 @@ func _cabinet(center: Vector3, size: Vector2, stain: Color) -> void:
 	for j: float in [-1.,1.]:
 		wood.box(center+X*dx*j+Z*.058,Vector3(.119,size.y+.174,.205),stain)
 		wood.box(center+U*dy*j+Z*.061,Vector3(size.x,.109,.202),stain)
-		wood.box(center+U*(dy+.079)*j+Z*.088,Vector3(size.x+.28,.052,.232),MILK)
-	wall.box(center-U*(dy+.155)+Z*.143,Vector3(size.x+.297,.125,.371),Color("ae8463"))
+		if j>0.0:
+			wood.box(center+U*(dy+.079)+Z*.088,Vector3(size.x+.28,.052,.232),MILK)
+	wall.box(center-U*(dy+.155)+Z*.126,Vector3(size.x+.297,.125,.616),Color("ae8463"))
 
 
 func _building() -> void:
@@ -137,13 +140,21 @@ func _building() -> void:
 	metal.rod(Vector3(5.78,.39,-1.39),Vector3(14.87,.39,-1.39),.023,OLD,10)
 	for x: float in [-4.542,5.642]:
 		var p := Vector3(x,0,.222)
-		metal.rod(p,p+U*7.15,.064,OLD,24)
+		metal.rod(p+U*.24,p+U*7.15,.064,OLD,32)
 		for i in 5:
 			var ring := p+U*(.27+1.49*i)
 			metal.disk(ring,U,.083,.107,OLD,22)
 			metal.disk(ring+U*.08,U,.088,.031,BRASS,22)
-			metal.box(ring-Z*.065,Vector3(.23,.09,.103),DARK)
-		metal.rod(p+U*.24,p+Z*.16+U*.077,.064,OLD,22,-1,true)
+			metal.box(ring-Z*.111,Vector3(.23,.09,.132),DARK)
+			for side: float in [-1.,1.]:
+				metal.disk(ring+X*.094*side-Z*.061,Z,.012,.021,BRASS,10)
+		var bend := p+U*.24
+		metal.ring(bend+Z*.142,X,.142,.064,OLD,PI*.5,-PI,36)
+		metal.disk(p+Z*.143+U*.101,Z,.068,.06,OLD,32)
+		metal.disk(p+Z*.202+U*.101,Z,.051,.003,TYRE,32)
+		metal.box(p+Z*.247,Vector3(.281,.013,.284),DARK)
+		for j in 7:
+			metal.box(p+Z*(.139+.037*j)+U*.011,Vector3(.263,.009,.012),OLD)
 
 
 func _bodega() -> void:
@@ -151,33 +162,25 @@ func _bodega() -> void:
 	for n in 4:
 		var y := .604+n*.44
 		wood.box(Vector3(-3.219,y,.097),Vector3(1.81,.055,.242),WOOD)
-		for i in 8:
-			var p := Vector3(-3.972+i*.207,y+.027,.138)
-			var tint: Color = [Color("ba5937"),Color("708c56"),Color("9ec6b7"),Color("ecac47")][(i+n*5)%4]
-			var size := .78+.19*cos(2.23*i+n)
-			var neck := .033 if (i+n)%3 else .055
-			enamel.turn(p,U,PackedVector2Array([Vector2(.058,0),Vector2(.067,.012),Vector2(.068,.055),
-				Vector2(.067,.195*size),Vector2(.058,.221*size),Vector2(neck,.252*size),
-				Vector2(neck,.319*size),Vector2(neck+.006,.328*size),Vector2(0,.336*size)]),tint,32)
-			enamel.disk(p+U*.049,U,.069,.064,MILK,32)
-			enamel.disk(p+U*.093,U,.070,.008,RED if n%2 else GREEN,32)
-			enamel.disk(p+U*(.323*size),U,neck+.006,.021,RED if i%2 else GOLD,24)
+		pantry.row(Vector3(-4.127,y+.0274,.16),n)
+		for side: float in [-1.,1.]:
+			var end := Vector3(-3.217+side*.884,y-.042,.11)
+			metal.rod(end+Z*.088,end-U*.103-Z*.16,.012,DARK,7)
 	wood.box(Vector3(-3.241,1.58,.216),Vector3(.065,2.25,.096),GREEN)
 	wood.box(Vector3(-3.241,2.381,.215),Vector3(1.85,.072,.093),GREEN)
-	wood.box(Vector3(-3.091,2.566,.205),Vector3(.872,.257,.036),Color("a83b28"))
-	_letters("冰 饮",Vector3(-3.091,2.531,.238),.172,IVORY)
+	wood.box(Vector3(-2.803,2.546,.228),Vector3(.745,.234,.044),Color("a83b28"))
+	_letters("冰 饮",Vector3(-2.803,2.531,.269),.165,IVORY)
 	var crate := Vector3(-1.998,0,.851)
 	_crate(crate,1.096,.469)
+	_patch(crate+U*.469,.551,.302)
+	_patch(crate+U*.469+X*.241+Z*.079,.227,.141)
 	for j in 2:
 		var pos := Vector3(-3.09-j*.81,0,.564)
 		_crate(pos,.721,.418+j*.266)
 		for n in 3:
 			for m in 2:
-				var p := pos + X*(n-1)*.202+Z*(m-.5)*.206 + U*(.474+j*.266)
-				fruit.finish = Craft.TOMATO if j else Craft.ORANGE
-				fruit.turn(p,U,PackedVector2Array([Vector2(0,-.095),Vector2(.069,-.076),Vector2(.099,-.02),
-					Vector2(.097,.031),Vector2(.06,.084),Vector2(0,.078)]),RED if j else GOLD,22)
-				fruit.leaf(p+U*.075,Vector3(.073,.026,-.042),.025,Color("548135"))
+				var p := pos + X*(n-1)*.208 + Z*(m-.5)*.203 + U*(.418+j*.266)
+				pantry.fruit(p,j==1,2.41*n+1.9*m+3.4*j)
 	var planter := Vector3(-2.846,0,1.196)
 	garden.pot(planter,Z,.193,Garden.Species.DAISY,Garden.Form.INDIGO,true)
 	_patch(planter,.263,.246)
@@ -195,6 +198,10 @@ func _crate(p: Vector3, width: float, height: float) -> void:
 		for s: float in [-1.,1.]:
 			var tack := mid+X*(width*.5-.045)*s+Z*.301
 			metal.disk(tack,Z,.014,.013,DARK,12)
+	for s: float in [-1.,1.]:
+		for t: float in [-1.,1.]:
+			wood.box(p+U*(height*.5)+X*(width*.5-.024)*s+Z*.235*t,
+				Vector3(.051,height-.021,.049),OAK.darkened(.09))
 	wood.box(p+U*(height-.017),Vector3(width+.022,.034,.609),WOOD.lightened(.11))
 	wood.box(p+U*.016,Vector3(width+.01,.032,.579),OAK)
 
@@ -250,52 +257,36 @@ func _repair() -> void:
 		var p := Vector3(2.297+i*.124,1.544,.081)
 		wood.box(p,Vector3(.117,2.218,.065),Color("584233").lightened(.065*sin(i*2.37)))
 	wood.box(Vector3(3.77,1.877,.15),Vector3(3.172,.079,.153),OAK)
-	for j in 7:
-		var x := 3.59+j*.198
-		var p := Vector3(x,1.943,.234)
-		metal.disk(p-Z*.091,Z,.019,.166,BRASS,12)
-		metal.ring(p-U*.045+Z*.038,Z,.044,.011,MILK)
-		metal.rod(p-U*.077+Z*.038,p-U*(.331+j*.038)+Z*.038,.023,OLD,10)
-		metal.ring(p-U*(.368+j*.038)+Z*.038,Z,.049,.014,MILK,4.73,.744,24)
+	var tools := [3.55,3.742,3.959,4.395,4.626,4.872]
+	for j in tools.size():
+		var p := Vector3(tools[j],1.866,.242)
+		var h := [0.281,0.354,0.419,0.318,0.35,0.446][j] as float
+		var handle := OLD if j%2 else Color("879695")
+		metal.disk(p-Z*.064,Z,.019,.116,BRASS,16)
+		metal.disk(p+Z*.044,Z,.026,.012,MILK,18)
+		metal.ring(p-U*.022+Z*.018,Z,.035,.012,MILK)
+		metal.rod(p-U*.055+Z*.018,p-U*h+Z*.018,.022,handle,14)
+		metal.ring(p-U*(h+.042)+Z*.018,Z,.045,.015,MILK,4.63,.812,44)
 	for j in 2:
-		var x := 2.55+j*.417
-		var p := Vector3(x,1.863,.246+j*.119)
-		metal.rod(p-Z*.322,p+Z*.068,.025,DARK,12)
-		metal.ring(p-U*.273,Z,.348,.049,TYRE)
-	enamel.box(Vector3(3.78,2.265,.159),Vector3(1.377,.41,.082),RED)
-	_letters("修 车",Vector3(3.78,2.247,.235),.307,IVORY)
+		var p := Vector3(2.561+j*.464,1.875,.283+j*.144)
+		metal.rod(p-Z*.36,p+Z*.067,.019,BRASS,16,-1.0,true)
+		metal.disk(p+Z*.048,Z,.031,.042,GOLD,16)
+		var radius := .321+.047*j
+		var rim := Craft.new()
+		rim.finish=Craft.TYRE
+		rim.ring(p-U*(radius-.066),Z,radius,.047,TYRE,TAU,0.,88)
+		rim.finish=Craft.STEEL
+		rim.ring(p-U*(radius-.066)+Z*.042,Z,radius-.017,.004,Color("c9ac83"),TAU,0.,88)
+		_place(rim.bake(),_shop_paint())
+	enamel.box(Vector3(3.788,2.121,.159),Vector3(.818,.353,.082),RED)
+	_letters("修 车",Vector3(3.788,2.100,.235),.224,IVORY)
 	for i in 3:
 		var anchor := Vector3(2.662+i*1.118,2.889,.112)
-		_awning(anchor,i)
-	for x: float in [2.11,3.221,4.333,5.452]:
-		var p := Vector3(x,2.89,.022)
-		metal.rod(p,p+Z*1.07-U*.553,.025,DARK,12)
-		metal.rod(p-U*.89,p+Z*.967-U*.57,.018,OLD,10)
-		metal.box(p-U*.452,Vector3(.061,.996,.231),DARK)
+		var roof := preload("res://floors/tide/hood.gd").new()
+		add_child(roof)
+		roof.build(anchor,i,_shop_paint())
+		awnings.append(roof)
 	_bike()
-
-
-func _awning(base: Vector3, index: int) -> void:
-	var fabric := Batch.new()
-	for i in 37:
-		var u := i/36.0
-		for j in 24:
-			var v := j/23.0
-			var x := (u-.5)*1.112
-			var d := minf(1.,v*1.12)
-			var y := -.542*d-.156*maxf(0.,(v-.892)*9.28)
-			y += .042*cos(18.*PI*u)*d if index==0 else .018*cos(6.*PI*u)*v
-			y -= .038*sin(PI*u)*sin(PI*v)
-			var p := base + Vector3(x,y,d*1.076)
-			fabric.vertex(p,Vector3(0,.82,.64),Color.WHITE,Vector2(u,v))
-			if i and j:
-				var k := i*24+j
-				fabric.quad(k-25,k-1,k,k-24)
-	var cloth := ShaderMaterial.new()
-	cloth.shader=preload("res://floors/tide/canvas.gdshader")
-	cloth.set_shader_parameter("fabric",preload("res://materials/cotton_jersey_diff_1k.jpg"))
-	awnings.append(cloth)
-	_place(fabric.bake(),cloth).extra_cull_margin=1.0
 
 
 func _bike() -> void:
@@ -315,6 +306,12 @@ func _bike() -> void:
 		rim.disk(-Z*.049,Z,.041,.098,DARK)
 		rim.disk(Z*.042,Z,.027,.02,MILK)
 		rim.rod(X*(radius-.162),X*(radius-.071),.019,GOLD,10,-1,true)
+		for s: float in [-1.,1.]:
+			rim.disk(Z*.048*s,Z*s,.025,.022,BRASS,16)
+			rim.disk(Z*.066*s,Z*s,.019,.014,MILK,6)
+		for angle in [0.36,1.85,3.42,5.12]:
+			var direction := X.rotated(Z,angle)
+			rim.rod(direction*(radius-.047),direction*(radius-.058),.006,DARK,10)
 		var spinner := _place(rim.bake(),_shop_paint())
 		spinner.position=center
 		wheels.append(spinner)
@@ -329,16 +326,34 @@ func _bike() -> void:
 		metal.rod(a+gap,stem+gap*.38,.025,GREEN,12)
 		metal.rod(b+gap,seat,.019,GREEN,12)
 		metal.rod(b+gap,axle,.022,GREEN,12)
-		metal.rod(axle+gap,axle+gap-U*.143*s,.016,MILK,10)
-		metal.rod(axle+gap-U*.143*s,axle+gap*3.67-U*.143*s,.028,TYRE,12)
+		if s<0:
+			metal.rod(axle+gap,axle+gap+U*.143,.016,MILK,10)
+			metal.rod(axle+gap+U*.143,axle+gap*3.67+U*.143,.028,TYRE,12)
 	metal.rod(stem,axle,.028,GREEN,14)
 	metal.rod(seat,axle,.031,GREEN,14)
 	metal.rod(seat,stem-U*.092,.027,GREEN,14)
 	metal.rod(seat,seat+U*.137,.022,MILK,14)
-	metal.turn(seat+U*.139,X,PackedVector2Array([Vector2(0,-.15),Vector2(.046,-.145),Vector2(.065,.026),Vector2(.074,.103),Vector2(0,.138)]),OAK,18)
-	metal.disk(axle-Z*.078,Z,.10,.156,DARK)
+	var saddle := Craft.new()
+	saddle.finish=Craft.TYRE
+	saddle.turn(Vector3.ZERO,X,PackedVector2Array([Vector2(0,-.151),Vector2(.027,-.151),
+		Vector2(.044,-.141),Vector2(.054,-.08),Vector2(.072,.01),Vector2(.101,.08),
+		Vector2(.095,.116),Vector2(.063,.136),Vector2(0,.146)]),OAK,46)
+	var leather := _place(saddle.bake(),_shop_paint())
+	leather.position=seat+U*.128
+	leather.scale=Vector3(1.0,.58,1.0)
+	metal.rod(seat+U*.068-X*.078,seat+U*.068+X*.078,.011,DARK,12)
+	for side: float in [-1.,1.]:
+		metal.rod(seat+U*.068+X*.071*side,seat+U*.109+X*.092*side,.012,MILK,10)
+	metal.disk(axle-Z*.075,Z,.099,.15,DARK)
+	metal.disk(axle+Z*.084,Z,.047,.029,OLD)
+	metal.disk(axle+Z*.109,Z,.019,.011,BRASS)
+	metal.rod(axle+Z*.099,axle+Z*.099-U*.149+X*.036,.017,MILK,10)
+	metal.rod(axle+Z*.099-U*.149+X*.036,axle+Z*.231-U*.149+X*.036,.026,TYRE,10,-1,true)
 	metal.ring(axle+Z*.08,Z,.083,.008,MILK)
-	metal.rod(axle,axle+Z*.21+X*.12-U*.329,.014,DARK,10)
+	metal.rod(axle,axle+Z*.21+X*.12-U*.311,.014,DARK,10)
+	var foot := axle+Z*.21+X*.12-U*.333
+	metal.disk(foot,U,.041,.027,TYRE,20)
+	_patch(foot,.096,.066)
 	var bar := Vector3(2.615,1.141,1.084)
 	metal.rod(stem,bar,.023,MILK,12)
 	metal.rod(stem-U*.056,axle+U*.086,.016,RED,12)
@@ -352,9 +367,9 @@ func _bike() -> void:
 		var support := b+U*.479+X*(i-2)*.079
 		metal.rod(support-Z*.11,support+Z*.11,.012,OLD,7)
 	for hub: Vector3 in [a,b]:
-		metal.ring(hub,Z,.449,.017,GREEN,2.73,-1.32,42)
+		metal.ring(hub,Z,.453,.013,GREEN,2.73,-1.32,50)
 		for angle: float in [-1.211,1.211]:
-			metal.rod(hub+Z*.059,hub+U.rotated(Z,angle)*.449,.008,MILK,7)
+			metal.rod(hub+Z*.059,hub+U.rotated(Z,angle)*.453,.008,MILK,7)
 	metal.rod(bar-Z*.264-X*.089,bar+Z*.214+X*.073,.026,MILK,14)
 	for s: float in [-1.,1.]:
 		var joint := bar+s*(Z*.21+X*.069)
@@ -364,21 +379,29 @@ func _bike() -> void:
 	var brass := Craft.new()
 	brass.finish=Craft.STEEL
 	brass.disk(Vector3.ZERO,U,.061,.055,IRON)
-	brass.turn(U*.049,U,PackedVector2Array([Vector2(0,0),Vector2(.096,.001),Vector2(.094,.021),
-			Vector2(.075,.064),Vector2(.045,.084),Vector2(0,.089)]),GOLD,42)
+	var shell := PackedVector2Array()
+	for j in 15:
+		var angle := (PI*.5)*j/14.
+		shell.append(Vector2(.096*cos(angle),.091*sin(angle)))
+	brass.turn(U*.049,U,shell,Color("e6a135"),54)
+	brass.disk(U*.137,U,.019,.012,BRASS,18)
+	brass.ring(U*.075,U,.091,.004,BRASS,TAU,0.,44)
 	brass.ring(U*.051,U,.095,.01,MILK)
 	brass.rod(X*.04+U*.041,X*.128+U*.068,.012,DARK,10)
 	brass.disk(X*.139+U*.058,U,.025,.048,RED,10)
 	_place(brass.bake(),_shop_paint(),bell)
 	var c: Vector3=owner_stage.WHEELS[2]
-	metal.box(Vector3(c.x,.078,.354),Vector3(.63,.153,.309),OLD)
+	metal.box(Vector3(c.x,.062,.354),Vector3(.63,.124,.329),OLD)
 	for s:float in [-1.,1.]:
 		metal.rod(Vector3(c.x,.13,.298),Vector3(c.x+s*.255,.132,.612),.038,IRON,10)
-		metal.disk(Vector3(c.x+s*.25,.035,.60),U,.051,.114,DARK,10)
-	metal.rod(Vector3(c.x,.146,.366),c-Z*.41,.031,DARK,12)
+		metal.disk(Vector3(c.x+s*.25,.0,.60),U,.051,.143,DARK,10)
+	metal.rod(Vector3(c.x,.104,.366),c-Z*.41,.031,DARK,12)
+	metal.rod(c-Z*.414,Vector3(c.x+.232,.09,.311),.021,BRASS,12)
+	metal.rod(c-Z*.414,Vector3(c.x-.232,.09,.311),.021,BRASS,12)
 	metal.rod(c-Z*.692,c+Z*.082,.036,IRON,12,-1,true)
 	metal.rod(c-Z*.117,c-Z*.483-U*.337,.028,DARK,10)
-	metal.box(c-Z*.585,Vector3(.14,.77,.082),IRON)
+	metal.box(c-Z*.585-U*.11,Vector3(.14,.889,.082),IRON)
+	metal.box(c-Z*.585-U*.51,Vector3(.273,.09,.168),OLD)
 
 
 const IRON := Color("263c42")
@@ -392,24 +415,38 @@ func _upstairs() -> void:
 		wood.box(p+Z*.108,Vector3(.063,1.627,.094),GREEN)
 		for j in 14:
 			wood.box(p+U*((j-6.5)*.112)+Z*.088,Vector3(1.30,.085,.048),OLD.darkened(.07*sin(j)))
-		var foot := p-U*.8425+Z*.219
+		var foot := p-U*.9175+Z*.293
 		var plants := [Garden.Species.ROSETTE,Garden.Species.CITRUS,Garden.Species.SPIDER,Garden.Species.DAISY,Garden.Species.SPIDER]
 		garden.pot(foot,Z,.121,plants[i],i,false)
 	var wall_pin := Vector3(4.87,3.635,.12)
 	metal.box(Vector3(4.87,3.37,.001),Vector3(.108,.748,.329),DARK)
 	metal.rod(wall_pin,wall_pin+Z*.952,.029,DARK,12)
 	metal.rod(wall_pin-U*.461,wall_pin+Z*.789,.027,DARK,12)
+	for dx: float in [-.32,.31]:
+		var pos := wall_pin+X*dx
+		metal.box(pos-Z*.105,Vector3(.092,.352,.362),DARK)
+		metal.rod(pos+Z*.044,pos+Z*.958,.021,OLD,12)
+		metal.rod(pos+Z*.048-U*.151,pos+Z*.66,.019,OLD,10)
+		metal.ring(pos+Z*.963,X,.045,.011,BRASS,TAU,0.,44)
 	wood.rod(Vector3(3.66,3.635,1.085),Vector3(6.42,3.635,1.085),.04,Color("b39556"),20,-1,true)
 	for j in 8:
 		wood.disk(Vector3(3.82+.348*j,3.635,1.085),X,.045,.019,Color("855e36"),16)
-	for x: float in [4.495,4.855,5.16]:
-		wood.rod(Vector3(x,3.533,1.13),Vector3(x+.034,3.726,1.133),.018,WOOD,6)
+	for x: float in [4.323,4.581,5.16]:
+		for side: float in [-1.,1.]:
+			wood.rod(Vector3(x,3.558,1.085+.044*side),Vector3(x+.032,3.738,1.085+.026*side),.015,WOOD,8,-1,true)
+		metal.rod(Vector3(x+.021,3.669,1.038),Vector3(x+.021,3.669,1.134),.011,DARK,12,-1,true)
 	sunshade()
 
 
 func sunshade() -> void:
 	var box := Vector3(-3.263,2.966,.137)
 	wood.box(box,Vector3(2.132,.142,.218),OAK)
+	for s: float in [-1.,1.]:
+		var edge := box + X*.971*s
+		metal.rod(edge,edge+Z*.88-U*.431,.022,DARK,12)
+		metal.rod(edge-U*.722,edge+Z*.79-U*.392,.017,GREEN,12)
+		metal.box(edge-U*.392-Z*.11,Vector3(.064,.711,.293),DARK)
+	metal.rod(box-X*1.06+Z*.858-U*.445,box+X*1.06+Z*.858-U*.445,.016,GREEN,12)
 	for i in 14:
 		var p := box+X*(i-6.5)*.152
 		var tint := Color("b4452b") if i%2 else Color("dac391")
@@ -425,7 +462,8 @@ func pose(t: float, wave: Vector3, lift: float, active: String, power: float, up
 	for i in 3:
 		var amount := smoothstep(i*.3,i*.3+.35,power)
 		var flapping := amount if active=="awning" else 0.0
-		awnings[i].set_shader_parameter("weather",Vector4(t,float(i),float(active=="awning" and i==0),flapping*(1.-up)))
+		var preview := float(active=="awning" and i==0)*(1.-smoothstep(.1,.41,power))
+		awnings[i].pose(t,preview,flapping*(1.-up))
 		var spin := amount if active=="wheels" else 0.0
 		wheels[i].rotation.z = -spin*4.94 - spin*up*5.71
 	bell.rotation.z = .13*sin(t*18.) if active=="wheels" and power<.16 else 0.

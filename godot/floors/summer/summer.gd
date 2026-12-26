@@ -1,6 +1,10 @@
 extends "res://shared/interior.gd"
 ## A living window, a strip of paper and the same date on both sides.
 const BOARD := Vector3(-1.255,1.39,.027)
+var desk := preload("res://floors/summer/writing.gd").new()
+var pressure := Vector2(.5,0)
+var pole := Node3D.new()
+var tracing := ShaderMaterial.new()
 var paper := ShaderMaterial.new()
 var page: MeshInstance3D
 var wall := ShaderMaterial.new()
@@ -21,12 +25,23 @@ var origin := Vector2.ZERO
 
 
 func build() -> void:
-	interior(11.,3.89)
+	interior(11.,4.28)
+	lens.position += Vector3(-.535,.24,0)
+	lens.look_at(room.position+Vector3(-.037,1.352,0))
+	environment.ambient_light_color = Color("c5d6f4")
+	environment.ambient_light_energy = .677
+	for lamp in room.get_children():
+		if lamp is OmniLight3D:
+			lamp.light_energy = 1.37
+			lamp.position = Vector3(1.46,2.83,1.54)
+	fill_at(Vector3(-1.42,1.87,1.8),Color("ffddb0"),.79,3.1)
+	contact.set_shader_parameter("influence",.86)
 	sun.light_energy = 1.14
 	lens.fov = 39.
-	for part in [[-1.4,1.6,2.84,3.4],[1.19,.278,2.38,.556],[1.19,2.99,2.38,.87],[2.62,1.56,.51,3.4]]:
+	for part in [[-1.79,1.6,3.58,3.4],[1.19,.278,2.38,.556],[1.19,2.99,2.38,.87],[2.98,1.56,1.2,3.4]]:
 		block(room,Vector3(part[0],part[1],-.116),Vector3(part[2],part[3],.232),ECRU,"plaster")
 	window(1.19,2.38,.556,2.,1.)
+	desk.build(self)
 	for y in [.191,2.59]:
 		block(room,Vector3(-1.26,y,.055),Vector3(2.44,.076,.115),TEAL)
 	for x in [-2.424,-.079]:
@@ -39,48 +54,72 @@ func build() -> void:
 	for mat in [wall,paper]:
 		var panel := QuadMesh.new()
 		panel.size = Vector2(2.24,2.24)
-		panel.subdivide_depth = 178 if mat == paper else 1
-		panel.subdivide_width = 75 if mat == paper else 1
+		panel.subdivide_depth = 1
+		panel.subdivide_width = 1
 		mat.shader = preload("res://floors/summer/wall.gdshader")
 		mat.set_shader_parameter("crayon",mural.get_texture())
 		mat.set_shader_parameter("lime",preload("res://materials/white_plaster_rough_01_diff_1k.jpg"))
 		mat.set_shader_parameter("face_sheet",mat==paper)
-		var panel_piece := piece(room,panel,BOARD,mat)
+		mat.set_shader_parameter("tooth",preload("res://materials/cotton_jersey_nor_gl_1k.jpg"))
+		var mesh: Mesh = preload("res://floors/summer/wallpaper.gd").roll() if mat==paper else panel
+		var panel_piece := piece(room,mesh,BOARD,mat)
 		panel_piece.extra_cull_margin = .5
 		if mat == paper:
 			page = panel_piece
 	room.add_child(rod)
 	room.add_child(sill)
 	room.add_child(bars)
-	for y in [.32,2.47]:
-		block(room,Vector3(-1.26,y,.07),Vector3(2.37,.024,.037),BRASS,"metal")
-	block(room,Vector3(2.258,1.38,.31),Vector3(.07,1.67,.09),TEAL)
-	block(room,Vector3(2.258,1.38,.37),Vector3(.039,1.66,.025),BRASS,"metal")
-	for y in [.615,2.165]:
-		block(room,Vector3(2.258,y,.159),Vector3(.086,.116,.29),TEAL)
-		oval(room,Vector3(2.258,y,.389),Vector3(.023,.023,.011),style("metal",BRASS))
 	room.add_child(apartments)
+	rod.add_child(pole)
 	var bamboo := Craft.new()
-	bamboo.rod(Vector3(-.16,0,0),Vector3(1.15,0,0),.026,Color("da9b49"),24,.019,true)
+	bamboo.rod(Vector3(-.044,0,0),Vector3(1.142,0,0),.028,Color("e4a84b"),34,.018,true)
 	for i in 7:
-		bamboo.disk(Vector3(-.116+.196*i,0,0),X,.029,.011,Color("ab6531"),24)
-	bamboo.rod(Vector3(-.068,0,-.48),Vector3(-.068,0,.033),.032,IRON,20,-1,true)
-	bamboo.ring(Vector3(-.067,0,0),X,.036,.011,BRASS)
-	piece(rod,bamboo.bake(),Vector3.ZERO,style("wood",Color.WHITE))
+		var knot := Vector3(.039+.169*i,0,0)
+		var radius := .028-.00141*i
+		bamboo.disk(knot,X,radius+.002,.009,Color("824221"),27)
+		bamboo.ring(knot,X,radius,.0027,Color("ffdc8f"),TAU,0,30)
+	for i in 8:
+		bamboo.ring(Vector3(1.081+.007*i,0,0),X,.0198,.0037,Color("90422b"),TAU,0,24)
+	piece(pole,bamboo.bake(),Vector3.ZERO,style("wood",Color.WHITE))
+	var hinge := Craft.new()
+	hinge.rod(Vector3(-.044,0,-.485),Vector3(-.044,0,.015),.023,IRON,24,-1,true)
+	for offset in [-.474,-.171,-.013]:
+		hinge.disk(Vector3(-.044,0,offset),Z,.041,.039,BRASS)
+	hinge.rod(Vector3(-.044,-.077,-.456),Vector3(-.044,.077,-.456),.039,BRASS,32,-1,true)
+	hinge.ring(Vector3(-.044,0,0),X,.035,.009,BRASS,TAU,0,30)
+	piece(rod,hinge.bake(),Vector3.ZERO,style("metal",Color.WHITE))
 	block(sill,Vector3(1.79,0,0),Vector3(1.293,.076,.302),TEAL)
-	block(sill,Vector3(2.26,-.17,0),Vector3(.118,.434,.14),TEAL)
-	block(sill,Vector3(1.834,-.19,.015),Vector3(.867,.058,.07),TEAL).rotation.z = -.368
+	block(sill,Vector3(1.79,-.023,.151),Vector3(1.294,.023,.014),OAK)
+	block(sill,Vector3(2.25,-.17,0),Vector3(.115,.434,.154),TEAL)
+	block(sill,Vector3(1.85,-.191,0),Vector3(.886,.062,.071),TEAL).rotation.z = -.37
 	for x in [1.43,2.26]:
 		oval(sill,Vector3(x,0,.15),Vector3(.017,.017,.007),style("metal",BRASS))
-	plant(sill,Vector3(1.563,.038,0),.138,Flora.Species.CITRUS,Flora.Form.INDIGO)
-	plant(room,Vector3(.49,.557,.163),.151,Flora.Species.LILY,Flora.Form.CLAY)
+	var support := Craft.new()
+	for y in [.002,-.343]:
+		support.rod(Vector3(2.251,y,-.367),Vector3(2.251,y,.0),.029,BRASS,24,-1,true)
+		support.rod(Vector3(2.251,y-.073,-.347),Vector3(2.251,y+.073,-.347),.042,BRASS,28,-1,true)
+		support.disk(Vector3(2.251,y,.075),Z,.031,.016,BRASS)
+	piece(sill,support.bake(),Vector3.ZERO,style("metal",Color.WHITE))
+	plant(sill,Vector3(1.57,.038,0),.131,Flora.Species.CITRUS,Flora.Form.INDIGO)
+	plant(room,Vector3(.448,.5575,.166),.132,Flora.Species.LILY,Flora.Form.CLAY)
 	var iron := Craft.new()
 	for i in 11:
 		var x := .10+.216*i
-		iron.rod(Vector3(x,0,-.114),Vector3(x,1.98,-.114),.015,IRON,12,-1,true)
-	for y in [.16,1.17,1.76]:
-		iron.rod(Vector3(.05,y,-.114),Vector3(2.33,y,-.114),.022,TEAL,12,-1,true)
+		iron.rod(Vector3(x,0,-1.17),Vector3(x,1.98,-1.17),.015,IRON,16,-1,true)
+		for y in [.01,.16,1.17,1.76,1.979]:
+			iron.rod(Vector3(x,y-.044,-1.17),Vector3(x,y+.044,-1.17),.021,TEAL,16)
+	for y in [.01,.16,1.17,1.76,1.979]:
+		iron.rod(Vector3(.03,y,-1.17),Vector3(2.35,y,-1.17),.022,TEAL,16,-1,true)
+		for x in [.038,2.342]:
+			iron.rod(Vector3(x,y,-1.175),Vector3(x,y,-.07),.021,IRON,16,-1,true)
 	piece(bars,iron.bake(),Vector3.ZERO,style("metal",Color.WHITE))
+	var path := PlaneMesh.new()
+	path.subdivide_width = 78
+	path.subdivide_depth = 5
+	tracing.shader = preload("res://floors/summer/trace.gdshader")
+	var ribbon := piece(room,path,Vector3.ZERO,tracing)
+	ribbon.extra_cull_margin = 2.6
+	ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_neighbours()
 	var bead := StandardMaterial3D.new()
 	bead.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -109,7 +148,7 @@ func _neighbours() -> void:
 
 func _guide() -> void:
 	if phase==0:
-		var start := at(room.position+BOARD+Vector3(.42,1.18-amount*2.24,.19))
+		var start := at(room.position+BOARD+Vector3(.413,1.13-amount*2.24,.256))
 		if amount>.55 and not locked:
 			hint("把时间往回推一点，让竹竿和窗台齐平",start,Vector2(0,(.55-amount)*763.))
 		elif locked:
@@ -124,6 +163,7 @@ func press(p: Vector2) -> void:
 	if phase==0 and p.x<866.:
 		grab = amount
 		anchor_y = p.y
+		pressure.x = clampf((p.x-44.)/685.,0.,1.)
 		sound.take()
 	elif phase==1 and p.distance_to(at(ocean_fish[2].global_position))<134.:
 		origin = p
@@ -140,11 +180,13 @@ func drag(p: Vector2) -> void:
 		if matched and not locked:
 			sound.ripple(1.43)
 		locked = matched
+		pressure.y = clampf((p.y-anchor_y)*.00022,-.04,.043)
 		if locked:
 			amount = .55
 		_guide()
 	elif phase==1:
 		trip = clampf((p.x-origin.x)/417.,0.,1.)
+	tick(0.)
 
 
 func release(p: Vector2) -> void:
@@ -155,7 +197,7 @@ func release(p: Vector2) -> void:
 	if phase==0 and locked:
 		amount = .55
 		phase = 1
-		sound.flap(.53)
+		sound.cue(&"aligned")
 		tick(0.)
 		_guide()
 	elif phase==1 and trip>.76:
@@ -170,12 +212,18 @@ func cancel() -> void:
 		amount = grab
 		locked = false
 	grab = -1.
+	if phase==1: trip=0.
+	pressure.y=0.
+	tick(0.)
 	_guide()
 
 
 func tick(dt: float) -> void:
 	if phase==0 and grab<0.:
 		_guide()
+	if grab < 0.:
+		pressure.y = move_toward(pressure.y,0.,dt*.19)
+	desk.pose(clock,amount)
 	page.visible = amount<1.021
 	bay.pose(clock,.12)
 	foliage.set_shader_parameter("weather",Vector2(clock,.29))
@@ -186,8 +234,10 @@ func tick(dt: float) -> void:
 			finish()
 	elif grab<0.:
 		trip = move_toward(trip,0.,dt*1.72)
+	sound.cue(&"paper",amount)
 	for mat in [paper,wall]:
 		mat.set_shader_parameter("exposed",amount)
+		mat.set_shader_parameter("pressure",pressure)
 	bars.position = Vector3(0,.556,0)
 	bars.scale.y = maxf(.004,1.-smoothstep(.17,.53,amount))
 	bars.visible = amount<.53
@@ -196,19 +246,27 @@ func tick(dt: float) -> void:
 		tower.position.y = -11.-i*3.3-11.7*smoothstep(.20+i*.04,.63+i*.045,amount)
 		tower.pose(clock,.17)
 		tower.get_node("Balconies").pose(clock,.17)
-	rod.position = Vector3(0,1.375+(.55-amount)*1.55,.478)
-	rod.scale.x = maxf(.03,smoothstep(.12,.41,amount))
+	rod.position = Vector3(0,1.365+(.55-amount)*1.55,.664)
+	pole.scale.x = maxf(.03,smoothstep(.12,.41,amount))
 	rod.visible = amount>.186 and amount<.967
-	sill.position = Vector3(0,1.346+.26*(amount-.55),.40)
-	sill.position.x = 1.83*smoothstep(.71,.98,amount)
+	sill.position = Vector3(0,1.346+.26*(amount-.55),.662)
+	sill.position.y -= .64*smoothstep(.71,.987,amount)
 	sill.visible = amount<.975
+	catch_light.position = Vector3(1.145,1.39,.739)
+	var gleam := 1.-smoothstep(.25,1.47,clock-arrival) if phase==2 else float(phase==1 or locked)
+	tracing.set_shader_parameter("brightness",gleam)
+	tracing.set_shader_parameter("clock",clock)
+	tracing.set_shader_parameter("reach",.21+.79*trip)
 	catch_light.visible = locked and phase!=2
-	catch_light.scale = Vector3.ONE*(.036+.01*sin(clock*6))
+	catch_light.scale = Vector3.ONE*(.022+.006*sin(clock*6))
 	for i in 3:
 		var fish := ocean_fish[i]
 		var s := clampf(trip*1.35+(0.34-.135*i) if i!=2 else trip,0.,1.)
 		var v := 0. if phase!=2 else smoothstep(.8+i*.4,2.3+i*.4,clock-arrival)
-		fish.position = Vector3(.287+1.41*s+v*.74,1.52+.269*sin(PI*s)+.06*i+.036*sin(clock*3.+i)+v*.68,.768-v*.39)
+		var hop := .034*sin(clock*3.2+i)+.159*sin(PI*s)
+		var path := Vector3(.315+1.118*s,1.483+hop+.063*(2-i),.843+.026*cos(clock*2.49+i))
+		fish.position = path.lerp(Vector3(.992+.086*i,1.54,-2.16),v)+Y*.433*sin(PI*v)
+		fish.rotation.y = .73*sin(PI*v)
 		fish.rotation.z = .24*cos(s*PI)+v*.52
 		fish.visible = phase>0 and v<.99
 		fish.material_override.set_shader_parameter("clock",clock)

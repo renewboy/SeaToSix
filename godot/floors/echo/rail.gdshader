@@ -1,33 +1,54 @@
 shader_type spatial;
-render_mode cull_disabled, unshaded, fog_disabled;
+render_mode cull_disabled, specular_schlick_ggx;
+
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D rust : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D rust : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D scale : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform float clock;
 uniform float age;
 uniform int kind;
 uniform float power;
 uniform float glow;
-varying vec3 p;
+uniform float origin;
+uniform float reply;
+uniform float gain;
+varying vec3 site;
+varying float u;
 
-void vertex() { p = VERTEX; }
+void vertex() {
+	site = VERTEX;
+	u = UV2.x;
+}
 
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	if (dot(n,VIEW)<0.) n *= -1.;
-	vec2 uv = p.xy + vec2(.45,.19)*p.z;
-	vec3 metal = texture(rust,uv*3.13).rgb;
-	float old = texture(grain,uv*4.72).r;
-	float nick = smoothstep(.568,.669,metal.r*.71+old*.33);
-	float crown = pow(clamp(n.y*.86+n.z*.41,0.,1.),28.);
-	float grazing = pow(1.-abs(dot(n,VIEW)),2.1);
-	vec3 col = vec3(.022,.081,.133) + metal*.104;
-	col += vec3(.104,.169,.201)*smoothstep(-.22,.89,n.y);
-	col += vec3(.227,.377,.48) * crown * (.63+old*.6);
-	col = mix(col,metal * vec3(1.24,1.26,1.23),nick*.81);
-	float pulse = exp(-age*3.1);
-	float wave = exp(-pow(abs(UV2.x-age*1.82)*5.6,2.));
-	float trace = exp(-pow(abs(UV2.x-fract(clock*.34-.21*float(kind)))*6.,2.));
-	col += vec3(.311,.682,.923) * (pulse+.46*wave+power*.39+trace*glow*.31) * (.45+crown+.6*grazing);
-	col += vec3(.517,.718,.851)*grazing*(.31+glow*.62);
-	ALBEDO = OUTPUT_IS_SRGB ? col : pow(col,vec3(2.2));
+	vec2 uv = vec2(site.x+site.z*.831,site.y+.139*site.z);
+	float speckle = texture(scale,uv*1.23).r;
+	float worn = texture(scale,uv*vec2(.117,.893)).r;
+	float coarse = texture(grain,uv*1.27).r;
+	vec3 iron = texture(rust,uv*1.3).rgb;
+	float ridges = smoothstep(.58,.74,speckle*.64 + worn*.36);
+	float rubbed = .142*smoothstep(.54,.88,n.y);
+	float nick = smoothstep(.625,.706,speckle*.63+coarse*.14+worn*.23+rubbed*.48);
+	float line = pow(clamp(n.y*.812+n.z*.392,0.,1.),38.);
+	float grazing = pow(max(0.,1.-abs(dot(n,VIEW))),2.76);
+	vec3 col = vec3(.034,.083,.127) + iron*.053;
+	col *= .76 + .36*coarse;
+	col = mix(col,iron*vec3(1.23,1.11,1.04),nick*.84);
+	col += vec3(.091,.122,.153)*ridges;
+	float pulse = exp(-age*3.8)*gain;
+	float travel = mix(abs(u-origin),origin-u,reply);
+	float wave = exp(-pow(abs(travel-age*1.76)*6.8,2.))*gain;
+	float sweep = fract(clock*.329-.213*float(kind));
+	float trace = exp(-pow(abs(u-sweep)*6.,2.)) * smoothstep(.0,.1,sweep) * (1.-smoothstep(.82,1.,sweep));
+	float shine = pulse+.76*wave+power*.58+trace*glow*.71;
+	vec3 crest = mix(vec3(.301,.659,.872),vec3(1.,.661,.311),reply*.72);
+	EMISSION = vec3(.016,.034,.066)+vec3(.126,.208,.314)*smoothstep(-.41,.791,n.y);
+	EMISSION += grazing*vec3(.331,.601,.744)*(.41+glow*.82);
+	EMISSION += vec3(.212,.273,.305)*line*(coarse+.15);
+	EMISSION += crest*shine*(.34+.57*line+.54*grazing);
+	ALBEDO = col;
+	ROUGHNESS = .27+.16*worn+.28*nick;
+	METALLIC = .59;
 }

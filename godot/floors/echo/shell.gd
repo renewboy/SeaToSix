@@ -35,8 +35,8 @@ func vertex(p: Vector3, n: Vector3, col: Color, uv := Vector2.ZERO, _w := Vector
 
 
 func line(a: Vector3,b: Vector3,rad: float,dye: Color) -> void:
-	_pigment = 1.
-	rod(a,b,rad,dye,6)
+	_pigment = rad
+	rod(a,b,rad,dye,7)
 	_pigment = 0.
 
 
@@ -67,7 +67,7 @@ func wind() -> void:
 		var q := spiral(t,.848,-.156)
 		line(p,q,.019,SHINE)
 		line(spiral(s,.878,-.161),spiral(t,.878,-.161),.009,CHALK)
-		line(a,p,.0104,PEARL.darkened(rand.randf_range(.0,.34)))
+		line(a,p,.0091,PEARL.darkened(rand.randf_range(.0,.34)))
 		if i%6==0:
 			line(a,p,.015,PEARL)
 			line(p,p.lerp(a,.096),.023,SHINE)
@@ -117,7 +117,7 @@ func wind() -> void:
 
 func _septum(s: float, extent: float, rng: RandomNumberGenerator) -> void:
 	var direction := rng.randf_range(.85,1.035)
-	var steps := 27
+	var steps := 34
 	for rib in 6:
 		var last := Vector3.ZERO
 		for j in range(steps+1):
@@ -126,7 +126,7 @@ func _septum(s: float, extent: float, rng: RandomNumberGenerator) -> void:
 			var angle := s + delta + (.013 * rib + .004*pow(rib,1.79)) * sin(PI*v)
 			var p := spiral(angle,lerpf(1.,extent,v),.135+.073*rib+.74*sin(v*PI))
 			if j>0:
-				var hue := SHINE if rib==0 else CHALK.darkened(.055*rib)
+				var hue := SHINE if rib==0 else CHALK.darkened(.038*rib)
 				line(last,p,.018 if rib==0 else .0059,hue)
 			last = p
 
@@ -143,6 +143,10 @@ func _frame(s: float, radius: float, width: float, height: float, depth: float, 
 func _door(s: float, rng: RandomNumberGenerator) -> void:
 	_frame(s,1.105,.098,.431,1.78,CHALK)
 	_frame(s,1.118,.088,.362,1.69,PEARL)
+	for j in 5:
+		var offset := -.084 + .032*j
+		line(spiral(s+offset,1.486,1.66),spiral(s+offset+.03,1.525,1.66),.006,CHALK)
+		line(spiral(s+offset,1.525,1.66),spiral(s+offset+.03,1.486,1.66),.006,CHALK)
 	_frame(s,1.28,.063,.164,1.61,CHALK)
 	_frame(s,1.14,.064,.104,1.59,CHALK)
 	if rng.randf() > .29:
@@ -161,6 +165,9 @@ func _casement(s: float, rng: RandomNumberGenerator) -> void:
 		var c := spiral(s+.103*side,1.49,depth-open)
 		var d := spiral(s+.103*side,1.248,depth-open)
 		panel(a,b,c,d,FLOOR)
+		for k in 5:
+			var u := k*.155+.125
+			line(a.lerp(b,u),d.lerp(c,u),.005,CHALK)
 		line(a,d,.012,PEARL)
 		line(c,d,.014,PEARL)
 		line(b,c,.012,PEARL)
@@ -168,13 +175,16 @@ func _casement(s: float, rng: RandomNumberGenerator) -> void:
 
 func _vine(s: float, rng: RandomNumberGenerator) -> void:
 	for vine in range(4):
-		var theta := s+.046*vine
+		var theta := s+.036*vine
 		var length := rng.randf_range(.103,.425)
 		var p := spiral(theta,1.053,.24)
 		for k in range(9):
 			var t := (k+1)/9.
 			var q := spiral(theta + .03*sin(4.*t + vine),1.066+length*t,.273)
 			line(p,q,.0052,CHALK)
-			var leaf := q + Vector3(.057 if k%2 else -.063,-.04,-.015)
-			line(q,leaf,.013,CHALK)
+			var leaf := q + Vector3(.075 if k%2 else -.073,-.077,-.03)
+			var mid := q.lerp(leaf,.5)
+			var side := Vector3(.018,.019 if k%2 else -.019,0.)
+			panel(q,mid-side,leaf,mid+side,FLOOR)
+			line(q,leaf,.0048,CHALK)
 			p = q

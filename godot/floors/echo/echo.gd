@@ -118,8 +118,13 @@ func drag(p: Vector2) -> void:
 	if touched < 0:
 		return
 	amount = clampf(origin.distance_to(p)/CUT,0.,1.)
-	if amount > 0.17:
-		if touched == NEAR and phase == WAKE:
+	if amount <= 0.17:
+		if touched == NEAR:
+			hint("拉开，让它响得更远")
+		else:
+			hint("松开，听听回声" if not answered else "轻敲，或拉开送浪")
+	else:
+		if touched == NEAR:
 			hint("松手，让回声爬上楼" if amount >= .78 else "再拉开一点")
 		elif touched == UPSTAIRS and answered:
 			hint("松手，送它上楼" if amount >= .65 else "再拉开一点")
@@ -143,6 +148,7 @@ func release(p: Vector2) -> void:
 			phase = DISCOVER
 			start = clock
 			chime.ring(0.94)
+			sound.cue(&"shell")
 			_guide()
 		else:
 			_guide()
@@ -156,13 +162,11 @@ func release(p: Vector2) -> void:
 		pending.clear()
 		beats.clear()
 		chime.ring(1.)
-		if DisplayServer.get_name() != "headless":
+		if DisplayServer.get_name() != "headless" and not sound.muted:
 			sound.ripple(.89)
 		_guide()
 		return
 	# Knock bursts end on a pause, or as soon as the third tap arrives.
-	if not pending.is_empty():
-		return
 	if selected != branch:
 		beats.clear()
 		intervals.clear()

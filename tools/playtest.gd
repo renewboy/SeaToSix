@@ -174,6 +174,11 @@ func run() -> void:
 		verify(game.phase==Game.Phase.PLAY,"ending")
 		await capture("10_home")
 	print("Laundry Alley paths complete. Failures: ",failures)
+	# Simulated gestures run faster than the audio clock. Let the mixer consume
+	# the last batch before releasing the scene, then wait for the deferred free.
+	await process_frame
+	await process_frame
 	game.queue_free()
-	await create_timer(0.35).timeout
+	await process_frame
+	await create_timer(.55).timeout
 	quit(1 if failures else 0)

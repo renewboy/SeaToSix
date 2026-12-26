@@ -1,11 +1,12 @@
 extends "res://shared/interior.gd"
 const Portrait := preload("res://floors/home/grandmother.gd")
+const Grip := preload("res://floors/home/grip.gd")
 const Ocean := preload("res://cast/ocean.gd")
 const Chime := preload("res://shared/knock.gd")
 enum { GIVE, LISTEN, CATCH, LIFT, MEMORY, FOLD, CLOSED }
 var phase := GIVE
 var grandma := Portrait.new()
-var hands: Array[Node3D] = []
+var hands: Array[Grip] = []
 var cloth := ShaderMaterial.new()
 var swimmers := Ocean.new()
 var chime := Chime.new()
@@ -18,7 +19,7 @@ var start := Vector2.ZERO
 var distance := 0.
 var crease := 0.
 var high := 0.
-var reach: Array[Node3D] = []
+var grip_force := 0.0
 var a := Vector3.ZERO
 var b := Vector3.ZERO
 var lamp: OmniLight3D
@@ -33,16 +34,17 @@ func build() -> void:
 	sun.look_at(Vector3(.8,-.41,.48))
 	environment.ambient_light_color = Color("efd8d6")
 	environment.ambient_light_energy = .65
+	contact.set_shader_parameter("influence",.55)
 	_cabinet()
 	_bedside()
 	room.add_child(grandma)
 	grandma.position = Vector3(.247,0,.79)
-	grandma.build(self)
-	for side in [-1,1]:
-		var hand := grandma.hand(side)
+	grandma.build()
+	for side in [-1.,1.]:
+		var hand := Grip.new()
 		room.add_child(hand)
+		hand.build(side)
 		hands.append(hand)
-		reach.append(oval(room,Vector3.ZERO,Vector3.ONE,style("rubber",Portrait.SKIN)))
 	lamp = fill_at(Vector3(-.4,1.75,1.72),Color("ffd9ae"),.71,2.5)
 	add_child(chime)
 	chime.prepare()
@@ -105,6 +107,10 @@ func _bedside() -> void:
 
 func _step(next: int) -> void:
 	phase = next
+	match next:
+		LISTEN: sound.cue(&"listen")
+		MEMORY: sound.cue(&"memory")
+		CLOSED: sound.cue(&"fold")
 	since = 0.
 	held_corner = -1
 	distance = 0.
@@ -176,6 +182,13 @@ func tick(dt: float) -> void:
 	if phase==CLOSED and since>2.34 and not completed:
 		finish()
 	var pulse := exp(-maxf(clock-flash,0.)*6.)
+	# A small anticipation, a downward beat, then a slower release. Each
+	# answer on the far edge shares its time with the corresponding impact.
+	var knuckle := 0.
+	if phase == LISTEN:
+		for instant in beats:
+			var time := since-instant
+			knuckle += .024*exp(-pow((time+.084)/.061,2))-.056*exp(-pow(time/.057,2))+.013*exp(-pow((time-.133)/.094,2))
 	var youth := smoothstep(1.,2.26,since)*(1.-smoothstep(4.1,6.,since)) if phase==MEMORY else 0.
 	var send := .46*exp(-pow((since-.59)/.5,2)) if phase==LISTEN else 0.
 	if phase==CATCH:
@@ -184,34 +197,40 @@ func tick(dt: float) -> void:
 	high = lerpf(high,send+arch+.064*pulse+.028*sin(clock*2.24)+.377*distance*(0. if phase==FOLD else 1.),1.-exp(-dt*7.8))
 	var target := 1. if phase==CLOSED else (.77*distance if phase==FOLD else 0.)
 	crease = lerpf(crease,target,1.-exp(-dt*(2.55 if phase==CLOSED else 10.)))
-	var mid := Vector3(.19,1.13,1.386)
-	var far_a := Vector3(-.298+.035*youth,1.094+high*.184+pulse*.079+.427*youth,1.281-.17*youth).lerp(mid-X*.126+Y*.035,crease)
-	var far_b := Vector3(.797,1.106+high*.212+.421*youth,1.28-.17*youth).lerp(mid+X*.126+Y*.035,crease)
-	a = Vector3(-.46,1.142+high*.218+.69*youth,2.469)
-	b = Vector3(.478,1.15+high*.169+.65*youth,2.481)
+	var mid := Vector3(.192,1.137,1.449)
+	var far_a := Vector3(-.212-.045*youth,1.102+high*.184+knuckle+.377*youth,1.248-.128*youth).lerp(mid-X*.126+Y*.035,crease)
+	var far_b := Vector3(.707+.055*youth,1.134+high*.212+.379*youth-.023*grip_force,1.289-.169*youth).lerp(mid+X*.126+Y*.035,crease)
+	a = Vector3(-.424,1.142+high*.218+.69*youth,2.469)
+	b = Vector3(.432,1.15+high*.169+.65*youth,2.481)
 	if phase!=FOLD:
 		if held_corner==0:
 			a.y+=.225*distance
 		elif held_corner==1:
 			b.y+=.225*distance
-	a=a.lerp(mid-X*.126+Z*.213,crease)
-	b=b.lerp(mid+X*.126+Z*.213,crease)
-	var corners := [a,b]
-	for i in 2:
-		hands[i].position = corners[i]+Vector3(0,.001,.025)
-		hands[i].rotation = Vector3(.41,PI+.36*(1-2*i),.43 if i==0 else -.43)
-		hands[i].scale = Vector3.ONE*(1.-.27*youth)
-		var h: Vector3 = hands[i].position
-		var far := Vector3((i*2.-1.)*.58,.547,3.87)
-		grandma._link(reach[i],h+Z*.029,far,.075-youth*.028)
+	a=a.lerp(mid-X*.126+Z*.164,crease)
+	b=b.lerp(mid+X*.126+Z*.164,crease)
 	var below := smoothstep(.51,1.81,since)*(1.-smoothstep(4.21,5.94,since)) if phase==MEMORY else 0.
-	lens.position = room.position + Vector3(0,1.52-.406*below,3.54-.726*below-.415*crease)
-	lens.look_at(room.position+Vector3(0.,1.042+1.271*below+.084*crease,0))
+	# Follow the approaching hands rather than extending the forearm to the bed.
+	var lean := smoothstep(.0,.992,crease)
+	var viewer := Vector3(0,1.52-.495*below,3.54-.726*below)
+	var focus_at := Vector3(0.,1.042+1.435*below,0.)
+	lens.position = room.position+viewer.lerp(Vector3(.122,1.461,2.356),lean)
+	lens.look_at(room.position+focus_at.lerp(Vector3(.17,1.305,1.399),lean))
 	lamp.light_energy=.42+.294*pulse+.36*youth
-	lens.fov = 38.+16.*below
-	grandma.position.y = -.22*below
-	grandma.position.z = .79+.083*below
-	grandma.pose(clock,far_a-grandma.position,far_b-grandma.position,pulse+.4*crease,youth)
+	lens.fov = lerpf(38.+15.*below,51.,lean)
+	grandma.position.y = -.030*below
+	grandma.position.z = .794+.029*below+.098*crease
+	grip_force = lerpf(grip_force,distance,1.-exp(-dt*11.))
+	var offer := smoothstep(.0,.37,send)
+	grandma.pose(clock,dt,far_a-grandma.position,far_b-grandma.position,pulse,youth,
+		crease,grip_force,offer)
+	for i in 2:
+		var s := i*2.-1.
+		var hand_end := Vector3(s*.815,.62,3.73).lerp(Vector3(.12+s*.5,.78,2.401),lean)
+		var grasp := .81+(.155 if i==held_corner else 0.)+.026*sin(clock*2.1+i)
+		hands[i].place(a if i==0 else b,hand_end,dt,grasp,youth,.14+.072*high)
+	far_a = grandma.position+grandma.grips[0]
+	far_b = grandma.position+grandma.grips[1]
 	cloth.set_shader_parameter("near_left",a)
 	cloth.set_shader_parameter("near_right",b)
 	cloth.set_shader_parameter("far_left",far_a)
@@ -226,7 +245,7 @@ func tick(dt: float) -> void:
 		var u := .107+.181*i+.38*(.5+.5*cos(clock*1.21-i*.35))
 		drawn.append(Vector2(u*1600,418+85*sin(clock*2.7-i*.76)-i*63))
 	swimmers.pose(clock,Vector2(-150+2340*smoothstep(.42,5.3,since),216),892.,-.33,youth,drawn,.17)
-	var mark := at(room.position+a)+Vector2(54,-48)
+	var mark := at(room.position+a)+Vector2(39,-33)
 	match phase:
 		GIVE: hint("帮外婆抻一下，捏着床单往上抖",mark,Vector2(0,-167))
 		LISTEN: hint("听，是你在楼梯间敲的那几下。" if memory.has("rhythm") else "听，外婆在床沿上敲了几下。")

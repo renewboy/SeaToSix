@@ -30,6 +30,27 @@ Godot 4.8 标准版打开 `godot/project.godot`。Web 预设使用 Compatibility
 
 UI 使用 Noto Sans SC 的 510 和 710 字重。更新中文时，下载 [Google Fonts 的可变字体](https://github.com/google/fonts/tree/main/ofl/notosanssc) 并命名为 `NotoSansSC.ttf`。从根目录用带 FontTools 的 Python 执行 `python3 tools/subset_type.py 字体所在目录`，再运行 Godot 导入。
 
+## 角色与声音
+
+外婆全身使用 `design/models/Grandmother.glb`。头部、躯干、衣袖、双手及下肢属于同一组 21 个 Tripo 部件，共用一副 Godot 骨架。手臂根据握持方向解算，实际指腹之间的点驱动布角。独立的 `Pinch.glb` 只供玩家第一视角使用。两份参考图与模型同名。模型使用项目原创参考图在 Tripo Studio H3.5 私有模式生成，贴图为 4K 档。
+
+游戏直接加载 `godot/floors/home/models` 下已绑定的场景。需要重建时，在仓库根目录运行以下命令。Blender 负责保留分件边界和关节附近的细节，Godot 写入骨骼、权重和带多级渐远纹理的场景。左右手的皮肤细节贴图按各自网格的 UV 烘焙，脚本使用 NumPy、SciPy 和 Pillow。换模型时须按新网格校准部件编号、关节与指腹位置。
+
+```sh
+GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
+BLENDER="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
+mkdir -p .local/actors
+for name in Grandmother Pinch; do
+  "$BLENDER" -b --factory-startup --python-exit-code 2 -P "$PWD/tools/actors/sculpt.py" -- "$PWD/design/models/$name.glb" "$PWD/.local/actors/$name.glb"
+  "$GODOT" --headless --path godot --script "$PWD/tools/actors/pack.gd" -- "$PWD/.local/actors/$name.glb" "res://floors/home/models/$name.scn"
+done
+python3 tools/actors/bake_skin.py --godot "$GODOT"
+"$GODOT" --headless --path godot --editor --import
+"$GODOT" --headless --path godot --script "$PWD/tools/check_family.gd"
+```
+
+[声音设计](design/声音设计.md) 定义街口、海光、到家三段音乐的进出和各个动作的声音。游戏使用 Sound 生成的原创器乐与拟音，楼梯回响和竹风铃按动作合成。`godot/sound/shore.gd` 统一处理场景音乐、环境层、动作音池和切换淡出。`tools/check_sound.gd` 检查环境循环、重复触发、静音、揭纸和举布等行为。
+
 ## 许可
 
 [Godot 引擎](godot/GodotLicense.txt) · [Noto Sans SC](godot/ui/LetterLicense.txt) · [Poly Haven 材质与作者](godot/materials/Credits.txt)

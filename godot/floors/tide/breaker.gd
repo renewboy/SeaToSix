@@ -102,3 +102,10 @@ func pose(t: float, p: Vector3, lift: float, beginning: bool, ending: bool, held
 		swimmer.rotation=Vector3(.04,0,angle)
 		if ending:
 			swimmer.position.x+=.32*sin(phase)
+		# The shoal passes in front of the ray wings. Preserve both angular size
+		# and the projected path as it swims closer to the lens.
+		var camera := get_viewport().get_camera_3d()
+		if camera:
+			var near := .169*smoothstep(1.25,2.56,p.x)
+			swimmer.position = swimmer.position.lerp(camera.position,near)
+			swimmer.scale *= 1.0-near

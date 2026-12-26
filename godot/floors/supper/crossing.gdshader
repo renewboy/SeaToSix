@@ -13,8 +13,8 @@ void vertex(){
 	float swell = .005*sin(19.*t-clock*3.)*sin(PI*t);
 	p.y += rise*sin(PI*t) + swell*(1.-abs(bank));
 	vec3 lateral = normalize(vec3(end.z-start.z,.0,start.x-end.x));
-	p += lateral * bank*(.039+.011*sin(10.*t+clock));
-	p.y += .011*bank;
+	p += lateral * bank*(.053+.011*sin(10.*t+clock));
+	p.y += .008*bank;
 	VERTEX = p;
 }
 void fragment(){
@@ -24,8 +24,8 @@ void fragment(){
 	float foam=sin(47.*p.y-5.*clock+11.*k)+cos(8.*w+sin(p.y*18.));
 	float glint=smoothstep(.3,1.83,foam);
 	float line=exp(-22.*abs(w-.31))+.82*exp(-13.*abs(k+.26));
-	float edge=1.-smoothstep(.42,1.,abs(p.x));
+	float edge=(1.-smoothstep(.42,1.,abs(p.x)))*smoothstep(.0,.054,UV.y)*(1.-smoothstep(.93,1.,UV.y));
 	vec3 sea = mix(vec3(.085,.51,.64),vec3(1.,.878,.51),min(1.,line+.73*glint));
 	ALBEDO = sea + vec3(.46,.75,.76)*glint*.53;
-	ALPHA = edge*strength*min(1.,.28+.49*glint+.76*line);
+	ALPHA = edge*strength*min(1.,.53+.29*glint+.76*line);
 }
