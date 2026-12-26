@@ -23,6 +23,11 @@ const LEDGES := [
 	Vector4(-6.37, -75.7, 1.13, 1.47), Vector4(5.81, -70.7, 2.31, 3.8),
 	Vector4(5.98, -74.4, 1.56, 1.86), Vector4(6.32, -76.2, 0.95, 1.32),
 ]
+# Cache the already visible harbour instead of regenerating islands and
+# trees on each floor. Only canopy, boat and wet rock uniforms change.
+static var _meshes: Dictionary = {}
+static var _trees: MultiMesh
+static var _stone: ShaderMaterial
 var _leaves: ShaderMaterial
 var _trail := PackedVector3Array()
 var _canvas: ShaderMaterial
@@ -47,6 +52,30 @@ func setup(waves: ShaderMaterial) -> void:
 	paint.set_shader_parameter("field", waves.get_shader_parameter("field"))
 	_canvas = paint.duplicate()
 	_canvas.set_shader_parameter("boat", true)
+	if not _meshes.is_empty():
+		for label in _meshes:
+			var part := MeshInstance3D.new()
+			part.name = label
+			part.mesh = _meshes[label]
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			match label:
+				"Cutter":
+					part.material_override = _canvas
+					_cutter = part
+				"Foreshore":
+					part.material_override = paint
+				_:
+					part.material_override = _stone
+			add_child(part)
+		_leaves = _stone.duplicate()
+		_leaves.set_shader_parameter("canopy",true)
+		var canopy := MultiMeshInstance3D.new()
+		canopy.name = "WindsweptCanopies"
+		canopy.multimesh = _trees
+		canopy.material_override = _leaves
+		canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(canopy)
+		return
 	var rocks := Forms.new()
 	var shore := Cove.new()
 	_leaves = shore.build(self, waves.get_shader_parameter("field"))
@@ -59,6 +88,11 @@ func setup(waves: ShaderMaterial) -> void:
 	_cutter = boat.body(_canvas)
 	_cutter.name = "Cutter"
 	add_child(_cutter)
+	for part in get_children():
+		if part is MeshInstance3D:
+			_meshes[String(part.name)] = part.mesh
+	_stone = get_node("StratifiedHeadlands").material_override
+	_trees = get_node("WindsweptCanopies").multimesh
 
 
 func _track(angle: float) -> Vector2:

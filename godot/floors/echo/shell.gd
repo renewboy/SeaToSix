@@ -40,13 +40,15 @@ func line(a: Vector3,b: Vector3,rad: float,dye: Color) -> void:
 	_pigment = 0.
 
 
-func wind() -> void:
+func wind(stage: Node) -> void:
 	var rand := RandomNumberGenerator.new()
 	rand.seed = 82
 	var last := -1.52
 	var divisions := 378
 	var stride := (END-last)/divisions
 	for i in divisions:
+		if i%48==0:
+			await stage.next_frame()
 		var s := -1.52 + i*stride
 		var t := s+stride
 		station = clampf((s+1.52)/(END+1.52),0.,1.)

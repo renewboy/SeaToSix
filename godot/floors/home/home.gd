@@ -17,6 +17,7 @@ var flash := -10.
 var held_corner := -1
 var start := Vector2.ZERO
 var distance := 0.
+var departure := 0.
 var crease := 0.
 var high := 0.
 var grip_force := 0.0
@@ -35,19 +36,25 @@ func build() -> void:
 	environment.ambient_light_color = Color("efd8d6")
 	environment.ambient_light_energy = .65
 	contact.set_shader_parameter("influence",.55)
-	_cabinet()
-	_bedside()
+	await next_frame()
+	await _cabinet()
+	await next_frame()
+	await _bedside()
+	await next_frame()
 	room.add_child(grandma)
 	grandma.position = Vector3(.247,0,.79)
 	grandma.build()
 	for side in [-1.,1.]:
+		await next_frame()
 		var hand := Grip.new()
 		room.add_child(hand)
 		hand.build(side)
 		hands.append(hand)
 	lamp = fill_at(Vector3(-.4,1.75,1.72),Color("ffd9ae"),.71,2.5)
+	await next_frame()
 	add_child(chime)
 	chime.prepare()
+	await next_frame()
 	var delivery := SubViewport.new()
 	delivery.size = Vector2i(1600,900)
 	delivery.transparent_bg = true
@@ -65,6 +72,30 @@ func build() -> void:
 	cloth.set_shader_parameter("fish",delivery.get_texture())
 	var fabric := piece(room,sheet,Vector3.ZERO,cloth)
 	fabric.extra_cull_margin = 4.
+	_rhythm()
+
+
+func rewind() -> void:
+	phase = GIVE
+	since = 0.
+	beat_count = 0
+	flash = -10.
+	held_corner = -1
+	distance = 0.
+	departure = 0.
+	crease = 0.
+	high = 0.
+	grip_force = 0.
+	grandma.focus = Vector2.ZERO
+	grandma.smile = .49
+	grandma.inclination = Vector3.ZERO
+	for hand in hands:
+		hand.pressure = .78
+	_rhythm()
+
+
+func _rhythm() -> void:
+	beats.clear()
 	beats.append(.43)
 	for interval in memory.get("rhythm",[.36,.42]):
 		beats.append(beats[-1]+float(interval))
@@ -88,9 +119,12 @@ func _cabinet() -> void:
 	for i in 18:
 		block(room,Vector3(-.338+.145*i,.409,.021),Vector3(.142,.85,.034),TEAL.lerp(WALNUT,.18+.096*sin(i*9.)))
 	block(room,Vector3(.94,.875,.05),Vector3(2.74,.088,.1),WALNUT)
+	await next_frame()
 	plant(room,Vector3(-.850,.641,.199),.129,Flora.Species.ROSETTE,Flora.Form.INDIGO)
+	await next_frame()
 	plant(room,Vector3(-1.317,.641,.189),.107,Flora.Species.DAISY,Flora.Form.CLAY)
-	preload("res://floors/home/provisions.gd").new(self).cabinet()
+	await next_frame()
+	await preload("res://floors/home/provisions.gd").new(self).cabinet()
 	plant(room,Vector3(1.24,2.058,.303),.13,Flora.Species.SPIDER,Flora.Form.JADE)
 	var frame := Vector3(-.086,1.756,.034)
 	block(room,frame,Vector3(.433,.326,.046),WALNUT)
@@ -102,7 +136,14 @@ func _cabinet() -> void:
 
 
 func _bedside() -> void:
-	preload("res://floors/home/provisions.gd").new(self).furniture()
+	await preload("res://floors/home/provisions.gd").new(self).furniture()
+
+
+# Same position as the last of the three stitches on the folded hem.
+func thread_point() -> Vector2:
+	var near := a.lerp(b,.454)
+	var far := grandma.position+grandma.grips[0].lerp(grandma.grips[1],.454)
+	return at(room.position+far.lerp(near,.83)+Y*.008)
 
 
 func _step(next: int) -> void:
@@ -221,7 +262,8 @@ func tick(dt: float) -> void:
 	grandma.position.y = -.030*below
 	grandma.position.z = .794+.029*below+.098*crease
 	grip_force = lerpf(grip_force,distance,1.-exp(-dt*11.))
-	var offer := smoothstep(.0,.37,send)
+	var offer := smoothstep(.0,.37,send)+departure*.63
+	cloth.set_shader_parameter("departure",departure)
 	grandma.pose(clock,dt,far_a-grandma.position,far_b-grandma.position,pulse,youth,
 		crease,grip_force,offer)
 	for i in 2:

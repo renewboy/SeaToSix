@@ -1,17 +1,16 @@
 extends Node
-## One live scene. A new world is mounted at the peak of a short wash of light.
+## Only one floor accepts input. A travelling camera can see two live views.
 const Coda := preload("res://floors/tide/return_wave.gd")
 const Street := preload("res://main.tscn")
 const HUD := preload("res://ui/landing.gd")
-const Stage := preload("res://shared/stage.gd")
+const Room := preload("res://shared/room.gd")
+const Shot := preload("res://travel/shot.gd")
+const Door := preload("res://travel/door.gd")
+const People := preload("res://travel/people.gd")
 const CHAPTERS := ["","tide","","supper","echo","summer","home"]
-const COVER_TIME := .35
-# Seconds after the room is ready. The three eight-character titles have
-# an extra reading beat. The cover has no inscription to wait for.
-const TITLE_TIME := [.55,6.,5.8,7.2,7.2,7.2,6.6,5.6]
-const REVEAL_TIME := .86
-const QUICK_REVEAL := .38
+const CAMERAS := ["shore","rise","enter","shell","door","years","return"]
 const RETURN := 7
+const PASS_AT := [.0,.08,.31,.33,.38,.45,.41,.03]
 var margin := Vector2.ZERO
 var border := ColorRect.new()
 var screen := HUD.new()
@@ -19,19 +18,33 @@ var chapter
 var number := 0
 var memory := {}
 var scene: Node
-var viewport: SubViewport
-var picture: Sprite2D
 var contact_id := -1
 var held := false
 var idle := 0.
 var changing := false
 var epilogue := false
-var _turn := 0.
-var _skip := false
-var _skip_elapsed := 0.
+var rooms: Dictionary[int,Room] = {}
+var _active: Room
 var _curtain: JavaScriptObject
-var _warming := 0
-var _covering := false
+var _boot := 0
+var _people: SubViewport
+var _transit := CanvasLayer.new()
+var _preview := SubViewport.new()
+var _swatch := ColorRect.new()
+var _primed := ""
+var _shot: Shot
+var _next: Room
+var _building: Room
+var _requested := 0
+var _age := 0.
+var _wait := 0.
+var _loading := false
+var _reveal := 0.
+var _skip := false
+var _settling := 0.
+var _handoff := false
+var _sounded := false
+var _story_move := false
 
 
 func _ready() -> void:
@@ -40,19 +53,39 @@ func _ready() -> void:
 	border.material = ShaderMaterial.new()
 	border.material.shader = preload("res://ui/tideline.gdshader")
 	add_child(border)
+	_transit.layer = 16
+	add_child(_transit)
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
 	layer.add_child(screen)
+	_preview.size = Vector2i(8,8)
+	_preview.disable_3d = true
+	_preview.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_swatch.size = Vector2(8,8)
+	_preview.add_child(_swatch)
+	add_child(_preview)
 	if OS.has_feature("web"):
 		_curtain = JavaScriptBridge.get_interface("SeaCurtain")
 		if _curtain:
-			_curtain.progress(.87)
+			_curtain.progress(.62)
+	_reserve(2)
 	_mount(0)
 	if _curtain:
-		_curtain.progress(.93)
+		_curtain.progress(.72)
+	_reserve(1)
+	rooms[1].view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_prime("shore")
+	if _curtain:
+		_curtain.progress(.86)
+		preload("res://sound/shore.gd").warm_bay()
+		_people = People.new()
+		add_child(_people)
+		_people.prime()
+		_boot = 5
 		chapter.set_process(false)
-		_warming = 4
+	else:
+		rooms[1].warm = true
 	get_window().size_changed.connect(_fit)
 
 
@@ -66,65 +99,146 @@ func _fit() -> void:
 	screen.shade.material.set_shader_parameter("margin",margin/Vector2(1600,900))
 	border.size = frame
 	border.visible = not _street() and margin.length_squared()>1.
-	if is_instance_valid(viewport):
-		picture.position = margin
-		Stage.fit(viewport,picture,Stage.resolution(get_window().size))
+	for room in rooms.values():
+		room.fit(get_window().size,margin)
+	if is_instance_valid(_shot):
+		_shot.fit_frame(frame)
 
 
 func _street() -> bool:
 	return number in [0,2]
 
 
-func _mount(index: int, ending := false) -> void:
-	epilogue = ending
-	var muted := false
-	if is_instance_valid(scene):
-		muted = chapter.sound.muted
-		remove_child(scene)
-		scene.queue_free()
-		viewport = null
-		picture = null
-	if index == 0:
-		memory.clear()
-	number = index
-	idle = 0
-	if _street():
-		chapter = Street.instantiate()
-		scene = chapter
-		add_child(chapter)
-		chapter.set_process_input(false)
-		chapter.hud.journey = true
-		if index == 2:
-			chapter._restart()
-			chapter._frame(0.)
+func _key_for(index: int) -> int:
+	return 2 if index==0 else (1 if index==RETURN else index)
+
+
+func _reserve(key: int, paced := false) -> void:
+	var room := Room.new()
+	var source: Resource
+	match key:
+		1: source = Coda
+		2: source = Street
+		_:
+			var name: String = CHAPTERS[key]
+			source = load("res://floors/%s/%s.gd" % [name,name])
+	room.build(self,source,key==2,paced,_budget)
+	rooms[key] = room
+	if paced:
+		_building = room
 	else:
-		var path: String = "res://floors/%s/%s.gd" % [CHAPTERS[index],CHAPTERS[index]]
-		scene = Node.new()
-		add_child(scene)
-		viewport = SubViewport.new()
-		viewport.own_world_3d = true
-		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		scene.add_child(viewport)
-		picture = Sprite2D.new()
-		picture.centered = false
-		picture.texture = viewport.get_texture()
-		var tone := ShaderMaterial.new()
-		tone.shader = preload("res://world/evening.gdshader")
-		picture.material = tone
-		scene.add_child(picture)
-		_fit()
-		chapter = Coda.new() if ending else load(path).new()
-		chapter.memory = memory
-		viewport.add_child(chapter)
-		chapter.sound.enter(index,ending,changing)
-	chapter.sound.set_muted(muted)
-	chapter.set_process(not changing)
-	_fit()
+		room.warm = true
+
+
+func _budget() -> bool:
+	if changing:
+		return _shot==null and (not _loading or _wait>.28)
+	if held or screen.menu or idle<.45:
+		return false
+	if number==2:
+		return chapter.phase in [chapter.Phase.BREEZE,chapter.Phase.SEAM,chapter.Phase.BRIDGE,chapter.Phase.WAIT,chapter.Phase.PLAY]
+	return true
+
+
+func _prime(label: String) -> void:
+	if _primed==label:
+		return
+	_primed = label
+	var shader := load("res://travel/%s.gdshader"%label) as Shader
+	var probe := ShaderMaterial.new()
+	probe.shader = shader
+	_swatch.material = probe
+	_preview.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _release_except(key: int) -> void:
+	# The harbour and alley are also the ending and the cover.
+	for slot in rooms.keys():
+		if slot in [1,2,key] or rooms[slot]==_active or rooms[slot]==_building:
+			continue
+		rooms[slot].scene.queue_free()
+		rooms.erase(slot)
+
+
+func _service_preparation() -> void:
+	if _building:
+		if not _building.actor.built:
+			return
+		var index: int = rooms.find_key(_building)
+		if _building.flush==0 and index==4:
+			Door.prepare_vault(_building.actor.gallery)
+		_building.warm_view(index)
+		if _building.warm:
+			_building = null
+		return
+	if changing or epilogue or not _budget():
+		return
+	_prime(CAMERAS[number])
+	# Spend idle frames on one adjacent room only. The gesture always wins.
+	if is_processing() and number in [2,3,4,5] and not rooms.has(number+1) and idle>1.35:
+		_reserve(number+1,true)
+
+
+func _activate(room: Room, index: int, visible: bool) -> void:
+	room.fit(get_window().size,margin)
+	room.wake_room(visible)
+	var actor = room.actor
+	if room.street:
+		actor.enter_room(index==0)
+		if index==2:
+			# Let just the initial lateral displacement settle before the dive.
+			actor.offsets[1] = Vector2(105.,5.25)
+			actor.offsets[2] = Vector2(113.,-10.17)
+			actor.elapsed = 1.
+			actor._frame(0.)
+	else:
+		if index in [1,RETURN]:
+			actor.returning = index==RETURN
+		actor.enter_room(memory)
+	actor.set_process(false)
+
+
+func _arrive(room: Room, index: int) -> void:
+	_active = room
+	chapter = room.actor
+	scene = room.scene
+	epilogue = index==RETURN
+	number = mini(6,index)
+	if index==0:
+		memory.clear()
+	idle = 0.
 	screen.epilogue = epilogue
-	screen.current = index
+	screen.current = number
 	screen.menu = false
-	screen.selected = maxi(1,index)
+	screen.selected = maxi(1,number)
+	if room.street:
+		chapter.idle = 0.
+		chapter.hud.show()
+		chapter._frame(0.)
+	room.present(true)
+	chapter.set_process(true)
+	_fit()
+	_release_except(_key_for(index))
 	screen.sync(chapter,idle,_street())
+
+
+# Direct mounts are used for launch, in-place replay and deterministic tests.
+func _mount(index: int, ending := false) -> void:
+	var id := RETURN if ending else index
+	var key := _key_for(id)
+	var muted := false
+	if _active:
+		muted = chapter.sound.muted
+		_active.sleep_room()
+	if not rooms.has(key):
+		_reserve(key)
+	var room := rooms[key]
+	_activate(room,id,true)
+	room.actor.sound.set_muted(muted)
+	if not room.street:
+		room.actor.sound.enter(index,ending)
+	_arrive(room,id)
+	screen.modulate = Color.WHITE
 
 
 func _abort() -> void:
@@ -137,92 +251,146 @@ func _abort() -> void:
 
 
 func next_floor() -> void:
-	if number == 6 and not epilogue:
-		go(6,true)
+	if epilogue:
+		go(0)
+	elif number==6:
+		if chapter.completed:
+			go(RETURN)
 	else:
-		go((number+1)%7)
+		go(number+1)
 
 
-func go(index: int, ending := false) -> void:
-	if changing:
+func go(index: int) -> void:
+	if changing or _boot>0:
 		return
-	changing = true
-	chapter.sound.leave()
 	_abort()
 	screen.menu = false
-	screen.transition_to = RETURN if ending else index
-	screen.entrance = 0.
-	_turn = -COVER_TIME
+	scene.process_mode = Node.PROCESS_MODE_INHERIT
+	var key := _key_for(index)
+	if rooms.get(key)==_active:
+		_mount(mini(index,6),index==RETURN)
+		return
+	_requested = index
+	_age = 0.
+	changing = true
 	_skip = false
-	_skip_elapsed = 0.
+	_wait = 0.
+	_reveal = 0.
+	_sounded = false
+	_handoff = false
+	var complete: bool = chapter.phase==chapter.Phase.PLAY if _street() else chapter.completed
+	_story_move = index==number+1 and not epilogue and (number==0 or complete)
+	if epilogue and index==0:
+		_story_move = true
+	_loading = not rooms.has(key) or not rooms[key].warm
+	if _loading and _curtain:
+		_curtain.prepare()
+	if not _loading:
+		_start_move()
+
+
+func _load_target(dt: float) -> void:
+	_wait+=dt
+	if _wait<.30:
+		return
+	var key := _key_for(_requested)
+	if not _building and not rooms.has(key):
+		_release_except(key)
+		_reserve(key,true)
+	if not rooms.has(key):
+		return
+	var room := rooms[key]
 	if _curtain:
-		# The WebGL buffer is available in frame_post_draw, before the
-		# browser presents it. Leave a paint for the compositor to take over.
-		_covering = true
-		RenderingServer.frame_post_draw.connect(_hold_frame,CONNECT_ONE_SHOT)
-
-
-func _hold_frame() -> void:
-	_curtain.hold()
-	_covering = false
-
-
-func _warm_frame() -> void:
-	_warming-=1
-	if _warming>0:
+		var n: int = room.actor.batches
+		_curtain.progress(.13+.72*float(n)/(float(n)+7.)+.02*room.flush)
+	if not room.warm:
 		return
-	_curtain.reveal()
-	if not changing:
-		chapter.set_process(true)
+	if _curtain:
+		_curtain.reveal()
+		_reveal = .43
+	_loading = false
 
 
-func _turn_page(dt: float) -> void:
-	# Cover the old room before mounting the next one. Time spent loading
-	# meshes or compiling the first frame cannot consume a title or a line.
-	var target := screen.transition_to
-	if _turn<0.:
-		if _covering:
-			return
-		_turn = minf(0.,_turn+dt)
-		# The web compositor holds the outgoing view. Prime the full title,
-		# then render the room underneath before the first animated letter.
-		screen.wash = 1. if _curtain and target>0 else smoothstep(-COVER_TIME,0.,_turn)
-		if _turn==0.:
-			_mount(6 if target==RETURN else target,target==RETURN)
-			if _curtain:
-				_warming = 3
+func _start_move() -> void:
+	var key := _key_for(_requested)
+	_next = rooms[key]
+	_activate(_next,_requested,false)
+	_next.actor.sound.set_muted(chapter.sound.muted)
+	chapter.set_process(false)
+	var label: String = "skip"
+	if _story_move:
+		label = "shore" if epilogue else CAMERAS[number]
+	_shot = Shot.new()
+	_transit.add_child(_shot)
+	_shot.prepare(load("res://travel/%s.gd"%label).new(),chapter,_next.actor,get_viewport().get_visible_rect().size)
+	_age = 0.
+	_shot.paint.set_shader_parameter("dissolve_in",0.)
+
+
+func _travel(dt: float) -> void:
+	if _loading:
+		_load_target(dt)
 		return
-	var duration: float = TITLE_TIME[target]
-	var previous := _turn
-	_turn = minf(duration,_turn+dt)
-	screen.entrance = _turn
-	screen.duration = duration
-	screen.wash = 1.-smoothstep(maxf(0.,duration-REVEAL_TIME),duration,_turn)
-	if _skip:
-		_skip_elapsed+=dt
-		screen.wash *= 1.-smoothstep(0.,QUICK_REVEAL,_skip_elapsed)
-	elif target>0:
-		chapter.sound.on_title(previous,_turn)
-	if _turn>=duration or _skip_elapsed>=QUICK_REVEAL:
-		changing = false
-		screen.transition_to = 0
-		screen.wash = 0.
-		idle = 0.
-		chapter.set_process(true)
-		if not _street():
-			chapter.sound.start_scene_music()
+	if not _shot:
+		_reveal = maxf(0.,_reveal-dt)
+		if _reveal<=0.:
+			_start_move()
+		return
+	var seconds := _shot.seconds
+	_age = minf(seconds,_age+dt*(4.5 if _skip else 1.))
+	var u := _age/seconds
+	var fade := smoothstep(0.,minf(.19,seconds*.19),_age)
+	_shot.paint.set_shader_parameter("dissolve_in",fade)
+	screen.modulate.a = 1.-fade
+	_shot.sample(u,dt)
+	if not _sounded and _story_move and u>=PASS_AT[_requested]:
+		chapter.sound.passing(_requested)
+		_sounded = true
+	if not _handoff and u>=.52:
+		chapter.sound.leave(minf(.68,(seconds-_age)*.8))
+		if not _next.street:
+			_next.actor.sound.enter(mini(_requested,6),_requested==RETURN,true)
+		_handoff = true
+	if u<1.:
+		return
+	_shot.finish()
+	_shot.queue_free()
+	_shot = null
+	var muted: bool = chapter.sound.muted
+	_active.sleep_room()
+	_next.actor.sound.set_muted(muted)
+	if not _next.street:
+		_next.actor.sound.start_scene_music()
+	_arrive(_next,_requested)
+	_next = null
+	changing = false
+	_settling = .36
 
 
 func _process(dt: float) -> void:
-	if _warming>0:
-		_warm_frame()
-	elif changing:
-		_turn_page(minf(dt,.08))
-	elif not held and not screen.menu:
+	if _boot>0:
+		_boot-=1
+		_curtain.progress(.88+(5-_boot)*.02)
+		if _boot==0:
+			_people.queue_free()
+			_people = null
+			_curtain.reveal()
+			chapter.set_process(true)
+		return
+	_service_preparation()
+	if changing:
+		_travel(minf(dt,.08))
+		return
+	if not held and not screen.menu:
 		if not _street() and chapter.marker!=Vector2.ZERO and screen.guide==Vector2.ZERO:
 			idle = .01
 		else:
 			idle += dt
+	_settling = maxf(0.,_settling-dt)
+	var ink := smoothstep(0.,.36,.36-_settling)
+	screen.modulate.a = smoothstep(6.46,7.24,chapter.clock) if epilogue and not screen.menu else ink
+	if _street():
+		chapter.hud.self_modulate.a = ink
 	screen.clock += dt
 	screen.sync(chapter,idle,_street())
 
@@ -293,7 +461,7 @@ func _down(p: Vector2) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _warming>0 and not changing:
+	if _boot>0:
 		return
 	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag:
 		event = event.duplicate()

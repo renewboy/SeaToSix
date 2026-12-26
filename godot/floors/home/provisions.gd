@@ -56,7 +56,9 @@ func furniture() -> void:
 			trim.rod(Vector3(x,y,1.157),Vector3(x,y,2.598),.0054,TEAL,10)
 		trim.rod(Vector3(-.984,y,1.129),Vector3(1.081,y,1.129),.0054,TEAL,10)
 	h.piece(room,trim.bake(),Vector3.ZERO,h.style("metal",Color.WHITE))
+	await h.next_frame()
 	_melon()
+	await h.next_frame()
 	_fan()
 
 
@@ -82,6 +84,7 @@ func cabinet() -> void:
 	for side in [0,1]:
 		var x: float = 1.293+.495*side
 		for shelf in 3:
+			await h.next_frame()
 			var foot: float = [.687,1.056,1.487][shelf]
 			if side==0 and shelf==2:
 				_book_row(x,foot)

@@ -69,7 +69,8 @@ func _manta() -> Batch:
 func build(owner_floor: Node3D) -> void:
 	stage=owner_floor
 	add_child(kitten)
-	kitten.build()
+	await kitten.build(owner_floor)
+	await owner_floor.next_frame()
 	var jelly := _jelly().bake()
 	var manta := _manta().bake()
 	for i in 8:

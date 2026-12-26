@@ -52,6 +52,18 @@ var _sounded := false
 var _served := false
 
 
+func rewind() -> void:
+	_step = TURN
+	_age = 5.
+	_holding = false
+	_pull = 0.
+	_retry = 0.
+	_sounded = false
+	_served = false
+	_from = Vector2.ZERO
+	_aim = Vector2.ZERO
+
+
 func build() -> void:
 	environment.ambient_light_color = Color("e2d9fd")
 	environment.ambient_light_energy = .64
@@ -67,8 +79,11 @@ func build() -> void:
 	_coast.setup()
 	add_child(_table)
 	_table.position = HOME
+	await next_frame()
 	_kitchen.build(_table,self)
-	_prepare()
+	await next_frame()
+	await _prepare()
+	await next_frame()
 	_company()
 
 
@@ -77,10 +92,12 @@ func _prepare() -> void:
 	Ware.part(_table,Ware.china(),_glaze,BOWL)
 	var enamel := ShaderMaterial.new()
 	enamel.shader = preload("res://floors/supper/enamel.gdshader")
+	await next_frame()
 	Ware.part(_table,Ware.basin(),enamel,BASIN)
 	Ware.part(_table,Ware.saucer(),style("ceramic",Color.WHITE,.28),PLATE)
 	_silver.shader = preload("res://floors/supper/silver.gdshader")
 	_silver.set_shader_parameter("waves",SPECTRUM)
+	await next_frame()
 	_spoon = Ware.part(_table,Ware.ladle(),_silver,SPOON)
 	for i in 2:
 		var broth := ShaderMaterial.new()
@@ -91,6 +108,7 @@ func _prepare() -> void:
 		var level := BASIN+U*.084 if i else BOWL+U*.121
 		var water := Ware.part(_table,Ware.soup(.149 if i else .174),broth,level)
 		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	await next_frame()
 	_herbs = Ware.part(_table,Ware.garnish(),style("ceramic",Color.WHITE,.57),BOWL+U*.121)
 	_gold.shader = preload("res://floors/supper/yolk.gdshader")
 	_gold.set_shader_parameter("texture_salt",preload("res://materials/white_plaster_rough_01_diff_1k.jpg"))

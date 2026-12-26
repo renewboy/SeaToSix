@@ -56,15 +56,17 @@ func _mesh(geometry: Surface, mat: Material) -> MeshInstance3D:
 func build(floor_node: Node) -> void:
 	_eye = floor_node.lens
 	var shell := Shell.new()
-	shell.wind()
+	await shell.wind(floor_node)
 	_lines.shader = ETCH
 	_lines.set_shader_parameter("plaster",PLASTER)
 	_lines.set_shader_parameter("fleck",STONE)
 	var rooms := _mesh(shell,_lines)
 	rooms.extra_cull_margin = 3.
 	rooms.name = "SpiralRooms"
+	await floor_node.next_frame()
 	landing.build(self,floor_node)
 	for branch in 3:
+		await floor_node.next_frame()
 		_rail(branch)
 	_make_fish()
 	_lamp(floor_node)
@@ -131,6 +133,13 @@ func _rail(branch: int) -> void:
 	surface.set_shader_parameter("gain",1.)
 	_mesh(g,surface)
 	_tubes.append(surface)
+
+
+func quiet() -> void:
+	_when.fill(-8.)
+	_gain.fill(0.)
+	_pulse.fill(-8.)
+	_index = 0
 
 
 func ping(t: float, branch: int, u: float, returning: bool, gain: float) -> void:

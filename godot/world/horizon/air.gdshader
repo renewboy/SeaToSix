@@ -6,7 +6,7 @@ uniform float wind;
 varying vec3 ray;
 
 void vertex() {
-	ray = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - CAMERA_POSITION_WORLD;
+	ray = VERTEX - (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD,1.)).xyz;
 }
 
 void fragment() {

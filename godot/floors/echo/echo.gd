@@ -46,14 +46,39 @@ func build() -> void:
 	sun.light_energy = 0.48
 	sun.look_at(Vector3(-0.73,-0.69,0.54))
 	add_child(gallery)
-	gallery.build(self)
+	await gallery.build(self)
+	await next_frame()
 	add_child(chime)
+	await next_frame()
 	chime.prepare()
 	_guide()
 
 
 func point(which: int, u := 0.62) -> Vector2:
 	return at(gallery.path(which,u))
+
+
+func rewind() -> void:
+	phase = WAKE
+	touched = -1
+	selected = -1
+	answered = false
+	amount = 0.
+	start = 0.
+	reach = 0.
+	pulse_time = -8.
+	reply_time = -8.
+	jump = -8.
+	beats.clear()
+	intervals.clear()
+	pending.clear()
+	_answer.clear()
+	taps_returned = 0
+	_footsteps = 0
+	_heard.fill(false)
+	_charge = 0.
+	gallery.quiet()
+	_guide()
 
 
 func _guide() -> void:

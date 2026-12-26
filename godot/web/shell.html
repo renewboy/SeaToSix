@@ -8,7 +8,7 @@ $GODOT_HEAD_INCLUDE
 <style>
 html,body{padding:0;margin:0;height:100%;overflow:hidden;background:#11394a;touch-action:none}
 canvas{display:block;outline:0}
-#curtain,#still,#sun,#wash{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#curtain,#sun{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #curtain{isolation:isolate;overflow:hidden;color:#fff5d7;transition:opacity .36s ease-in-out}
 #curtain[hidden],#curtain.away{opacity:0}
 #sun{background:radial-gradient(ellipse at 60% 34%,#fffacf 0%,transparent 38%),linear-gradient(#85bde5,#ffceb4 28%,#fff0cc 39%,#72bbbc 39.1%,#24778d 58%,#134966 79%,#12374b)}
@@ -45,17 +45,13 @@ canvas{display:block;outline:0}
 @keyframes glide{0%{transform:translate3d(-6%,-3%,0)}44%{transform:translate3d(21%,-18%,0)}100%{transform:translate3d(67%,5%,0)}}
 @keyframes glint{0%,85%,100%{transform:translate3d(-18%,0,0) scaleX(.24);opacity:0}32%{transform:translate3d(5%,0,0) scaleX(1);opacity:.82}64%{transform:translate3d(17%,0,0) scaleX(.54);opacity:0}}
 #swells.finish #tip,#swells.finish #catch{transition-duration:.23s}
-#curtain.away:not(.crossing){transition-delay:.24s}
+#curtain.away{transition-delay:.24s}
+#curtain.waiting{transition-duration:.26s}
+#curtain.waiting.away{transition-delay:.12s}
 @keyframes flow{from{transform:translate3d(-4%,0,0)}to{transform:translate3d(4%,2%,0)}}
 @keyframes swim{from{transform:translateY(-66%) rotate(-5deg)}to{transform:translateY(-36%) rotate(5deg)}}
 @keyframes shimmer{from{transform:translate3d(-51%,0,0) scaleX(.9);opacity:.59}to{transform:translate3d(-49%,0,0) scaleX(1.07);opacity:.94}}
 @keyframes tail{to{transform:scaleX(.78) skewY(10deg)}}
-#still,#wash{display:none}
-#curtain.crossing #sun{display:none}
-#curtain.crossing #still{display:block;will-change:transform;animation:push 6s cubic-bezier(.28,.36,.4,1) forwards}
-#curtain.crossing #wash{display:block;background:linear-gradient(117deg,#fffdd200 17%,#ffe4b475 44%,#fff8e4a8 49%,#fff5e875 52%,#e8fff410 78%);animation:gleam 3.8s ease-in-out infinite alternate;will-change:transform}
-@keyframes push{from{transform:scale(1)}to{transform:scale(1.115)}}
-@keyframes gleam{from{transform:translate3d(-86%,0,0)}to{transform:translate3d(79%,0,0)}}
 #notice{position:fixed;inset:auto 12% 8%;text-align:center;color:white;font:17px/1.6 system-ui}
 @media(prefers-reduced-motion:reduce){#curtain *{animation:none!important}#minnow{transform:translateY(-50%)}#reflections{transform:translateX(-50%)}}
 </style>
@@ -113,16 +109,12 @@ canvas{display:block;outline:0}
   </div></div>
  </div>
  </div>
- <canvas id="still"></canvas><div id="wash"></div>
 </div>
 <div id="notice" role="alert"></div>
 <script src="$GODOT_URL"></script>
 <script>
 const game = document.getElementById('canvas');
 const curtain = document.getElementById('curtain');
-const still = document.getElementById('still');
-// A transient copy of the outgoing frame keeps the compositor moving while
-// single-threaded WebGL creates the next room. No readback to disk or network.
 const swells = document.getElementById('swells');
 let done = 0;
 function progress(fraction) {
@@ -133,13 +125,18 @@ function progress(fraction) {
 }
 window.SeaCurtain = {
   progress,
-  hold() {
-    still.width = game.width;
-    still.height = game.height;
-    still.getContext('2d').drawImage(game,0,0);
-    curtain.style.transition = 'none';
-    curtain.className = 'crossing';
+  prepare() {
+    // The same drawing and off-main-thread motion serve slow room loads.
+    done = 0;
+    swells.classList.remove('finish');
+    swells.style.transition = 'none';
+    swells.style.setProperty('--done','0%');
+    swells.setAttribute('aria-valuenow','0');
     curtain.hidden = false;
+    curtain.classList.add('waiting');
+    void curtain.offsetWidth;
+    curtain.classList.remove('away');
+    swells.style.transition = '';
   },
   reveal() {
     swells.classList.add('finish');
@@ -151,7 +148,6 @@ window.SeaCurtain = {
 curtain.addEventListener('transitionend', e => {
   if (e.target !== curtain || !curtain.classList.contains('away')) return;
   curtain.hidden = true;
-  still.width = still.height = 1;
 });
 const config = $GODOT_CONFIG;
 config.canvas = game;
@@ -163,8 +159,8 @@ function failed(reason) {
 const missing = Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED});
 if (missing.length) failed(missing.join(' · '));
 else engine.startGame({
-  onProgress: (loaded,total) => { if (total > 0) progress(.78 * loaded / total); }
-}).then(() => progress(.83)).catch(failed);
+  onProgress: (loaded,total) => { if (total > 0) progress(.53 * loaded / total); }
+}).then(() => progress(.56)).catch(failed);
 </script>
 </body>
 </html>

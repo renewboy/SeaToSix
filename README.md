@@ -14,21 +14,21 @@
 一楼的路线和四楼的节奏保存在当前游戏里，回到封面或刷新网页会清空。直接选层时，缺少的路线取车轮，缺少的敲击取三下。
 
 - 点击「看海」或在封面、二楼按 V 沿街观景。滚轮前后移动并定住镜头，空格暂停或继续。点击「回晾衣巷」、轻触画面或按 Esc 返回。
-- 1 至 6 直接选层，L 打开或关闭楼层目录，方向键及回车选中。M 切换声音，R 重玩本层，Esc 松手或退出目录。章名浮现时可轻点画面或按空格加快入场。
+- 1 至 6 直接选层，L 打开或关闭楼层目录，方向键及回车选中。M 切换声音，R 重玩本层，Esc 松手或退出目录。沿楼层顺序前进时，点一下或按空格可以加快镜头移动。
 - [本机网页](http://127.0.0.1:18476/) 由本机服务提供。启动与检查命令见 [AGENTS.md](AGENTS.md)。
 
 ## 运行结构
 
 Godot 4.8 标准版打开 `godot/project.godot`。Web 预设使用 Compatibility 单线程模板。静态托管需要完整的 Web 导出目录及正确的 `application/wasm` 类型。
 
-- `journey.tscn` 是入口。`journey.gd` 负责指针、楼层切换、跨层记忆和视口适配。二楼 `main.tscn` 还承担封面和观景。其他楼层使用独立三维视口。离开当前楼层时释放场景。窄窗口里，二楼扩展垂直视野，固定构图关卡在画面外绘制水纹。
+- `journey.tscn` 是入口。`journey.gd` 负责指针、楼层切换、跨层记忆和视口适配。二楼和封面共用晾衣巷，一楼和尾声共用街口。三至六楼按行进方向准备相邻场景，镜头接管后释放离开的房间。窄窗口里，二楼扩展垂直视野，固定构图关卡在画面外绘制水纹。
 - `shared/floor.gd` 定义建场、逐帧更新、按下、拖动、松手与取消。使用 `at(world)` 从世界坐标得到逻辑像素，`hint(text, point, delta)` 标明引导，`finish()` 开启下一层。
 - `shared/stage.gd` 提供光源、接触阴影、分辨率和材质。使用 `style("wood", Color("98592d"), .24)` 取得同场景内缓存的木材。可选 wood、plaster、metal、ceramic、cloth、rubber、stone。单件需要动态改参数时复制材质实例。
 - `shared/interior.gd` 负责室内窗框、帘子、倒角木作、陶盆和海湾。`world/architecture/houses.gd` 的 `setup(side_filter, first_bay, last_bay)` 可截取单侧连续街区，末列不包含在内。`shared/knock.gd` 供四楼和六楼重放敲击。
 - `cloth/` 与 `cast/` 把小鱼和鲸分别投到布面。布边和缝隙使用同一只鲸的实时纹理做柔化，搭桥处按手帕与两张床单的接触宽度控制透光。上跃和下潜时使用同一鲸网格延伸出布面。`sound/` 包含声音素材及混音控制，`ui/` 以原生分辨率绘制文字与线条。
-- `web/shell.html` 是 Godot Web 导出模板。小鱼沿浪线标记文件下载与场景准备进度，气泡和海面独立运动。切层时，浏览器临时保留离场画面，待目标场景完成首帧渲染后显露章名。
+- `web/shell.html` 是 Godot Web 导出模板。小鱼沿浪线标记文件下载与场景准备进度，气泡和海面独立运动。首次进入时准备晾衣巷、一楼街口、外婆和玩家的手模。如果玩家到达下一层时场景仍在准备，加载页会陪伴这段等待，镜头就绪后开始移动。
 - `tools/play_journey.gd` 检查观景返回、提示、各层操作、节奏传递和两条尾声。二楼的触摸轨迹、手帕和鲸影接缝由 `tools/playtest.gd` 覆盖。两者在图形渲染器下可追加 `-- --frames="$PWD/.local/frames"` 保存实机画面。
-- `ui/chapters/` 绘制六层与尾声的题字演出。切换时由 `journey.gd` 同步画面和物件声，演出结束后开始关卡计时。`tools/check_chapters.gd` 覆盖逐层进入、回到封面和加快入场，可用 `-- --frames="$PWD/.local/chapters"` 检查各阶段画面。
+- `travel/` 用相邻的两个实时视口完成连续运镜。实景窗口、搪瓷盆的水面和门框分别显示目标摄像机的画面。两端的环境声随镜头交接，抵达后开放操作。`tools/check_chapters.gd` 覆盖顺序上楼、回浪、返回封面、选层和重玩，可用 `-- --frames="$PWD/.local/chapters"` 检查各阶段画面。
 
 UI 使用 Noto Sans SC 的 510 和 710 字重。更新中文时，下载 [Google Fonts 的可变字体](https://github.com/google/fonts/tree/main/ofl/notosanssc) 并命名为 `NotoSansSC.ttf`。从根目录用带 FontTools 的 Python 执行 `python3 tools/subset_type.py 字体所在目录`，再运行 Godot 导入。
 

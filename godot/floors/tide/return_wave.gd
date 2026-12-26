@@ -2,6 +2,8 @@ extends "res://floors/tide/tide.gd"
 ## Epilogue uses the player's route, the same shop and the kitten's actual paw.
 var sparkle := OmniLight3D.new()
 var pearl := MeshInstance3D.new()
+var returning := false
+var coast_offset := 0.
 var played := false
 var signalled := false
 var gleam := MeshInstance3D.new()
@@ -9,10 +11,7 @@ var glow := ShaderMaterial.new()
 
 
 func build() -> void:
-	route = memory.get("route","wheels")
-	super.build()
-	memory["route"] = route
-	step = Step.PAW
+	await super.build()
 	add_child(sparkle)
 	sparkle.light_color = Color("ffdf86")
 	sparkle.omni_range = .82
@@ -34,7 +33,25 @@ func build() -> void:
 	add_child(gleam)
 
 
+func rewind() -> void:
+	var path: String = memory.get("route","wheels")
+	super.rewind()
+	coast_offset = 0.
+	signalled = false
+	played = false
+	if returning:
+		route = path
+		memory["route"] = route
+		step = Step.PAW
+
+
 func tick(_dt: float) -> void:
+	if not returning:
+		pearl.hide()
+		gleam.hide()
+		sparkle.light_energy = 0.
+		super.tick(_dt)
+		return
 	var descent := smoothstep(.4,2.01,clock)
 	var relay := smoothstep(2.02,4.13,clock)
 	var reach := smoothstep(4.07,5.93,clock)
@@ -56,12 +73,17 @@ func tick(_dt: float) -> void:
 	creatures.kitten.interest = smoothstep(5.69,6.54,clock)
 	creatures.pose(clock,hold,route,charge,1.-descent,0.)
 	current.pose(clock,crest,1.-reach,false,false,false)
-	current.wave.scale *= 1.-smoothstep(5.41,5.96,clock)
+	# The glint that left the fold gathers on the lashing, then swells
+	# back into water. The two silver fish leave first and the red one follows.
+	current.wave.scale *= (.09+.91*smoothstep(0.,.52,clock))*(1.-smoothstep(5.41,5.96,clock))
+	for i in current.fish.size():
+		current.fish[i].scale *= smoothstep(.1+.08*i,.54+.09*i,clock)
 	current.visible = clock<5.92
-	coast.pose(clock,.19)
-	var reveal := smoothstep(5.77,6.48,clock)
+	coast.pose(clock+coast_offset,.19)
+	var glint := 1.-smoothstep(.0,.5,clock)
+	var reveal := maxf(glint,smoothstep(5.77,6.48,clock))
 	pearl.visible = reveal>.01
-	pearl.position = creatures.kitten.palm_point()
+	pearl.position = current.wave.position+Vector3.BACK*.09 if glint>0. else creatures.kitten.palm_point()
 	pearl.scale = Vector3.ONE*maxf(.001,reveal*(1.+.057*sin(clock*4.9)))
 	gleam.visible = pearl.visible
 	gleam.position = pearl.position+Vector3(.012,.006,.024)
@@ -83,5 +105,6 @@ func tick(_dt: float) -> void:
 		finish()
 
 
-func press(_p: Vector2) -> void:
-	pass
+func press(p: Vector2) -> void:
+	if not returning:
+		super.press(p)

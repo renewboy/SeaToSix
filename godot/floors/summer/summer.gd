@@ -24,6 +24,17 @@ var trip := 0.
 var origin := Vector2.ZERO
 
 
+func rewind() -> void:
+	pressure = Vector2(.5,0)
+	amount = .202
+	grab = -1.
+	anchor_y = 0.
+	locked = false
+	phase = 0
+	arrival = -1.
+	trip = 0.
+
+
 func build() -> void:
 	interior(11.,4.28)
 	lens.position += Vector3(-.535,.24,0)
@@ -40,12 +51,15 @@ func build() -> void:
 	lens.fov = 39.
 	for part in [[-1.79,1.6,3.58,3.4],[1.19,.278,2.38,.556],[1.19,2.99,2.38,.87],[2.98,1.56,1.2,3.4]]:
 		block(room,Vector3(part[0],part[1],-.116),Vector3(part[2],part[3],.232),ECRU,"plaster")
+	await next_frame()
 	window(1.19,2.38,.556,2.,1.)
+	await next_frame()
 	desk.build(self)
 	for y in [.191,2.59]:
 		block(room,Vector3(-1.26,y,.055),Vector3(2.44,.076,.115),TEAL)
 	for x in [-2.424,-.079]:
 		block(room,Vector3(x,1.39,.044),Vector3(.078,2.36,.132),OAK)
+	await next_frame()
 	var mural := SubViewport.new()
 	mural.size = Vector2i(1200,1200)
 	mural.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -66,6 +80,7 @@ func build() -> void:
 		panel_piece.extra_cull_margin = .5
 		if mat == paper:
 			page = panel_piece
+	await next_frame()
 	room.add_child(rod)
 	room.add_child(sill)
 	room.add_child(bars)
@@ -81,6 +96,7 @@ func build() -> void:
 	for i in 8:
 		bamboo.ring(Vector3(1.081+.007*i,0,0),X,.0198,.0037,Color("90422b"),TAU,0,24)
 	piece(pole,bamboo.bake(),Vector3.ZERO,style("wood",Color.WHITE))
+	await next_frame()
 	var hinge := Craft.new()
 	hinge.rod(Vector3(-.044,0,-.485),Vector3(-.044,0,.015),.023,IRON,24,-1,true)
 	for offset in [-.474,-.171,-.013]:
@@ -100,6 +116,7 @@ func build() -> void:
 		support.rod(Vector3(2.251,y-.073,-.347),Vector3(2.251,y+.073,-.347),.042,BRASS,28,-1,true)
 		support.disk(Vector3(2.251,y,.075),Z,.031,.016,BRASS)
 	piece(sill,support.bake(),Vector3.ZERO,style("metal",Color.WHITE))
+	await next_frame()
 	plant(sill,Vector3(1.57,.038,0),.131,Flora.Species.CITRUS,Flora.Form.INDIGO)
 	plant(room,Vector3(.448,.5575,.166),.132,Flora.Species.LILY,Flora.Form.CLAY)
 	var iron := Craft.new()
@@ -120,7 +137,8 @@ func build() -> void:
 	var ribbon := piece(room,path,Vector3.ZERO,tracing)
 	ribbon.extra_cull_margin = 2.6
 	ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_neighbours()
+	await next_frame()
+	await _neighbours()
 	var bead := StandardMaterial3D.new()
 	bead.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bead.albedo_color = Color("ffeca0")
@@ -132,11 +150,13 @@ func build() -> void:
 
 func _neighbours() -> void:
 	for index in 2:
+		await next_frame()
 		var building := preload("res://world/architecture/houses.gd").new()
 		apartments.add_child(building)
 		building.setup(-1,7+2*index,9+2*index)
 		building.rotation.y = -1.57
 		building.position = Vector3(-30.8,-11.,-3.42-index*.87)
+		await next_frame()
 		var garden := preload("res://world/details/balconies.gd").new()
 		garden.name = "Balconies"
 		building.add_child(garden)

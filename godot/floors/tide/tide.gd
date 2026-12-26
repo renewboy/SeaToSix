@@ -31,6 +31,7 @@ var missed := false
 var _note := 0
 var _end := Vector3.ZERO
 var _catch := 0.0
+var harbour_clock := 0.
 var _guide_light := OmniLight3D.new()
 
 
@@ -42,6 +43,7 @@ func build() -> void:
 	sun.directional_shadow_max_distance = 15.0
 	sun.shadow_bias = 0.022
 	contact.set_shader_parameter("mist",0.25)
+	_view()
 	add_child(coast)
 	coast.setup()
 	# Place the end of the alley on the seaward edge of the same bay.
@@ -55,10 +57,13 @@ func build() -> void:
 		clouds.multimesh.set_instance_transform(i,xf)
 	clouds.transform = coast.transform.affine_inverse()
 	clouds.custom_aabb = AABB(Vector3(-640,-50,-590),Vector3(1320,480,1250))
+	await next_frame()
 	add_child(shop)
-	shop.build(self)
+	await shop.build(self)
+	await next_frame()
 	add_child(creatures)
-	creatures.build(self)
+	await creatures.build(self)
+	await next_frame()
 	add_child(current)
 	current.build()
 	_guide_light.light_color = Color("67dfff")
@@ -66,6 +71,25 @@ func build() -> void:
 	_guide_light.light_energy = 0.0
 	add_child(_guide_light)
 	memory.erase("route")
+
+
+func rewind() -> void:
+	step = Step.LIFT
+	harbour_clock = 0.
+	memory.erase("route")
+	holding = false
+	age = 0.
+	progress = 0.
+	choice = ""
+	route = ""
+	crest = LIP
+	recoil = Vector3.ZERO
+	missed = false
+	_note = 0
+	_end = Vector3.ZERO
+	_catch = 0.
+	current.visible = true
+	creatures.kitten.interest = 0.
 
 
 func _transition(next: Step) -> void:
@@ -338,5 +362,5 @@ func tick(dt: float) -> void:
 	shop.pose(clock,crest,lift,active,charge,up,reach)
 	creatures.pose(clock,paw,route,charge,up,reach)
 	current.pose(clock,crest,lift,step==Step.LIFT,step==Step.ARRIVE,holding)
-	coast.pose(clock,0.21+charge*0.65)
+	coast.pose(clock+harbour_clock,0.21+charge*0.65)
 	_guide()

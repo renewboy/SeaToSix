@@ -171,13 +171,25 @@ func _next(value: Phase) -> void:
 	pull = Vector2.ZERO
 
 
-func _restart() -> void:
+func enter_room(cover: bool) -> void:
+	_cancel()
+	pointer = Vector2(800.,450.)
+	drift = Vector2.ZERO
+	clock = 0.
+	_restart(not cover)
+	if cover:
+		_next(Phase.COVER)
+	_frame(0.)
+
+
+func _restart(with_sound := true) -> void:
 	looking = false
 	paused_camera = false
 	dolly = 0.0
 	lift = 0.0
 	_next(Phase.BREEZE)
-	sound.begin()
+	if with_sound:
+		sound.begin()
 	pulse_speed = 0.0
 	kerchief = HOME
 	hud.flare = -1

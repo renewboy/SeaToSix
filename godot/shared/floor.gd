@@ -7,6 +7,10 @@ var environment: Environment
 var contact: ShaderMaterial
 var materials := StageKit.new()
 var sound := preload("res://sound/shore.gd").new()
+var built := false
+var gradual := false
+var batches := 0
+var can_prepare: Callable
 var clock := 0.
 var memory: Dictionary = {}
 var completed := false
@@ -25,8 +29,31 @@ func _ready() -> void:
 	lens.current = true
 	contact = StageKit.occlusion(lens,.45)
 	add_child(sound)
-	build()
+	await next_frame()
+	await build()
 	tick(0.)
+	built = true
+
+
+func next_frame() -> void:
+	if gradual:
+		batches += 1
+		await get_tree().process_frame
+		while can_prepare.is_valid() and not can_prepare.call():
+			await get_tree().process_frame
+
+
+func enter_room(story: Dictionary) -> void:
+	memory = story
+	clock = 0.
+	completed = false
+	hint("")
+	rewind()
+	tick(0.)
+
+
+func rewind() -> void:
+	pass
 
 
 func _process(dt: float) -> void:

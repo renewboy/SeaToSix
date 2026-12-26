@@ -56,21 +56,30 @@ func build(stage: Node3D) -> void:
 	owner_stage = stage
 	metal.finish=Craft.STEEL
 	enamel.finish=Craft.ENAMEL
-	_building()
-	_bodega()
+	await _building()
+	await stage.next_frame()
+	await _bodega()
+	await stage.next_frame()
 	_gate()
-	_repair()
-	_upstairs()
+	await stage.next_frame()
+	await _repair()
+	await stage.next_frame()
+	await _upstairs()
 	_place(wall.bake(),stage.style("plaster",Color.WHITE))
 	var timber := _shop_paint()
+	await owner_stage.next_frame()
 	_place(wood.bake(),timber)
+	await owner_stage.next_frame()
 	_place(metal.bake(),timber)
+	await owner_stage.next_frame()
 	_place(enamel.bake(),timber)
 	var labels := ShaderMaterial.new()
 	labels.shader = preload("res://floors/tide/pantry.gdshader")
+	await owner_stage.next_frame()
 	_place(pantry.bake(),labels)
 	var glazes := ShaderMaterial.new()
 	glazes.shader = preload("res://world/details/balcony.gdshader")
+	await owner_stage.next_frame()
 	_place(planted.bake(),glazes)
 	lamps.append(glazes)
 	var contact := ShaderMaterial.new()
@@ -138,6 +147,7 @@ func _building() -> void:
 		metal.disk(Vector3(x,.838,-1.39),U,.057,.046,BRASS,16)
 	metal.rod(Vector3(5.78,.807,-1.39),Vector3(14.87,.807,-1.39),.037,DARK,12)
 	metal.rod(Vector3(5.78,.39,-1.39),Vector3(14.87,.39,-1.39),.023,OLD,10)
+	await owner_stage.next_frame()
 	for x: float in [-4.542,5.642]:
 		var p := Vector3(x,0,.222)
 		metal.rod(p+U*.24,p+U*7.15,.064,OLD,32)
@@ -159,7 +169,9 @@ func _building() -> void:
 
 func _bodega() -> void:
 	_cabinet(Vector3(-3.241,1.567,.017),Vector2(1.903,2.328),GREEN)
+	await owner_stage.next_frame()
 	for n in 4:
+		await owner_stage.next_frame()
 		var y := .604+n*.44
 		wood.box(Vector3(-3.219,y,.097),Vector3(1.81,.055,.242),WOOD)
 		pantry.row(Vector3(-4.127,y+.0274,.16),n)
@@ -176,6 +188,7 @@ func _bodega() -> void:
 	_patch(crate+U*.469+X*.241+Z*.079,.227,.141)
 	for j in 2:
 		var pos := Vector3(-3.09-j*.81,0,.564)
+		await owner_stage.next_frame()
 		_crate(pos,.721,.418+j*.266)
 		for n in 3:
 			for m in 2:
@@ -277,6 +290,7 @@ func _repair() -> void:
 		rim.ring(p-U*(radius-.066),Z,radius,.047,TYRE,TAU,0.,88)
 		rim.finish=Craft.STEEL
 		rim.ring(p-U*(radius-.066)+Z*.042,Z,radius-.017,.004,Color("c9ac83"),TAU,0.,88)
+		await owner_stage.next_frame()
 		_place(rim.bake(),_shop_paint())
 	enamel.box(Vector3(3.788,2.121,.159),Vector3(.818,.353,.082),RED)
 	_letters("修 车",Vector3(3.788,2.100,.235),.224,IVORY)
@@ -286,11 +300,12 @@ func _repair() -> void:
 		add_child(roof)
 		roof.build(anchor,i,_shop_paint())
 		awnings.append(roof)
-	_bike()
+	await _bike()
 
 
 func _bike() -> void:
 	for i in 3:
+		await owner_stage.next_frame()
 		var center: Vector3 = owner_stage.WHEELS[i]
 		var rim := Craft.new()
 		var radius := .402 if i<2 else .445
@@ -333,6 +348,7 @@ func _bike() -> void:
 	metal.rod(seat,axle,.031,GREEN,14)
 	metal.rod(seat,stem-U*.092,.027,GREEN,14)
 	metal.rod(seat,seat+U*.137,.022,MILK,14)
+	await owner_stage.next_frame()
 	var saddle := Craft.new()
 	saddle.finish=Craft.TYRE
 	saddle.turn(Vector3.ZERO,X,PackedVector2Array([Vector2(0,-.151),Vector2(.027,-.151),
@@ -376,6 +392,7 @@ func _bike() -> void:
 		metal.rod(joint,joint+X*.147+Z*.04*s,.033,OAK,12,-1,true)
 	bell.position=bar
 	add_child(bell)
+	await owner_stage.next_frame()
 	var brass := Craft.new()
 	brass.finish=Craft.STEEL
 	brass.disk(Vector3.ZERO,U,.061,.055,IRON)
@@ -417,6 +434,7 @@ func _upstairs() -> void:
 			wood.box(p+U*((j-6.5)*.112)+Z*.088,Vector3(1.30,.085,.048),OLD.darkened(.07*sin(j)))
 		var foot := p-U*.9175+Z*.293
 		var plants := [Garden.Species.ROSETTE,Garden.Species.CITRUS,Garden.Species.SPIDER,Garden.Species.DAISY,Garden.Species.SPIDER]
+		await owner_stage.next_frame()
 		garden.pot(foot,Z,.121,plants[i],i,false)
 	var wall_pin := Vector3(4.87,3.635,.12)
 	metal.box(Vector3(4.87,3.37,.001),Vector3(.108,.748,.329),DARK)

@@ -11,19 +11,23 @@ const CLOUD := preload("res://world/horizon/cumulus.gdshader")
 var _flock := Birds.new()
 var _harbour := Harbour.new()
 var _materials: Array[ShaderMaterial] = []
-var _field: Texture2D
+# All windows face the same bay. Field textures are immutable; camera,
+# cloud transforms and material clocks stay local to each window.
+static var _field: Texture2D
+static var _turbulence: ImageTexture3D
 
 
 func setup() -> void:
-	var noise := FastNoiseLite.new()
-	noise.seed = 671
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.034
-	noise.fractal_octaves = 5
-	noise.fractal_gain = 0.52
-	var image := noise.get_seamless_image(384, 384, false, false, 0.13)
-	image.generate_mipmaps()
-	_field = ImageTexture.create_from_image(image)
+	if not _field:
+		var noise := FastNoiseLite.new()
+		noise.seed = 671
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.frequency = 0.034
+		noise.fractal_octaves = 5
+		noise.fractal_gain = 0.52
+		var image := noise.get_seamless_image(384, 384, false, false, 0.13)
+		image.generate_mipmaps()
+		_field = ImageTexture.create_from_image(image)
 	_sky()
 	_banks()
 	_sea()
@@ -79,15 +83,16 @@ func _sea() -> void:
 
 func _banks() -> void:
 	# Small tile of three-dimensional turbulence shared by all cloud banks.
-	var noise := FastNoiseLite.new()
-	noise.seed = 312
-	noise.frequency = 0.048
-	noise.fractal_octaves = 4
-	noise.fractal_gain = 0.54
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	var cells := noise.get_seamless_image_3d(64, 64, 64, false, 0.16)
-	var air := ImageTexture3D.new()
-	air.create(cells[0].get_format(), 64, 64, 64, false, cells)
+	if not _turbulence:
+		var noise := FastNoiseLite.new()
+		noise.seed = 312
+		noise.frequency = 0.048
+		noise.fractal_octaves = 4
+		noise.fractal_gain = 0.54
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		var cells := noise.get_seamless_image_3d(64, 64, 64, false, 0.16)
+		_turbulence = ImageTexture3D.new()
+		_turbulence.create(cells[0].get_format(), 64, 64, 64, false, cells)
 	# Each box bounds an independent volume. The largest banks are the closest.
 	var banks := [
 		[Vector3(-231, 146, -335), Vector3(259, 116, 116), 0.09],
@@ -114,7 +119,7 @@ func _banks() -> void:
 	towers.multimesh = volumes
 	var vapour := ShaderMaterial.new()
 	vapour.shader = CLOUD
-	vapour.set_shader_parameter("turbulence", air)
+	vapour.set_shader_parameter("turbulence", _turbulence)
 	towers.material_override = vapour
 	towers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(towers)

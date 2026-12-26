@@ -11,6 +11,7 @@ uniform float clock;
 uniform float fold;
 uniform float glow;
 uniform float memory;
+uniform float departure;
 
 vec3 cloth_at(vec2 uv){
 	float t=uv.y;
@@ -85,5 +86,7 @@ void fragment(){
 	water=mix(water,dye.rgb/max(.02,dye.a),clamp(dye.a,0.,1.));
 	ALBEDO=water*(.62-.21*glow);
 	EMISSION=water*(.19+energy*.64+light*.074)+.036*vec3(1.,.777,.44);
+	vec2 knot = (UV-vec2(.454,.83))*vec2(1.,.62);
+	EMISSION += departure * exp(-46.*length(knot)) * vec3(1.,.57,.17);
 	ROUGHNESS=.85;
 }

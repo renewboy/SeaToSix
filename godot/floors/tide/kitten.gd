@@ -198,7 +198,7 @@ func _feet() -> void:
 	_bind(self,paws,fur)
 
 
-func build() -> void:
+func build(stage: Node3D) -> void:
 	position=Vector3(-1.967,.469,.868)
 	scale=Vector3.ONE*1.10
 	fur.shader=preload("res://floors/tide/fur.gdshader")
@@ -207,8 +207,11 @@ func build() -> void:
 	_shape(body,Vector3(.149,.159,.017),Vector3(.138,.159,.137),WHITE,Part.PAW,0.,52)
 	add_child(flanks)
 	_bind(flanks,body,fur)
+	await stage.next_frame()
 	_feet()
+	await stage.next_frame()
 	_tail()
+	await stage.next_frame()
 	add_child(head)
 	_face()
 

@@ -12,6 +12,7 @@ uniform vec3 trail[5];
 uniform vec4 ledges[6];
 
 varying vec3 world;
+varying flat vec3 local_eye;
 varying vec2 slope;
 varying float compression;
 
@@ -42,6 +43,8 @@ void vertex() {
 		drag += a * length(w.xy) * s;
 	}
 	world = vec3(p.x+orbit.x, -1.+swell, p.y+orbit.y);
+	// Wave, boat and lighthouse coordinates are local to the shared bay.
+	local_eye = (inverse(MODEL_MATRIX)*vec4(CAMERA_POSITION_WORLD,1.)).xyz;
 	VERTEX = world;
 	slope = steep * (1. + .67*drag);
 	compression = drag;
@@ -92,7 +95,7 @@ vec3 reflected_sail(vec3 water, vec3 normal, vec3 eye, vec3 point, vec2 camera, 
 
 void fragment() {
 	vec2 p = world.xz;
-	vec3 to_eye = CAMERA_POSITION_WORLD - world;
+	vec3 to_eye = local_eye - world;
 	vec3 eye = normalize(to_eye);
 	float d = to_eye.z;
 	float distant = smoothstep(44.,262.,d);
@@ -195,7 +198,7 @@ void fragment() {
 	}
 	if (p.y < -131.) {
 		float t = p.y+176.;
-		float x = CAMERA_POSITION_WORLD.x - to_eye.x*(176.+CAMERA_POSITION_WORLD.z)/d;
+		float x = local_eye.x - to_eye.x*(176.+local_eye.z)/d;
 		x += 1.32*facets + 2.44*chop + .66*spray;
 		float wall = smoothstep(-.7,1.,t) * (1.-smoothstep(2.,23.,t)) * (1.-smoothstep(-6.5,-5.7,x));
 		water = mix(water,vec3(.124,.282,.423),wall*(.57+.37*facets));
@@ -214,7 +217,7 @@ void fragment() {
 	vec2 aft_side = vec2(-dot(delta,keel.zw),abs(dot(delta,vec2(-keel.w,keel.z))));
 	float wake = 0.;
 	if (dot(delta,delta) < 540.) {
-		water = reflected_sail(water,n,eye,world,CAMERA_POSITION_WORLD.xz,facets+spray*.68);
+		water = reflected_sail(water,n,eye,world,local_eye.xz,facets+spray*.68);
 		vec2 trail_distance = distance_to_wake(p);
 		float aft = trail_distance.x;
 		float outboard = trail_distance.y;
@@ -232,7 +235,7 @@ void fragment() {
 	water = mix(water,vec3(.992,.975,.88),min(1.,wake));
 	// Aerial perspective: airborne salt catches apricot light at the waterline.
 	float spindrift_haze = 1.-exp(-max(d-73.,0.)*.0043);
-	float horizontal = (p.x-CAMERA_POSITION_WORLD.x)/d;
+	float horizontal = (p.x-local_eye.x)/d;
 	float sun_glow = wash((horizontal-.055)*6.5);
 	vec3 mist = mix(vec3(.636,.734,.797),vec3(.978,.835,.748),horizon);
 	mist = mix(mist,vec3(1.,.896,.801),sun_glow*.52);

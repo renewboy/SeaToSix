@@ -23,9 +23,6 @@ const EDGE := preload("res://sound/paper_edge.wav")
 const SHELL := preload("res://sound/shell.wav")
 const SILENT := -70.
 const EXIT := .30
-# Trigger early by the lead-in to each recording's attack at its playback rate.
-const TITLE_START := [0.,.23,.20,.39,.065,.16,.32,.47]
-
 var muted := false
 var surf: AudioStreamPlayer
 var piano: AudioStreamPlayer
@@ -53,6 +50,14 @@ var _whale_time := -1.
 var _home_pitch := .96
 var _score_end := INF
 var _call_end := INF
+
+
+# Web Audio decodes these long clips on first use. Do that work during the
+# existing load, before the lens reaches the sea and the first score cue.
+static func warm_bay() -> void:
+	for sound: AudioStream in [SURF,SEA,FAN,HARBOUR,SCORE,CALL,HOME]:
+		if not AudioServer.is_stream_registered_as_sample(sound):
+			AudioServer.register_stream_as_sample(sound)
 
 
 func _ready() -> void:
@@ -88,7 +93,7 @@ func _start(voice: AudioStreamPlayer) -> void:
 		voice.play()
 
 
-func enter(index: int, ending := false, showing_title := false) -> void:
+func enter(index: int, ending := false, in_transit := false) -> void:
 	_floor = index
 	_ending = ending
 	_age = 0.
@@ -98,23 +103,20 @@ func enter(index: int, ending := false, showing_title := false) -> void:
 		_start(_sea)
 	if index>=3 and not ending:
 		_start(_room)
-	if not showing_title:
+	if not in_transit:
 		start_scene_music()
 
 
-func on_title(previous: float, now: float) -> void:
-	var card := 7 if _ending else _floor
-	var beat: float = TITLE_START[card]
-	if previous>=beat or now<beat:
-		return
-	match card:
-		1: _hit(GATE,-18.,1.16)
-		2: _hit(CLOTH,-19.,.95)
-		3: _hit(DROP,-16.,1.22)
-		4: _hit(SHELL,-16.,1.09)
-		5: _hit(EDGE,-14.,.88)
-		6: _hit(GRIP,-13.,.87)
-		7: _hit(DROP,-13.,.83)
+# These are heard where the camera passes the physical source.
+func passing(destination: int) -> void:
+	match destination:
+		1: _hit(CLOTH,-16.,.91)
+		2: _hit(CLOTH,-16.,1.04)
+		3: _hit(CLOTH,-19.,1.16)
+		4: _hit(SHELL,-15.,.93)
+		5: _hit(EDGE,-16.,.94)
+		6: _hit(GRIP,-16.,.91)
+		7: _hit(DROP,-12.,1.09)
 
 
 func start_scene_music() -> void:
@@ -138,7 +140,7 @@ func begin() -> void:
 	_camera = 0.
 
 
-func leave() -> void:
+func leave(fade_seconds := EXIT) -> void:
 	if _leaving:
 		return
 	_leaving = true
@@ -147,7 +149,7 @@ func leave() -> void:
 		if v.playing:
 			if not fade:
 				fade = create_tween().set_parallel(true)
-			fade.tween_property(v,"volume_db",SILENT,EXIT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			fade.tween_property(v,"volume_db",SILENT,fade_seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func sea_view(amount: float) -> void:
