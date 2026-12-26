@@ -51,7 +51,7 @@ godot --resolution 1600x900 --audio-driver Dummy --script ../tools/playtest.gd -
 godot --resolution 2560x1440 --audio-driver Dummy --script ../tools/inspect_views.gd -- "$PWD/../.local/streets"
 ```
 
-花盆和外机检查覆盖承托面、根部、支架、地脚和路边设施。街道检查核对衣物的运动范围、夹点、晾衣绳固定、外机避让和落水管两端。实机特写使用与游戏相同的场景和光源，通过相机位置、朝向和视场角选取细节。
+花盆和外机检查覆盖器型和植株组合、承托面、根部、支架、地脚和路边设施。街道检查核对衣物的运动范围、夹点、跨巷电线与立面的间隙、支架螺栓与建筑网格的接触、外机避让及落水管两端和接箍分型。实机特写使用与游戏相同的场景和光源，通过相机位置、朝向和视场角选取细节。
 
 海面微波法线保存在 `godot/world/horizon/ripples.res`。在 `godot/` 中执行 `godot --headless --script res://world/horizon/bake_ripples.gd` 可按 96 个波动分量重建。
 

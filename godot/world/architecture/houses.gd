@@ -10,6 +10,7 @@ const HEIGHTS := [
 	[4,4,5,5,5,5,5,5,6,6,5,5,4,4,5,5],
 ]
 
+enum Rail { SQUARE, PAIRED, COLLARED, CROSSBAR }
 enum { TILE, STONE = 3, IVORY, GREEN, IRON, GLASS, INTERIOR, WOOD, FABRIC, ZINC, TARNISH, PLASTER, COPPER }
 const Terrace := preload("res://world/architecture/terrace.gd")
 const Rooms := preload("res://world/architecture/rooms.gd")
@@ -21,6 +22,8 @@ var _frame := Vector3.ZERO
 var _normal := 1.0
 var _seed := 0.0
 var _profile := 1
+var _rail := Rail.SQUARE
+var _awning := 0
 var _boxes: Array[Transform3D] = []
 var _paint: PackedColorArray = []
 var _terraces: Array[Transform3D] = []
@@ -173,6 +176,9 @@ func _build(site: Dictionary, roof: bool) -> void:
 	var close := bay <= 5 or level in [2, 3, 4]
 	var w := 1.84 + (0.16 if bay % 3 == 2 else 0.0)
 	var offset := 0.30 if site.side == -1 and bay == 0 else 0.0
+	# Cast stonework follows the building. Awnings and frames belong to each flat.
+	_rail = posmod(bay + floori(bay * 0.31) + int(site.side > 0) * 2 + int(level == 4 and site.side < 0), 4) as Rail
+	_awning = posmod(bay + level * 3 + int(site.side < 0) * 2 + floori(bay * 0.63), 4)
 	var canopy := (kind == "cage" or (kind != "balcony" and _seed > 0.52)) and bay > 0
 	_profile = 2 if kind == "balcony" else (3 if kind == "cage" else (4 if canopy else 1))
 	if not roof and _site(site.side, bay, level + 1).kind == "balcony":
@@ -235,7 +241,11 @@ func _window(site: Dictionary, width: float, close: bool) -> void:
 	_part(0, 2.639, 0, 0.152, 0.089, width, paint)
 	_part(0, 2.246, 0, 0.156, 0.096, width, paint)
 	_part(-0.024, 2.45, 0, 0.032, 0.32, width - 0.084, GLASS, 0.80)
-	_part(0.021, 2.45, 0, 0.097, 0.316, 0.064, paint)
+	if not hero and _awning == 1:
+		for end in [-1.0, 1.0]:
+			_part(0.021, 2.45, end*width*0.154, 0.092, 0.316, 0.045, paint)
+	else:
+		_part(0.021, 2.45, 0, 0.097, 0.316, 0.064, paint)
 	if hero:
 		for s in [-1.0, 1.0]:
 			_part(0.034, 2.45, s * h * 0.5, 0.042, 0.34, 0.024, paint)
@@ -279,7 +289,10 @@ func _window(site: Dictionary, width: float, close: bool) -> void:
 				_part(x + cos(yaw) * 0.017, 1.537 + edge * 0.588, z - sin(yaw) * 0.017,
 					0.027, 0.018, leaf - 0.13, paint, 0.77, yaw)
 		if close:
-			_part(x, 1.76, z, 0.081, 0.043, leaf, paint, 0.98, yaw)
+			var transom := 1.83 if _awning == 1 else 1.76
+			if not louvers and _awning == 3:
+				_part(x, 1.309, z, 0.078, 0.038, leaf, paint, 0.98, yaw)
+			_part(x, transom, z, 0.081, 0.043, leaf, paint, 0.98, yaw)
 			if opening:
 				_hardware(x, z, yaw, leaf, s, fitted)
 	if opening and close and not Rooms.furnished(site.bay,site.floor):
@@ -335,15 +348,24 @@ func _balcony(width: float, depth: float, close: bool) -> void:
 	_terraces.append(Transform3D(turn * Basis.from_scale(stretch), _frame))
 	_cement.append(Color(float(stone) / 255.0, 1.0, absf(_frame.x) * 0.125, 0.0))
 
-	var count := 10 if close else 6
 	var straight := (Terrace.HALF - Terrace.TURN) * stretch.z
-	for j in count + 1:
-		var z := lerpf(-straight, straight, float(j) / count)
-		_part(depth - 0.084, 0.50, z, 0.113, 0.72, 0.122, stone)
+	var spacing := _balusters(straight, close)
+	for z in spacing:
+		var post := 0.083 if _rail == Rail.PAIRED else (0.101 if _rail == Rail.CROSSBAR else 0.122)
+		_part(depth - 0.084, 0.50, z, 0.113, 0.72, post, stone)
+		if _rail == Rail.COLLARED and close:
+			_part(depth - 0.085, 0.184, z, 0.143, 0.069, 0.161, stone, 0.92)
+			_part(depth - 0.085, 0.828, z, 0.143, 0.045, 0.157, stone, 0.96)
+	if _rail == Rail.CROSSBAR:
+		_part(depth - 0.083, 0.681, 0, 0.091, 0.056, 2.0 * straight, stone, 0.94)
 	for s in [-1.0, 1.0]:
 		_part(depth - 0.15 * stretch.x, 0.50, s * (h - 0.15 * stretch.z),
 				0.112, 0.72, 0.119, stone, 1.0, -s * PI * 0.25)
 		var n := 4 if close else 2
+		if _rail == Rail.CROSSBAR:
+			var start := 0.096
+			var finish := depth - Terrace.TURN * stretch.x
+			_part((start+finish)*0.5, 0.681, s*(h-0.081), finish-start, 0.056, 0.083, stone, 0.94)
 		for j in n:
 			var x := lerpf(0.096, depth - Terrace.TURN * stretch.x, float(j) / (n - 1))
 			_part(x, 0.50, s * (h - 0.081), 0.108, 0.72, 0.099, stone)
@@ -351,14 +373,35 @@ func _balcony(width: float, depth: float, close: bool) -> void:
 			_part(0.14, -0.29, s * (h - 0.32), 0.31, 0.282, 0.134, PLASTER)
 			_part(depth * 0.32, -0.29, s * (h - 0.32), depth * 0.58, 0.084, 0.11, STONE, 0.93, 0, 0.48)
 
+
+func _balusters(half: float, close: bool) -> PackedFloat32Array:
+	var positions := PackedFloat32Array()
+	if _rail == Rail.PAIRED:
+		var pairs := 7 if close else 6
+		for i in pairs:
+			var z := lerpf(-half,half-0.146,float(i) / (pairs-1))
+			positions.append(z)
+			positions.append(z+0.146)
+	else:
+		var count := 10 if close else 7
+		if _rail == Rail.COLLARED:
+			count = 9
+		elif _rail == Rail.CROSSBAR:
+			count = 11
+		for i in count+1:
+			positions.append(lerpf(-half,half,float(i) / count))
+	return positions
+
+
 func _cage(width: float, close: bool) -> void:
 	# The sill is the inner part of the shelf. The steel angles meet its front edge.
 	_part(0.458, 0.722, 0, 0.356, 0.116, width + 0.071, TARNISH)
 	_part(0.624, 0.747, 0, 0.041, 0.067, width + 0.084, IRON)
 	_part(0.313, 2.713, 0, 0.649, 0.067, width + 0.071, TARNISH)
-	for y in [0.857, 1.838, 2.25]:
+	var guides := [0.857, 1.838, 2.25] if _awning < 2 else [0.857, 1.175, 1.866, 2.36]
+	for y in guides:
 		_part(0.582, y, 0, 0.034, 0.04, width, IRON)
-	var n := 16 if close else 10
+	var n := (14 if _awning == 1 else 16) if close else 10
 	for j in n + 1:
 		var z := width * (float(j) / n - 0.5)
 		_part(0.602, 1.73, z, 0.029, 1.915, 0.024, IRON)
@@ -368,7 +411,7 @@ func _cage(width: float, close: bool) -> void:
 		_part(0.022, 1.723, end, 0.052, 2.04, 0.047, TARNISH)
 		for j in (4 if close else 2):
 			_part(0.124 + j * 0.122, 1.73, end, 0.027, 1.915, 0.027, IRON)
-		for y in [0.857, 1.838, 2.25]:
+		for y in guides:
 			_part(0.302, y, end, 0.60, 0.038, 0.032, IRON)
 		_strut(Vector2(0.01, 0.332), Vector2(0.561, 0.661), s * width * 0.38)
 		if close:
@@ -382,17 +425,28 @@ func _strut(a: Vector2, b: Vector2, z: float) -> void:
 
 
 func _canopy(width: float, close: bool) -> void:
-	var green := ZINC if _seed < 0.85 else TARNISH
-	_part(0.493, 2.766, 0, 1.052, 0.058, width, green, 1.0, 0, -0.29)
-	_part(0.991, 2.574, 0, 0.043, 0.104, width + 0.041, green)
+	var metal := ZINC if _awning != 2 else TARNISH
+	_part(0.493, 2.766, 0, 1.052, 0.058, width, metal, 1.0, 0, -0.29)
+	_part(0.991, 2.574, 0, 0.043, 0.104, width + 0.041, metal)
 	for s in [-1.0, 1.0]:
 		var rail_z: float = s * (width * 0.5 - 0.081)
 		_strut(Vector2(0.018, 2.27), Vector2(0.786, 2.648), rail_z)
 		_part(0.028, 2.56, rail_z, 0.065, 0.68, 0.072, TARNISH, 0.90)
 		_part(0.438, 2.729, rail_z, 0.90, 0.056, 0.064, TARNISH, 0.84, 0, -0.29)
 	if close:
-		for j in 10:
-			_part(0.51, 2.795, width * (float(j) / 9.0 - 0.5), 1.06, 0.038, 0.032, ZINC, 1.0, 0, -0.29)
+		# Standing seams on folded panels, or narrow raised ribs on pressed zinc.
+		var count: int = [9, 6, 12, 7][_awning]
+		for j in count+1:
+			var z := (width - 0.032)*(float(j) / count - 0.5)
+			_part(0.503, 2.795, z, 1.053, 0.038, 0.032, metal, 1.0, 0, -0.29)
+			if _awning == 1 and j < count:
+				_part(0.503, 2.793, z + 0.064, 1.052, 0.036, 0.032, metal, 0.91, 0, -0.29)
+		if _awning in [1,3]:
+			_part(1.005, 2.551, 0, 0.027, 0.024, width + 0.036, IVORY if _awning == 1 else IRON, 0.97)
+			if _awning == 3:
+				for j in count:
+					var z := width * ((j+0.5) / count - 0.5)
+					_pin(Vector3(1.011,2.589,z),Vector3(1.021,2.589,z),0.011,IRON)
 
 
 func _roof(bay: int, offset: float) -> void:

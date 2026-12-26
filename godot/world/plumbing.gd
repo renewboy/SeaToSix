@@ -6,7 +6,14 @@ const RAD := 0.059
 const GAP := 0.155
 const U := Vector3.UP
 const Z := Vector3.BACK
-const PIPE := Color("c2c8bc")
+# One specification per building front, from the clothesline towards the quay.
+# Enamel, degree of weathering, roll profile. Newer replacements are scattered.
+const WEST := [
+	["c2b9a3", .77, 0], ["86a6a1", .47, 2], ["b1b7b3", .66, 1], ["d3c6ac", .41, 0],
+	["96aba9", .72, 1], ["b4afa0", .58, 0], ["d2c8ae", .81, 2], ["9fa8ac", .44, 1]]
+const EAST := [
+	["b4b7ac", .48, 1], ["cbb698", .70, 0], ["829f9e", .62, 2], ["bac1bc", .33, 0],
+	["a2a79a", .79, 2], ["8da9ac", .54, 1], ["c9bfab", .69, 2]]
 const BAND := Color("586667")
 const BOLT := Color("bf9d70")
 const SEAL := Color("303e41")
@@ -15,6 +22,7 @@ const SHOE := Color("525e5e")
 const DRAIN := Color("1a2c32")
 var body := Geometry.new()
 var bracket := Geometry.new()
+var _roll := 0
 var runs := 0
 var clips := 0
 
@@ -25,6 +33,7 @@ func setup(houses: Node3D) -> void:
 		if int(site.bay) % 2 == 1 and (site.side < 0 or site.bay >= 3):
 			caps[site.side * (site.bay+1)] = site
 	var hardware: Array[Transform3D] = []
+	var finishes := PackedColorArray()
 	_mount()
 	for site in caps.values():
 		var out: Vector3 = Vector3.RIGHT * (-site.side)
@@ -32,16 +41,24 @@ func setup(houses: Node3D) -> void:
 		foot.y = 0.055
 		var frame := Basis(out, U, out.cross(U))
 		var top: float = site.wall.y + houses.STOREY - foot.y
-		var tint: Color = [PIPE,Color("a6b2af"), Color("b6b5a1")][(int(site.bay) / 2 + int(site.side>0))%3]
+		var spec: Array = WEST[int(site.bay)/2] if site.side < 0 else EAST[(int(site.bay)-3)/2]
+		var tint := Color(spec[0])
+		var age: float = spec[1]
+		_roll = spec[2]
 		var first := body.vertices.size()
 		_riser(top,tint)
 		for i in range(first,body.vertices.size()):
-			body.vertices[i] = frame*body.vertices[i]+foot
+			# The noise follows the pipe, including the offset floors on the west.
+			var p := body.vertices[i]
+			body.uvs[i] = Vector2(p.y-top,age)
+			body.response[i] = Vector2(p.x-GAP,p.z)
+			body.vertices[i] = frame*p+foot
 			body.normals[i] = frame*body.normals[i]
 		for j in range(int(site.floor)+1):
 			var level: float = top-(j+1)*houses.STOREY
 			for dy in [0.55,2.38]:
 				if level+dy>0.33:
+					finishes.append(Color(1.,1.,1.,age))
 					hardware.append(Transform3D(frame,foot+U*(level+dy)))
 		runs += 1
 	mesh = body.bake()
@@ -51,10 +68,15 @@ func setup(houses: Node3D) -> void:
 	material_override = enamel
 	var fasteners := MultiMesh.new()
 	fasteners.transform_format = MultiMesh.TRANSFORM_3D
+	fasteners.use_colors = true
+	for i in bracket.vertices.size():
+		bracket.uvs[i] = Vector2.ZERO
+		bracket.response[i] = Vector2(bracket.vertices[i].x-GAP,bracket.vertices[i].z)
 	fasteners.mesh = bracket.bake()
 	fasteners.instance_count = hardware.size()
 	for i in hardware.size():
 		fasteners.set_instance_transform(i,hardware[i])
+		fasteners.set_instance_color(i,finishes[i])
 	var straps := MultiMeshInstance3D.new()
 	straps.name = "WallClamps"
 	straps.multimesh = fasteners
@@ -137,7 +159,14 @@ func _riser(top: float, color: Color) -> void:
 func _socket(y: float, color: Color) -> void:
 	_profile(body,y,[-.065,RAD,-.04,.068,.032,.068,.037,.073,.048,.073,.052,.06],color)
 	_profile(body,y,[.049,.063,.051,.065,.056,.063,.058,.058],SEAL)
-	_profile(body,y,[-.032,.067,-.03,.070,-.025,.070,-.023,.067],color.lightened(.095))
+	if _roll == 0:
+		_profile(body,y,[-.032,.067,-.03,.070,-.025,.070,-.023,.067],color.lightened(.095))
+	elif _roll == 1:
+		_profile(body,y,[-.036,.067,-.03,.072,-.022,.072,-.016,.067],color)
+		_profile(body,y,[-.008,.067,-.002,.072,.006,.072,.012,.067],color)
+	else:
+		_profile(body,y,[-.028,.067,-.025,.07,-.021,.071,.006,.071,.01,.07,.013,.067],BAND)
+		_profile(body,y,[.004,.07,.006,.072,.008,.072,.01,.07],EDGE)
 
 
 func _profile(g: Geometry, y: float, section: Array, color: Color) -> void:

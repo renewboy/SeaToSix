@@ -42,29 +42,19 @@ class Nursery:
 				soil = soil.expand(geo.vertices[i])
 		return origin
 
-	func _sprig(start: Vector3, bend: Vector3, end: Vector3, count: int,
-			blooms: int, size: float, detail: bool) -> void:
+	func _root(a: Vector3, b: Vector3, width: float, tip: float, tint: Color, sway: float) -> void:
 		var first := geo.vertices.size()
-		super._sprig(start,bend,end,count,blooms,size,detail)
+		super._root(a,b,width,tip,tint,sway)
 		# The first five-sided stem ring lies in soil and has zero wind weight.
 		for i in 5:
 			roots.append(geo.vertices[first+i*2])
 
-	func pot(base: Vector3, out: Vector3, radius: float, flower: bool, lush: bool, detail: bool) -> void:
+	func pot(base: Vector3, out: Vector3, radius: float, plant: int, shape: int, detail: bool) -> void:
 		var first := geo.vertices.size()
 		roots.clear()
-		super.pot(base,out,radius,flower,lush,detail)
+		super.pot(base,out,radius,plant,shape,detail)
 		items.append({"site":site,"cap":cap,"base":base,"radius":radius,"soil":soil,
-			"roots":roots.duplicate(),"first":first,"end":geo.vertices.size()})
-
-
-	func street_pot(base: Vector3, size: float) -> void:
-		var first := geo.vertices.size()
-		roots.clear()
-		super.street_pot(base,size)
-		items.append({"site":{"kind":"street","rail":Vector3.UP*Quay.WALK},
-			"cap":AABB(),"base":base,"radius":0.27*size,"soil":soil,
-			"roots":roots.duplicate(),"first":first,"end":geo.vertices.size()})
+			"plant":plant,"shape":shape,"roots":roots.duplicate(),"first":first,"end":geo.vertices.size()})
 
 
 class Quay:
@@ -74,6 +64,7 @@ class Quay:
 
 	func _populate(nursery: Garden) -> void:
 		probe = Nursery.new(nursery.geo)
+		probe.site = {"kind":"street","rail":Vector3.UP*WALK}
 		super._populate(probe)
 
 	func _parasol(p: Vector3, radius: float, dye: Color) -> void:
@@ -131,8 +122,8 @@ class Fittings:
 			probe.cap = probe.cap.expand(_geo.vertices[i])
 		return top
 
-	func _condenser_bank(side: int, mounts: PackedVector3Array) -> void:
-		super._condenser_bank(side,mounts)
+	func _condenser_bank(side: int, mounts: PackedVector3Array, model: int) -> void:
+		super._condenser_bank(side,mounts,model)
 		var bank := (get_child(-1) as MultiMeshInstance3D).multimesh
 		var vertices: PackedVector3Array = bank.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		for origin in mounts:
@@ -191,6 +182,7 @@ func _initialize() -> void:
 		for j in i:
 			if p.base.distance_to(pots[j].base) < p.radius + pots[j].radius:
 				faults.append("Overlapping pots at %s" % p.base)
+	_diversity(pots)
 	for unit in details.units:
 		_inspect_unit(unit)
 	print("Garden | %d pots %s | %d roots | %.2f mm minimum burial | %.4f mm maximum base gap" %
@@ -249,6 +241,44 @@ func _rail_below(p: Vector3) -> bool:
 	return false
 
 
+# Compare the meshes themselves. The pot signature uses its real height relative
+# to the radius, so scaling and changing the colour cannot create another shape.
+func _diversity(pots: Array[Dictionary]) -> void:
+	var profiles := {}
+	var stems := {}
+	var pairings := {}
+	var styles := {}
+	var species := {}
+	for p in pots:
+		var geo := street.probe.geo if p.site.kind == "street" else details.probe.geo
+		var high := 0.0
+		var tissues := 0
+		var petal_points := 0
+		for i in range(p.first,p.end):
+			var tag := int(geo.response[i].y)
+			if tag >= 8:
+				high = maxf(high,(geo.vertices[i].y-p.base.y)/p.radius)
+				styles[tag] = true
+			elif tag > 0:
+				tissues |= 1 << tag
+				petal_points += int(tag == 6)
+		profiles[roundi(high*100.0)] = true
+		# Leaf surfaces, corolla topology and root counts separate equal-height crowns.
+		stems[Vector3i(tissues,petal_points,p.roots.size())] = true
+		pairings[Vector2i(p.plant,p.shape)] = true
+		species[p.plant] = true
+	var palette := details.Garden.Form.size()
+	var varieties := details.Garden.Species.size()
+	if profiles.size() < palette or styles.size() < palette:
+		faults.append("Missing vessel silhouettes or glaze finishes")
+	if species.size() < varieties or stems.size() < varieties:
+		faults.append("Missing species or distinct plant geometry")
+	if pairings.size() < varieties*2:
+		faults.append("Plant and vessel pairings have collapsed")
+	print("Diversity | %d vessel profiles | %d finishes | %d species | %d pairings" %
+		[profiles.size(),styles.size(),species.size(),pairings.size()])
+
+
 func _inspect_pot(p: Dictionary) -> void:
 	var origin: Vector3 = p.base
 	var geo := street.probe.geo if p.site.kind == "street" else details.probe.geo
@@ -261,7 +291,7 @@ func _inspect_pot(p: Dictionary) -> void:
 	for index in range(p.first,p.end):
 		var v := geo.vertices[index]
 		var uv := geo.response[index]
-		if uv.y == 8.0 and geo.uvs[index].y == 0.0:
+		if uv.y >= 8.0 and geo.uvs[index].y == 0.0:
 			var under := v-Vector3.UP*EPS
 			var supported: bool = p.cap.has_point(under) if mounted else _solid(under,nearby)
 			largest_gap = maxf(largest_gap,absf(v.y-floor_y))

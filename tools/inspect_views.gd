@@ -52,7 +52,7 @@ func run() -> void:
 		var offset: Vector2 = [Vector2.ZERO,Vector2(-14,6),Vector2(14,-7)][i]
 		stage.pose(1.1+i*2.13,offset,1.0 if i else 0.0,0.0)
 		await capture("alley"+str(i))
-	for step in [19,37,50,62,75,90,100]:
+	for step in [19,37,50,62,75,77,82,90,100]:
 		var advance: float = step*0.01
 		stage.pose(8+advance*11,Vector2.ZERO,0,advance)
 		await capture("sea"+str(step))
@@ -61,7 +61,20 @@ func run() -> void:
 	# view direction and field of view change for these detail photographs.
 	var cam: Camera3D = stage.lens
 	var shots := {
-		"pipe":[Vector3(-3.15,11.69,-2.78),Vector3(-5.045,11.34,-4.48),33],
+		"anchor_w":[Vector3(-3.91,12.51,-51.22),Vector3(-5.30,11.92,-52.31),39],
+		"anchor_e":[Vector3(2.37,12.51,-47.64),Vector3(3.89,11.94,-49.02),38],
+		"west":[Vector3(-.6,10.8,-.65),Vector3(-4.4,10.76,-5.27),51],
+		"pipe":[Vector3(-3.85,11.1,-3.47),Vector3(-5.045,11.08,-4.48),31],
+		"socket":[Vector3(-3.82,10.30,-38.78),Vector3(-4.925,10.06,-39.679),36],
+		"riser":[Vector3(2.95,10.32,-47.42),Vector3(4.065,10.09,-48.48),38],
+		"louvres":[Vector3(-3.73,11.7,-43.88),Vector3(-4.78,11.22,-44.66),40],
+		"swept":[Vector3(2.89,11.59,-12.99),Vector3(3.91,11.23,-13.88),43],
+		"porch":[Vector3(-2.51,11.54,-40.85),Vector3(-3.96,10.934,-41.89),40],
+		"lily":[Vector3(.87,14.38,-41.22),Vector3(2.605,14.15,-42.22),34],
+		"citrus":[Vector3(2.06,11.50,-62.42),Vector3(3.46,11.02,-63.47),43],
+		"islands":[Vector3(-.48,9.8,-55),Vector3(-.48,8.89,-155),19.1],
+		"village":[Vector3(-.48,9.8,-55),Vector3(16.6,3.,-215),6.7],
+		"beacon":[Vector3(-.48,9.8,-55),Vector3(-11.,2.36,-176),7.6],
 		"kettle":[Vector3(-3.73,11.08,-39.53),Vector3(-4.35,10.89,-40.45),42],
 		"air":[Vector3(-4.23,11.404,-8.96),Vector3(-5.47,11.214,-9.474),44],
 		"flowers":[Vector3(-2.62,10.72,-0.58),Vector3(-4.33,9.94,-1.86),41],

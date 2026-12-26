@@ -5,6 +5,7 @@ extends Node3D
 const IRON := Color("364c53")
 const Houses := preload("res://world/architecture/houses.gd")
 const Batch := preload("res://world/details/surface.gd")
+const Fittings := preload("res://world/details/quay_mesh.gd")
 const UP := Vector3.UP
 const OAK := Color("c68e54")
 const WOOD := Color("dfa661")
@@ -16,7 +17,7 @@ const CUT := preload("res://world/jersey.gdshader")
 enum { SINGLET, SHIRT, LINEN, STRIPE, CHECK, PANTS }
 
 var _material := ShaderMaterial.new()
-var _fittings := Batch.new()
+var _fittings := Fittings.new()
 var _fabric := Batch.new()
 var _start: Vector3
 var _span: Vector3
@@ -31,11 +32,12 @@ var garments := 0
 
 func setup() -> void:
 	# A steel eyebolt anchored to the balcony and a masonry fixing opposite it.
-	var post := Vector3(-4.285,9.561,-1.49)
+	var post := Vector3(-4.27,9.561,-1.49)
 	var first := Vector3(-4.13,9.31,-1.26)
 	var last := Vector3(4.16,6.545,-4.06)
-	_fittings.box(post,Vector3(0.052,0.14,0.13),WIRE)
-	_fittings.rod(post,first,0.024,STEEL,10)
+	_plate(post,Vector3.RIGHT,0.148)
+	_fittings.rod(post,first,0.023,IRON,18,-1,true)
+	_fittings.disk(first-0.026*UP,UP,0.03,0.052,STEEL,20)
 	_bolt(last,1.0)
 	_line(first,last,0.21,true)
 	_garment(0.29,0.96,1.08,SINGLET,Color("f8eedf"))
@@ -72,11 +74,7 @@ func setup() -> void:
 	_garment(2.57,0.71,1.07,CHECK,CREAM)
 	_garment(3.50,0.49,0.51,SHIRT,Color("a34231"))
 	_garment(4.22,0.53,0.67,PANTS,Color("435779"))
-	var electric_a := Vector3(-4.77,12.56,-53.13)
-	var electric_b := Vector3(3.41,12.4,-48.77)
-	_bolt(electric_a,-1)
-	_bolt(electric_b,1)
-	_line(electric_a,electric_b,0.71,false,WIRE)
+	_service_drop()
 	for batch in [_fabric,_fittings]:
 		var group := MeshInstance3D.new()
 		group.mesh = batch.bake()
@@ -99,17 +97,71 @@ func setup() -> void:
 	_fabric = null
 
 
+func _plate(at: Vector3, out: Vector3, height: float) -> void:
+	# Bed the plate a few millimetres into the actual face of the masonry.
+	_fittings.box(at+out*.011,Vector3(.032,height,.128),IRON)
+	for s: float in [-1,1]:
+		var stud := at + out*.026 + UP*s*(height*.5-.031)
+		_fittings.disk(stud,out,.021,.007,Color("25373b"),20)
+		_fittings.rod(stud+out*.006,stud+out*.02,.014,Color("92785a"),6,-1,true)
+
+
+func _wall_x(z: float, side: float) -> float:
+	var bay := floori(-z/Houses.PITCH)
+	return -5.2 + Houses.WEST[bay] if side < 0 else 3.8 - Houses.EAST[bay]
+
+
 func _bolt(location: Vector3, sign_x: float) -> void:
-	var bay := floori(-location.z / Houses.PITCH)
-	var wall: float = -5.2 + Houses.WEST[bay] if sign_x < 0 else 3.8 - Houses.EAST[bay]
-	var length := absf(wall-location.x)
-	var to_wall := Vector3.RIGHT * sign_x
-	var foot := location+to_wall*length
-	_fittings.box(foot,Vector3(0.081,0.18,0.095),IRON)
-	_fittings.rod(foot,location,0.021,IRON,7)
-	if length>0.25:
-		_fittings.rod(foot-0.28*UP,location,0.014,IRON,6)
-		_fittings.box(foot-0.28*UP,Vector3(0.072,0.1,0.1),IRON)
+	var foot := Vector3(_wall_x(location.z,sign_x),location.y,location.z)
+	var out := Vector3.LEFT * sign_x
+	var length := (location-foot).dot(out)
+	assert(length > .04)
+	_plate(foot,out,.192)
+	_fittings.rod(foot,location,.026,IRON,20,-1,true)
+	_fittings.disk(location-.048*out,out,.033,.065,IRON,24)
+	if length > .25:
+		var heel := foot - UP*clampf(.6*length,.295,.485)
+		_plate(heel,out,.144)
+		_fittings.rod(heel,location-.046*out,.018,IRON,16,-1,true)
+
+
+func _service_drop() -> void:
+	# Each bracket is on an exposed pier below the eaves. Keep the two
+	# insulators coaxial with the slope of the sagging cable at the clamps.
+	var a := Vector3(_wall_x(-52.33,-1)+.46,12.15,-52.33)
+	var b := Vector3(_wall_x(-49.02,1)-.51,12.24,-49.02)
+	var sag := .64
+	_bolt(a,-1)
+	_bolt(b,1)
+	_line(a,b,sag,false,WIRE)
+	for side: int in [-1,1]:
+		var p := a if side < 0 else b
+		var slope := (-side*(b-a)-4.*sag*UP).normalized()
+		_fittings.rod(p-.012*slope,p+.235*slope,.019,IRON,24,-1,true)
+		_fittings.finish = Fittings.ENAMEL
+		_fittings.turn(p,slope,PackedVector2Array([
+			Vector2(.017,.035),Vector2(.035,.038),Vector2(.04,.044),
+			Vector2(.04,.061),Vector2(.032,.068),Vector2(.031,.073),
+			Vector2(.059,.082),Vector2(.062,.09),Vector2(.059,.097),
+			Vector2(.033,.109),Vector2(.032,.118),Vector2(.058,.128),
+			Vector2(.059,.136),Vector2(.054,.142),Vector2(.029,.155),
+			Vector2(.028,.165),Vector2(.016,.168)]),Color("b6c5b6"))
+		_fittings.finish = Fittings.WOOD
+		for d: float in [.012,.171,.212]:
+			_fittings.disk(p+slope*d,slope,.026,.018,Color("896e50"),24)
+		# Short drip loop from the cable grip to the ceramic wall bushing.
+		var out := Vector3.LEFT*side
+		var foot := p+Vector3(0,-.48,.144*side)
+		foot.x = _wall_x(p.z,side)
+		_fittings.disk(foot,out,.062,.054,IRON)
+		_fittings.disk(foot+.05*out,out,.04,.045,Color("adac91"))
+		var start := p+slope*.20
+		var last := start
+		for i in range(1,37):
+			var point := start.bezier_interpolate(start-.88*UP+.13*slope,
+				foot+.32*out-.34*UP,foot+.074*out,i/36.)
+			_fittings.rod(last,point,.011,WIRE,12)
+			last = point
 
 
 func _cross(z0: float, y0: float, z1: float, y1: float, sag: float, items: Array) -> void:
@@ -137,7 +189,7 @@ func _line(a: Vector3,b: Vector3,sag: float,hero: bool,cord := STRAW) -> void:
 	_sag = sag
 	_last_end = 0.0
 	_close = hero
-	var steps := 96 if hero else 60
+	var steps := 96 if hero or cord == WIRE else 60
 	for i in steps:
 		var q1 := i*_width/steps
 		var q2 := (i+1)*_width/steps

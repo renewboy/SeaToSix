@@ -82,12 +82,14 @@ func setup() -> void:
 
 
 func resize(extent: Vector2i) -> void:
-	# Extra samples on desktop keep narrow wires and glazing edges legible.
+	# Sample narrow branches and wires in the 3D pass. Keep UI at native density.
 	var size := extent
-	if not OS.has_feature("web") and extent.x < 2560:
-		size = Vector2i(16,9) * mini(160,extent.x/16+30)
+	var handheld := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	if not handheld and extent.x < 2560:
+		var extra := 16 if OS.has_feature("web") else 30
+		size = Vector2i(16,9) * mini(160,extent.x/16+extra)
 	view.size = size
-	view.msaa_3d = Viewport.MSAA_4X if size.x <= 2560 and not OS.has_feature("web") else Viewport.MSAA_2X
+	view.msaa_3d = Viewport.MSAA_4X if size.x <= 2880 and not handheld else Viewport.MSAA_2X
 	stage.scale = Vector2(1600,900) / Vector2(size)
 
 

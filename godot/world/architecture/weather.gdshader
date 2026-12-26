@@ -10,9 +10,24 @@ varying vec3 extent;
 varying vec3 local;
 varying vec4 batch;
 
+varying vec4 resident;
+
+// Derive the unit key from the fixed instance origin, never the fragment.
+// Adjacent components share a finish through folds, corners and return walls.
+vec4 apartment(vec3 origin) {
+	float bay = floor(-origin.z / 4.4);
+	float rise = origin.x < 0.0 && origin.z > -8.8 ? 0.97 : 0.0;
+	float level = floor((origin.y + rise + 0.38) / 3.2);
+	vec4 id = vec4(bay,level,bay,level) + step(0.,origin.x)*vec4(9.,27.,19.,5.);
+	id = fract(id * vec4(0.1099,0.1031,0.0973,0.1071));
+	id += dot(id,id.wzxy+33.33);
+	return fract((id.xzyw + id.zywx) * id.ywxz);
+}
+
 void vertex() {
 	vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	batch = INSTANCE_CUSTOM;
+	resident = apartment(MODEL_MATRIX[3].xyz);
 	if (batch.a > 0.99) {
 		float thickness = min(scale.x, min(scale.y,scale.z));
 		float radius = min(0.115 * thickness, batch.r < 0.018 ? 0.013 : 0.0052);
@@ -66,13 +81,15 @@ void fragment() {
 		vec3 weight = axis * axis;
 		weight *= weight;
 		weight /= max(0.0001,weight.x+weight.y+weight.z);
-		texture_color = limewash(pos,weight,n,chalk_roughness);
+		vec3 transfer = pos * mix(0.83,1.16,resident.z) + resident.xwy;
+		texture_color = limewash(transfer,weight,n,chalk_roughness);
 		NORMAL = normalize(mat3(VIEW_MATRIX) * n);
 		stain = 0.5 + 0.6 * texture_color.r;
 		streak = 0.5 + texture_color.r;
 		grain = 0.5 + texture_color.g;
 		brush = 0.5 + texture_color.b;
 	}
+	float age = smoothstep(0.14,0.86,resident.y);
 	float patches = 0.37 * stain + 0.24 * streak + 0.21 * grain + 0.18 * brush;
 	float erosion = smoothstep(0.639, 0.83, grain * 0.48 + stain * 0.52 + 0.078 * roll);
 	vec3 warm = vec3(0.889, 0.768, 0.675);
@@ -104,6 +121,23 @@ void fragment() {
 		color = finish == 3.0 ? mix(cool, warm, 0.73) : chalk;
 		color = mix(color, brick, max(0.37 * erosion, smoothstep(0.70, 0.95, grain) * 0.22));
 		color += (streak - 0.5) * 0.15;
+		// Oyster white, warm shell lime and the cooler aggregate seen at the coast.
+		vec3 tint = mix(vec3(0.79,0.961,1.051), vec3(1.071,0.944,0.792),resident.x);
+		color *= mix(vec3(1.0),tint,0.87) * mix(0.913,1.073,resident.w);
+		vec2 course = vec2(pos.z + 0.79*pos.x,pos.y) + resident.zw;
+		float mineral = wash(course*vec2(0.94,0.17)) + 0.14 * texture_color.r;
+		float streaks = smoothstep(0.55,0.73,mineral);
+		float lip = min(abs(bay.y-0.15),abs(bay.y-0.839));
+		float deposits = (0.28 + 0.72 * exp(-lip*7.5)) * streaks * age;
+		color = mix(color,vec3(0.48,0.338,0.207),0.53 * deposits);
+		// A few households have picked out the cast lip in faded enamel.
+		if (batch.a < 0.001 && (resident.w < 0.24 || resident.w > 0.82)) {
+			float coat = 1.0 - smoothstep(0.012,0.021,abs(bay.y - 0.904));
+			float floor_line = 1.0 - smoothstep(0.008,0.016,abs(bay.y - 0.052));
+			vec3 edging = resident.w < 0.24 ? vec3(0.31,0.478,0.448) : vec3(0.969,0.906,0.757);
+			color = mix(color,edging, max(coat,floor_line)*(0.84-0.42*streaks)*(1.0-axis.y));
+		}
+		chalk_roughness = clamp(chalk_roughness + 0.09*age,0.0,1.0);
 		float pillar = smoothstep(0.14,0.18,bay.y)*(1.0-smoothstep(0.84,0.86,bay.y));
 		float corner = 1.0 - smoothstep(-0.02,0.52,wall_distance);
 		float seam = min(abs(bay.y - 0.155), abs(0.847-bay.y));
@@ -116,13 +150,19 @@ void fragment() {
 		cavity *= 1.0 - 0.49 * exp(-length(vec3(tray, pos.y - 10.63)) * 21.0);
 		color = mix(color,brick,0.31*smoothstep(0.63,0.82,grain + 0.17 * roll));
 	} else {
-		if (finish == 5.0) color = vec3(0.212, 0.34, 0.277);
+		if (finish == 5.0) {
+			color = mix(vec3(0.12,0.274,0.284),vec3(0.293,0.392,0.246),resident.w);
+			color += vec3(0.124,0.111,0.069) * age * smoothstep(0.39,0.72,stain);
+		}
 		else if (finish == 6.0) color = vec3(0.62, 0.61, 0.54);
 		else if (finish == 8.0) color = vec3(0.18, 0.118, 0.084);
 		else if (finish == 9.0) color = vec3(0.54, 0.32, 0.19);
 		else if (finish == 10.0) color = vec3(1.0, 0.87, 0.68);
-		else if (finish == 11.0) color = vec3(0.23, 0.43, 0.38);
-		else if (finish == 12.0) color = vec3(0.35, 0.34, 0.31);
+		else if (finish == 11.0) {
+			color = mix(vec3(0.141,0.339,0.362),vec3(0.361,0.457,0.271),resident.z);
+			color = mix(color,vec3(0.53,0.638,0.618),0.53*age);
+		}
+		else if (finish == 12.0) color = mix(vec3(0.27,0.318,0.346),vec3(0.496,0.307,0.192),resident.z);
 		else if (finish == 13.0) color = warm;
 		else color = vec3(0.76, 0.56, 0.31);
 		color = mix(color, vec3(0.63, 0.39, 0.21), 0.30 * erosion);

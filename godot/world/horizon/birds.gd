@@ -21,6 +21,7 @@ var _paint := ShaderMaterial.new()
 
 func setup() -> void:
 	_paint.shader = FEATHERS
+	_paint.set_shader_parameter("plumage",_flight_feathers())
 	var flock := MultiMesh.new()
 	flock.transform_format = MultiMesh.TRANSFORM_3D
 	flock.use_custom_data = true
@@ -51,6 +52,26 @@ func pose(t: float, wind: float) -> void:
 		multimesh.set_instance_transform(i, Transform3D(yaw.scaled(Vector3.ONE * float(flight[4])), pos))
 
 
+# A single pair of wings fills a few dozen pixels at the mouth of the lane.
+# Bake overlapping primaries and the pale trailing tips once, filter in flight.
+func _flight_feathers() -> ImageTexture:
+	var image := Image.create(256,64,false,Image.FORMAT_RGB8)
+	for y in image.get_height():
+		var v := y/63.
+		for x in image.get_width():
+			var u := x/255.
+			var rib := absf(fposmod(u*17.0-1.54*v*u*u,1.)-.5)*2.
+			var row := smoothstep(.41,.47,v-.087*(1.-rib*rib))
+			var edge := smoothstep(.83,.90,v+.083*rib*rib)
+			var mantle := WHITE.lerp(Color("b1c3d5"),.22+.63*row)
+			var charcoal := smoothstep(.845,.87,u+.123*(v-.35))
+			var feather := mantle.lerp(Color("394969"),charcoal)
+			feather = feather.lerp(WHITE,edge*(.91-.48*charcoal))
+			image.set_pixel(x,y,feather.darkened(row*pow(rib,6.)*.17))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
 func _gull() -> ArrayMesh:
 	var bird := Forms.new()
 	# Sections run from the tail through the breast and neck to the bill.
@@ -74,7 +95,9 @@ func _gull() -> ArrayMesh:
 		bird.post(eye, eye + Vector3(0, 0, 0.006 * side), 0.009, 0.007, Color("384859"), 7)
 		bird.quad(Vector3(-0.147, 0.015, 0), Vector3(-0.164, 0.016, 0.039 * side),
 			Vector3(-0.367, 0.036, 0.099 * side), Vector3(-0.353, 0.035, 0.0), WHITE)
+		bird.zone = 1.0
 		_wing(bird, side)
+		bird.zone = 0.0
 	return bird.mesh()
 
 
@@ -96,10 +119,5 @@ func _wing(bird: RefCounted, side: float) -> void:
 			section.append(Vector3(lead - width * chord + feather, y, span * side))
 		if not last.is_empty():
 			for j in 6:
-				var color := WHITE
-				if (u > 0.77 and j >= 3) or u > 0.925:
-					color = Color("445674") if i % 3 != 0 else Color("62738b")
-				elif j >= 4:
-					color = Color("d1d9ed")
-				bird.quad(last[j], last[j + 1], section[j + 1], section[j], color)
+				bird.quad(last[j], last[j + 1], section[j + 1], section[j], WHITE)
 		last = section

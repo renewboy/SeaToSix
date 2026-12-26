@@ -57,6 +57,7 @@ func _planters() -> void:
 	_populate(nursery)
 	var leaves := ShaderMaterial.new()
 	leaves.shader = preload("res://world/details/balcony.gdshader")
+	leaves.set_shader_parameter("clay",preload("res://materials/white_plaster_rough_01_diff_1k.jpg"))
 	var beds := MeshInstance3D.new()
 	beds.name = "Flowerpots"
 	beds.mesh = green.bake()
@@ -65,11 +66,17 @@ func _planters() -> void:
 
 
 func _populate(nursery: Garden) -> void:
-	for p: Vector3 in [Vector3(-3.66,WALK,-58.56),Vector3(-3.14,WALK,-62.25),
-			Vector3(2.10,WALK,-65.97),Vector3(2.16,WALK,-58.90),Vector3(-3.48,WALK,-66.66)]:
+	var pots := [
+		[Vector3(-3.66,WALK,-58.56),0.295,Garden.Species.LILY,Garden.Form.JADE],
+		[Vector3(-3.14,WALK,-62.25),0.235,Garden.Species.SPIDER,Garden.Form.RIBBED],
+		[Vector3(2.10,WALK,-65.97),0.236,Garden.Species.DAISY,Garden.Form.CLAY],
+		[Vector3(2.12,WALK,-58.79),0.289,Garden.Species.CITRUS,Garden.Form.INDIGO],
+		[Vector3(-3.48,WALK,-66.66),0.252,Garden.Species.ROSETTE,Garden.Form.BASIN]]
+	for entry in pots:
+		var p: Vector3 = entry[0]
 		nursery.rng.seed = 1354 + int(-p.z*7)
 		_shade(p,0.46,0.47)
-		nursery.street_pot(p,1.13 if p.z > -59.0 else 0.93)
+		nursery.pot(p,-signf(p.x)*X,entry[1],entry[2],entry[3],true)
 
 
 func _shade(p: Vector3, width: float, depth: float) -> void:

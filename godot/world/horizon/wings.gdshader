@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, fog_disabled;
 
 uniform float clock;
 uniform float wind;
+uniform sampler2D plumage : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 varying vec3 view_normal;
 
 mat2 bend(float a) {
@@ -16,6 +17,10 @@ void vertex() {
 	float wingbeat = clock * INSTANCE_CUSTOM.y + phase;
 	float active = .16 + .84 * smoothstep(.2,.74,cos(clock * 1.51 + phase));
 	float flutter = active * (.68 + wind*.15);
+	float u = clamp((span-.034)/.731,0.,1.);
+	float front = .093 + .094*sin(PI*u) - .283*pow(u,3.34);
+	float chord = (.216-.071*smoothstep(.44,.72,u))*(1.-pow(u,3.7))+.006;
+	UV = UV.x > .5 ? vec2(u,clamp((front-VERTEX.x)/chord,0.,1.)) : vec2(0.);
 	if (span > .078 && VERTEX.x > -.28) {
 		vec2 wing = vec2(span,VERTEX.y);
 		vec2 normal = vec2(NORMAL.z*side,NORMAL.y);
@@ -37,6 +42,7 @@ void vertex() {
 void fragment() {
 	float turn = abs(dot(normalize(view_normal),normalize(vec3(.77,.61,-.3))));
 	vec3 ivory = mix(vec3(.77,.836,.937),vec3(1.1,1.065,.98),smoothstep(.21,.83,turn));
-	vec3 col = ivory * COLOR.rgb;
+	vec3 feather = texture(plumage, UV).rgb;
+	vec3 col = ivory * COLOR.rgb * mix(vec3(1.),feather,smoothstep(0.,.19,UV.x));
 	ALBEDO = OUTPUT_IS_SRGB ? col : pow(col,vec3(2.2));
 }
