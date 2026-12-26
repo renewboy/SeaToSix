@@ -19,6 +19,8 @@ uniform vec3 air; // time, wind pressure, top sag
 uniform vec2 tug;
 uniform vec3 wave;
 uniform float tide;
+uniform bool pulled_in = false;
+uniform float gather_amount = 0.;
 uniform float shoreline;
 
 varying vec3 surface_normal;
@@ -101,6 +103,13 @@ vec3 drape(vec2 uv) {
 	float at_peg = length(vec2(min(abs(uv.x-.04),abs(uv.x-.96)),v)*span);
 	depth *= smoothstep(6.0,23.0,at_peg);
 	float limit = depth > 0.0 ? (kerchief ? 76.0 : 145.0) : (kerchief ? 36.0 : 93.0);
+	if (pulled_in) {
+		// Both pegs travel on the same line. The free hem lags behind them
+		// as the wet fabric folds into a concertina.
+		xy.x -= gather_amount*(.79*span.x*u+103.*sin(PI*gather_amount)*v);
+		xy.y += gather_amount*v*(12.*cos(TAU*7.*u)-58.);
+		depth += gather_amount*sin(TAU*7.*u)*22.*smoothstep(.0,.11,v);
+	}
 	return vec3(xy, limit * tanh(depth / limit));
 }
 
@@ -239,6 +248,11 @@ void fragment() {
 	cotton += 0.123 * thread(selvedge + 1.1, 0.84);
 	cotton -= 0.107 * thread(selvedge, 0.68) * (0.54 + 0.46 * stitch);
 	cotton -= 0.056 * thread(contour - 3.0, 0.58) * stitch;
+	if (pulled_in) {
+		float bands = max(thread(contour-16.,2.2),thread(contour-23.,.93));
+		cotton *= vec3(.895,.964,.98);
+		cotton = mix(cotton,vec3(.19,.43,.54)*(.72+light*.49),bands*.75);
+	}
 	if (kerchief) {
 		float petals = thread(selvedge + 3.0 + 1.45 * sin(0.76 * running), 0.84);
 		float border = max(petals, thread(selvedge - 2.1, 0.89) * stitch);

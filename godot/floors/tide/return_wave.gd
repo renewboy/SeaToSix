@@ -36,6 +36,7 @@ func build() -> void:
 func rewind() -> void:
 	var path: String = memory.get("route","wheels")
 	super.rewind()
+	current.school = null
 	coast_offset = 0.
 	signalled = false
 	played = false
@@ -97,7 +98,7 @@ func tick(_dt: float) -> void:
 	var look := Vector3(3.531,2.431,.21).lerp(Vector3(2.34,1.66,.45),descent)
 	look = look.lerp(Vector3(-1.689,.786,.925),glide)
 	lens.look_at_from_position(eye,look)
-	lens.fov = 43.-11.*glide
+	lens.angle = 43.-11.*glide
 	if clock>5.87 and not played:
 		played = true
 		sound.ripple(1.36)

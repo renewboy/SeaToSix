@@ -91,6 +91,8 @@ func build() -> void:
 func rewind() -> void:
 	step = Step.CALL
 	street.reset()
+	shop.bobbing = -10.
+	shop._buoys(0.)
 	phone_call.reset()
 	flood.hide()
 	current.wave.rotation = Vector3.ZERO
@@ -198,7 +200,11 @@ func _view() -> void:
 	focus = focus.lerp(Vector3(3.54,1.78,0.37),follow)
 	position_a += Vector3(0.83,0.76,0.32)*rise + Vector3(0.42,0.45,-0.40)*travel
 	focus += Vector3(0.52,0.46,0.09)*rise + Vector3(0.51,0.85,0.07)*travel
-	lens.fov = 42.13+1.67*wide-3.2*follow+2.2*rise
+	if step==Step.PAW:
+		var glance := sin(PI*smoothstep(.0,2.45,age))
+		position_a.x-=.18*glance
+		focus.x-=.85*glance
+	lens.angle = 42.13+1.67*wide-3.2*follow+2.2*rise
 	lens.look_at_from_position(position_a,focus,Vector3.UP)
 	lens.force_update_transform()
 
@@ -275,6 +281,10 @@ func _guide() -> void:
 	hint(words,start,at(_target())-start)
 
 
+func water_step() -> int:
+	return step*2+int(midstream)
+
+
 func carrying_water() -> bool:
 	return holding
 
@@ -288,6 +298,11 @@ func press(p: Vector2) -> void:
 			if not phone_call.picking_up and not phone_call.answered:
 				street.press(p)
 		return
+	if step in [Step.LIFT,Step.CHOOSE]:
+		var case_center := at(shop.citrus[3].global_position)
+		if ((p-case_center)/Vector2(88.,55.)).length()<1.:
+			shop.splash(clock,signf(p.x-case_center.x))
+			return
 	if step in [Step.LIFT,Step.CHOOSE] and street.press(p):
 		hint("")
 		return
@@ -355,7 +370,7 @@ func drag(p: Vector2) -> void:
 				sound.ripple(1.22 if choice=="awning" else 0.92)
 			# Track the fingertip in the same perspective space as the receiving object.
 			var depth := SOURCE.z+.65*progress
-			var pixel := point*get_viewport().get_visible_rect().size/Vector2(1600.,900.)
+			var pixel := lens.pixel(point)
 			var ray := lens.project_ray_normal(pixel)
 			var aim := lens.global_position + ray*((depth-lens.global_position.z)/ray.z)
 			_end = aim.clamp(Vector3(-.94,.39,SOURCE.z),Vector3(3.81,3.09,1.32))
@@ -485,6 +500,10 @@ func tick(dt: float) -> void:
 		_land_wave()
 	age += dt
 	if step == Step.PAW:
+		if age>=.19 and age-dt<.19:
+			street.sparrows.rise(self,.0)
+		if age>=.92 and age-dt<.92:
+			shop.splash(clock)
 		if age >= 1.19 and _note == 0:
 			sound.ripple(0.83)
 			_note = 1
@@ -527,6 +546,7 @@ func tick(dt: float) -> void:
 	var paw := smoothstep(0.43,1.19,age)*(1.-smoothstep(1.33,1.99,age)) if step==Step.PAW else 0.0
 	shop.pose(clock,crest,lift,active,charge,up,reach)
 	creatures.pose(clock,paw,route,charge,up,reach)
+	current.school = tide_state
 	current.pose(clock,crest,lift,step==Step.LIFT,step==Step.ARRIVE,holding)
 	coast.pose(clock+harbour_clock,0.21+charge*0.65)
 	_guide()

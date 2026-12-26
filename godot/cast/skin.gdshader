@@ -8,6 +8,10 @@ uniform float clock;
 uniform float rise;
 uniform float blink;
 uniform float spine_arc;
+// Orthographic cloth stage. The other cameras use the rest-space mesh.
+uniform bool threaded = false;
+uniform vec4 backbone[33];
+uniform float pixel_scale = 1.;
 varying vec3 rest;
 varying vec3 deformed;
 varying flat float part;
@@ -83,9 +87,20 @@ void vertex() {
 	float bend_angle = PI*position_along;
 	p.y += spine_arc*82.0*sin(bend_angle);
 	n.xy = turn(spine_arc*.258*cos(bend_angle))*n.xy;
+	deformed = p;
+	if (threaded) {
+		float f = clamp(position_along*32.,0.,32.);
+		int i = min(int(f),31);
+		vec4 line = mix(backbone[i], backbone[i+1], f-float(i));
+		vec2 heading = normalize(line.zw);
+		vec2 up = vec2(-heading.y, heading.x);
+		p.xy = line.xy + up*p.y*pixel_scale;
+		p.z *= pixel_scale;
+		p *= .01;
+		n.xy = n.x*heading+n.y*up;
+	}
 	VERTEX = p;
 	NORMAL = n;
-	deformed = p;
 }
 
 // The corners of the eyelids stay fixed during a blink.

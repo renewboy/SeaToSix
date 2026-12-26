@@ -216,7 +216,7 @@ func frame(dt: float, crest: Vector3) -> void:
 	var wave := smoothstep(SWELL-.19,SWELL+1.14,time)*(1.-smoothstep(SWELL+1.81,SWELL+2.89,time))
 	aim = aim.lerp(pier,follow).lerp(crest+Vector3(.03,.291,-.18),wave)
 	lens.look_at_from_position(eye,aim)
-	lens.fov += 5.77*angle+8.4*follow
+	lens.angle += 5.77*angle+8.4*follow
 	lens.force_update_transform()
 	_hands(dt)
 

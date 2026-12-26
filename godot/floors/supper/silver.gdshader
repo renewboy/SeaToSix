@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled;
 uniform float turn;
+uniform float through;
+uniform sampler2D inlet_view : filter_linear, repeat_disable;
 uniform float clock;
 uniform sampler2D waves : repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 world;
@@ -55,7 +57,12 @@ void fragment(){
 	if(UV.y<.5 && n.y>0.){
 		vec2 q=vec2(point.x/.046,point.z/.063);
 		float border=smoothstep(.81,.993,UV.x);
-		metal=mix(inlet(q,r),metal,.048+.952*border);
+		vec3 view=inlet(q,r);
+		if (through>0.) {
+			vec2 uv=mix(.5+.445*q+.036*r.xz,SCREEN_UV,smoothstep(.16,.98,through));
+			view=mix(view,texture(inlet_view,uv).rgb,through);
+		}
+		metal=mix(view,metal,.048*(1.-through)+.952*border);
 		metal+=vec3(.43,.334,.164)*soft(UV.x-.992,.022);
 	} else if (UV.y>.5){
 		float grip=UV.y-1.;

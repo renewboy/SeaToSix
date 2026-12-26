@@ -17,6 +17,8 @@ GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 "$GODOT" --headless --path godot --script "$PWD/tools/playtest.gd"
 "$GODOT" --headless --path godot --script "$PWD/tools/play_journey.gd"
 "$GODOT" --headless --path godot --script "$PWD/tools/check_chapters.gd"
+"$GODOT" --headless --path godot --script "$PWD/tools/check_current.gd"
+"$GODOT" --headless --path godot --script "$PWD/tools/check_route.gd"
 "$GODOT" --headless --path godot --script "$PWD/tools/check_family.gd"
 "$GODOT" --headless --path godot --script "$PWD/tools/check_sound.gd"
 "$GODOT" --headless --path godot --script "$PWD/tools/inspect_street.gd"
@@ -29,7 +31,7 @@ GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 - 先读 [关卡设计](design/六层关卡设计.md) 的本层和相邻两层，再读 [美术与字体](design/美术与字体.md) 的建模、重复物件、远景、Tripo 和审图要求。设计稿描述创意，实际可操作内容以代码和试玩为准。
 - `godot/floors/` 按楼层放交互、道具与专属着色器。`godot/shared/` 放多个楼层使用的舞台和材质。`godot/world/` 的街区、植被、海湾可独立组装。`godot/cloth/`、`cast/`、`sound/` 和 `ui/` 分别负责布料、游鱼、声音与界面。
 - 加道具前先找现有网格、贴图和材质。批量几何参考 `world/details/surface.gd`，回转体参考 `world/details/quay_mesh.gd`，海面和远岛从 `world/horizon/coast.gd` 组装。复用时传入位置、比例、颜色、风力和种子。共用逻辑修在源头，避免整层复制或依赖另一关的私有状态。
-- GDScript 使用制表符、明确类型、snake_case 和 `res://` 资源路径。世界尺寸以米为单位，输入使用 1600 × 900 逻辑画面，随相机投影计算命中区域。可动部件按真实轴心、接触和受力关系驱动。拖动能停、能退，取消后可重试。
+- GDScript 使用制表符、明确类型、snake_case 和 `res://` 资源路径。世界尺寸以米为单位，输入使用 1600 × 900 逻辑画面，随相机投影计算命中区域。每个实景视口按实际窗口比例绘制。主镜头在 `shared/lens.gd` 中用 `angle` 控制构图，用 `logical` 和 `pixel` 做投影与反投影，转场采样使用 `frame_uv`。可动部件按真实轴心、接触和受力关系驱动。拖动能停、能退，取消后可重试。
 - 并行制作时按楼层划分文件归属，主集成者负责公共代码、字体、跨层状态和导出。子代理使用 xhigh 或 max 思考强度，核心画面任务使用 6.3 或更高版本。独立审图放在各自的 `.local/` 子目录。
 - 涉及配乐、拟音或动作节奏先读 [声音设计](design/声音设计.md)。声音事件取自实际动作，测试静音、打断、停手、重复触发和切层。四楼敲击间隔由六楼回应，须区分单敲和直接选层。修改六楼对白后，运行 `python3 tools/voice_curves.py` 从配音生成嘴型曲线，复查字幕、呼吸停顿、打断和重玩。
 - 顺序上楼使用 `godot/travel/` 的实景镜头。交接从本层完成机位出发，落在下一层可操作机位。核对门窗遮挡、视角、光源方向、角色动作和两端时钟。进入前确保目标视图就绪，等待时沿用网页小鱼加载页。保留游戏内题字，不插独立章节页。

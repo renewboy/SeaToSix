@@ -23,6 +23,8 @@ var wave := 0.
 var voice := 0.
 var cover := 0.
 var resting_wrist := Vector3.ZERO
+var sewing := 0.
+var draw_thread := 0.
 
 
 func build() -> void:
@@ -45,7 +47,7 @@ func build() -> void:
 		elif id==5:
 			surface.set_shader_parameter("age_detail",preload("res://floors/home/age_right.png"))
 		part.material_override = surface
-		if id in [0,4,5,7,9,11,14,15,18,19,20]:
+		if id in [0,1,4,5,6,7,9,11,14,15,18,19,20]:
 			paints.append(surface)
 
 
@@ -107,6 +109,10 @@ func _hand(index: int, intended: Vector3, chest: Transform3D, lift: float, fold:
 	var wrist := grip-h*forward
 	var hand_frame := _palm(pad-joints[2],Vector3(s,.36,.02))
 	var hand := _palm(forward,Vector3((.42+.53*fold)*s,1.,-.2))*hand_frame.inverse()
+	if index==0:
+		# Roll the needle between the thumb and forefinger without lifting
+		# either pad off the hem. The three free fingers follow the pull.
+		hand = Basis(forward,sewing*(-.17+.44*draw_thread))*hand
 	var reach := cover if index==0 else 0.
 	if reach>0.:
 		# Open the pinch and pass ABOVE the knuckles before lowering four pads.
@@ -156,6 +162,8 @@ func _hand(index: int, intended: Vector3, chest: Transform3D, lift: float, fold:
 		if index==0:
 			inward += wave*(.16+.046*j)
 			bend += wave*.148
+			inward += sewing*(.14+.17*draw_thread)
+			bend += sewing*.14
 		if reach>0.:
 			var open := smoothstep(.0,.68,reach)
 			inward = lerpf(inward,[.44592,.21894,.51871][j]-.31*sin(PI*reach),open)
@@ -179,6 +187,7 @@ func pose(t: float, dt: float, left: Vector3, right: Vector3, beat: float, youth
 	attention = attention.lerp(Vector2(-.53,.28),glance)
 	attention = attention.lerp(Vector2(-.07,-.06),beckon)
 	attention = attention.lerp(Vector2(-.192,.143),cover*(1.-beckon))
+	attention = attention.lerp(Vector2(-.53+.19*draw_thread,-.13),sewing)
 	focus = focus.lerp(attention,1.-exp(-dt*14.))
 	var goal := Vector3(focus.y+.057*beat-.058*youth,focus.x-.037,-.019+.035*breath+.033*fold-.054*return_wave)
 	inclination = inclination.lerp(goal,1.-exp(-dt*5.1))
@@ -188,14 +197,17 @@ func pose(t: float, dt: float, left: Vector3, right: Vector3, beat: float, youth
 	for i in 2:
 		var u := period-.012*i
 		eyes[i] = _blink(u-2.04)+_blink(u-5.87)+_blink(u-6.22)*.56+_blink(u-10.17)
-	var trunk := Basis.from_euler(Vector3(.027+.042*down+.091*fold+.11*cover+.011*breath,-.022-.092*glance,.012*breath))
+	var trunk := Basis.from_euler(Vector3(.027+.042*down+.091*fold+.11*cover+.011*breath-.092*youth,
+		-.022-.092*glance-.085*sewing,.012*breath+.053*sewing))
 	var chest := Transform3D(trunk,Anatomy.SPINE-trunk*Anatomy.SPINE)
 	var nod := Basis.from_euler(inclination)
 	rig.set_bone_pose_rotation(Anatomy.CHEST,trunk.get_rotation_quaternion())
+	rig.set_bone_pose_position(Anatomy.NECK,rig.get_bone_rest(Anatomy.NECK).origin+Vector3(0,.009,-.006)*youth)
 	rig.set_bone_pose_rotation(Anatomy.NECK,nod.get_rotation_quaternion())
 	var emotion := Vector4(eyes.x,eyes.y,smile,clampf(focus.x*7.,-1.,1.))
 	for paint in paints:
 		paint.set_shader_parameter("turn",trunk*nod)
+		paint.set_shader_parameter("chest",trunk)
 		paint.set_shader_parameter("face",emotion)
 		paint.set_shader_parameter("youth",youth)
 		paint.set_shader_parameter("voice",voice)

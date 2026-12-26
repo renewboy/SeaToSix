@@ -13,7 +13,8 @@ const HONEY := Color("ffb243")
 const VOLCANO := Vector3(-2.27,0.,-3.84)
 const RING := Vector3(-2.29,0.,.10)
 const HINGE := Vector3(0.,.57,-4.62)
-const LID := Vector3(5.8,.68,-3.7)
+const LID := Vector3(6.12,.74,-2.17)
+const KNOB := 3.81
 const PAPER := Vector3(-5.7,.11,-5.89)
 const START := Vector3(-5.32,0.,.12)
 const END := Vector3(6.45,0.,-1.41)
@@ -27,7 +28,10 @@ var foam: MeshInstance3D
 var stopper: MeshInstance3D
 var bridge := Node3D.new()
 var onion := Node3D.new()
+const DRAFT := .128
+var mirrors: Array[MeshInstance3D] = []
 var lid := Node3D.new()
+var sky := ShaderMaterial.new()
 var beacon := Node3D.new()
 var puffs := Node3D.new()
 var glaze := ShaderMaterial.new()
@@ -66,8 +70,8 @@ func _archipelago(room: Node) -> void:
 	var greens := Clay.new()
 	for p in [Vector3(-8.3,0.,2.5),Vector3(-6.2,0.,3.14),Vector3(-7.24,0.,-2.7),
 			Vector3(-4.23,0.,-3.05),Vector3(-4.23,0.,3.64),Vector3(-.88,0.,-4.85),
-			Vector3(1.57,0.,-4.13),Vector3(3.02,0.,3.14),Vector3(6.41,0.,2.75),
-			Vector3(7.51,0.,1.87),Vector3(8.71,0.,-.44),Vector3(8.68,0.,-3.1)]:
+			Vector3(1.57,0.,-4.13),Vector3(3.02,0.,3.14),Vector3(6.65,0.,4.62),
+			Vector3(8.96,0.,2.31),Vector3(8.71,0.,-.44),Vector3(8.68,0.,-3.1)]:
 		_cluster(greens,p,_rng.randf_range(.59,1.04))
 	var raft := Clay.new()
 	_cluster(raft,O,.93)
@@ -154,19 +158,50 @@ func _hardware(room: Node) -> void:
 	var metal := Clay.new()
 	var enamel := Clay.new()
 	var handle := Clay.new()
-	Ware.turn(enamel,[0.,1.02,.92,1.01,1.62,.955,2.31,.834,3.32,.564,
-		4.12,.281,4.37,.018,4.54,.0,4.52,.126,4.29,.271,3.94,.493,
-		3.38,.726,2.65,.949,1.78,1.15,.82,1.265,0.,1.287],Color("4b8c89"),O,112)
-	metal.ring(U*.048,U,4.53,.086,Color("e8ba68"),TAU,0.,104)
-	metal.ring(U*.268,U,4.29,.025,CREAM,TAU,0.,104)
-	metal.ring(U*1.10,U,2.,.026,HONEY,TAU,0.,72)
-	metal.disk(U*1.241,U,.53,.122,Color("f7d381"))
+	# Both skins meet under the rolled brass rim. The sky turns with the grip.
+	var inside := Clay.new()
+	var inner := PackedVector2Array()
+	var outer := PackedVector2Array()
+	for i in 45:
+		var a := PI*.5*i/44.
+		inner.append(Vector2(4.42*sin(a),3.06*cos(a)))
+		outer.append(Vector2(4.54*cos(a),3.22*sin(a)))
+	inside.turn(O,U,inner,Color.WHITE,112)
+	enamel.turn(O,U,outer,Color("4b8c89"),112)
+	sky.shader = preload("res://floors/supper/dome.gdshader")
+	sky.set_shader_parameter("cloud",SPECTRUM)
+	Ware.part(lid,inside,sky)
+	metal.ring(U*.022,U,4.48,.092,Color("e8ba68"),TAU,0.,112)
+	metal.ring(U*.32,U,4.52,.028,CREAM,TAU,0.,112)
+	metal.ring(U*2.891,U,2.,.026,HONEY,TAU,0.,72)
+	metal.disk(U*3.173,U,.53,.122,Color("f7d381"))
 	Ware.turn(handle,[0,1.35,.30,1.35,.236,1.54,.271,1.69,.572,1.75,.616,1.85,.602,1.94,.427,2.01,0.,2.06],RED,O,54)
 	handle.ring(U*1.79,U,.597,.026,HONEY)
 	Ware.part(lid,enamel,room.style("ceramic",Color.WHITE,3.1))
 	Ware.part(lid,metal,room.style("metal",Color.WHITE,3.13))
-	Ware.part(lid,handle,room.style("wood",Color.WHITE,1.2))
+	Ware.part(lid,handle,room.style("wood",Color.WHITE,1.2),U*1.94)
 	lid.position = LID
+	var spoon := Ware.ladle().bake()
+	for i in 2:
+		var mirror := MeshInstance3D.new()
+		mirror.mesh = spoon
+		var foil := ShaderMaterial.new()
+		foil.shader = preload("res://floors/supper/silver.gdshader")
+		foil.set_shader_parameter("waves",SPECTRUM)
+		foil.set_shader_parameter("turn",1.)
+		mirror.material_override = foil
+		mirror.scale = Vector3(8.4,6.2,7.7)
+		mirrors.append(mirror)
+		add_child(mirror)
+
+
+static func scoop(i: int, z: float) -> Vector3:
+	return Vector3(3.05,DRAFT,z-.92) if i==0 else Vector3(5.06,DRAFT,z+.92)
+
+
+static func track(x: float, start: float, seams: Vector2) -> float:
+	if x<4.: return lerpf(start,seams.x,smoothstep(1.24,4.,x))
+	return lerpf(seams.y,END.z,smoothstep(4.,END.x,x))
 
 
 func _volcano(room: Node) -> void:
@@ -219,12 +254,14 @@ func _volcano(room: Node) -> void:
 
 
 func pose(t: float, hull: Vector3, red: Vector3, heat: float, raft: float, opening: float,
-		cover: float, bearing: float, secret: float) -> void:
+		cover: float, seams: Vector2, start: float, secret: float) -> void:
 	onion.position = RING+Vector3(1.22*raft,.047*sin(t*2.)+.13*raft,-.26*raft)
 	onion.rotation = Vector3(.037*sin(t),-1.89*raft,.072*cos(t)+.17*raft)
 	bridge.rotation.x = -.92*opening
-	lid.position = LID+U*(4.52*cover+.023*sin(t*1.5))
-	lid.rotation.z = -.139*cover
+	lid.position = LID+U*(4.99*cover+.023*sin(t*1.5))+Z*(.41*sin(PI*cover))
+	lid.rotation.x = -1.17*cover*cover
+	sky.set_shader_parameter("lift",cover)
+	sky.set_shader_parameter("clock",t)
 	beacon.rotation.z = .071*sin(t*2.)+.39*secret*sin(t*10.)
 	stopper.position = VOLCANO+Vector3(.46*heat,1.09+heat*(1.61+.087*sin(t*4.17)),.35*heat)
 	stopper.rotation.z = (-.64+.136*sin(t*3.71))*heat
@@ -242,6 +279,14 @@ func pose(t: float, hull: Vector3, red: Vector3, heat: float, raft: float, openi
 	water.set_shader_parameter("hull",Vector2(hull.x,hull.z))
 	water.set_shader_parameter("red",Vector2(red.x,red.z))
 	water.set_shader_parameter("sun",cover)
-	water.set_shader_parameter("bearing",bearing)
+	water.set_shader_parameter("seams",seams)
+	water.set_shader_parameter("start_z",start)
+	for i in 2:
+		var ladle := mirrors[i]
+		ladle.visible = cover>.01
+		if ladle.visible:
+			ladle.position = scoop(i,seams[i])+U*(.018*sin(t*1.94+i)-.58*(1.-cover))
+			ladle.rotation = Vector3(.135+.013*cos(t*1.9+i),(2.88 if i==0 else 1.30)+.12*seams[i],.073*seams[i])
+			ladle.material_override.set_shader_parameter("clock",t)
 	water.set_shader_parameter("hoist",opening)
 	water.set_shader_parameter("heat",heat)

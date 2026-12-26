@@ -20,6 +20,7 @@ var _wave: Vector3
 var _time: float
 var _gust: float
 var _slack: float
+var _gather := 0.
 
 
 func setup(area: Rect2, variant_id: int, shoal: Texture2D, whale: Texture2D) -> void:
@@ -85,10 +86,17 @@ func pose(t: float, offset: Vector2, pull: Vector2, wave: Vector3, energy: float
 	_dye.set_shader_parameter("tide", energy)
 
 
+func take_in(rate: float) -> void:
+	_gather = rate
+	_cloth.position.z = 1.24
+	_dye.set_shader_parameter("pulled_in",true)
+	_dye.set_shader_parameter("gather_amount",rate)
+
+
 func peg(right: bool) -> Vector2:
 	var pins: Vector2 = PINS[_kind]
 	var uv := Vector2(0.96, pins.y) if right else Vector2(0.04, pins.x)
-	return _origin + _area.size * uv
+	return _origin + _area.size * uv * Vector2(1.-.79*_gather,1.)
 
 
 func hem() -> Vector2:
@@ -137,6 +145,8 @@ func point(uv: Vector2) -> Vector2:
 	xy.y -= _wave.z * v * (0.36 + 0.64 * v) * exp(-1.65 * distance * distance)
 	var hoist := minf(0.36*_area.size.y,maxf(0.0,-_pull.y))*grip
 	xy.y += 8.4*(1.0-v)*v2*v2*hoist
+	xy.x -= _gather*(.79*_area.size.x*u+103.*sin(PI*_gather)*v)
+	xy.y += _gather*v*(12.*cos(TAU*7.*u)-58.)
 	return _origin + xy
 
 

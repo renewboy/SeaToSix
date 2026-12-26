@@ -55,7 +55,7 @@ func sample(a: Node, b: Node, mat: ShaderMaterial, u: float) -> void:
 	var depth := CLOSE*pow((_end.origin.z-b.room.position.z-PRINT.z)/CLOSE,pull)
 	# Both film planes see the same part of the paper at the turn. The wall
 	# keeps receding with the print until the reflection has crossed its glass.
-	var gap := minf(depth,.6)*MAGNIFICATION*tan(deg_to_rad(b.lens.fov*.5))/tan(deg_to_rad(a.lens.fov*.5))
+	var gap := minf(depth,.6)*MAGNIFICATION*tan(deg_to_rad(b.lens.angle*.5))/tan(deg_to_rad(a.lens.angle*.5))
 	var centre: Vector3 = a.room.position+FOCUS
 	var eye := _start.origin.lerp(centre+Vector3.BACK*gap,turn)
 	var look := (_start.origin-_start.basis.z*4.32).lerp(centre,turn)

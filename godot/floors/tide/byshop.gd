@@ -65,7 +65,7 @@ func pet(p: Vector2) -> bool:
 	petting = true
 	if _purr>.74:
 		_host.sound.point(p)
-		_host.sound.cue(&"cat")
+		_host.sound.world(&"paws",_host.creatures.kitten.head.global_position)
 	_purr = 0.
 	_start = p
 	return true

@@ -7,7 +7,7 @@ uniform vec2 aperture;
 void fragment() {
 	vec2 p=stage_uv(UV);
 	vec3 c;
-	if(progress<=.38 || any(lessThan(p,vec2(0.))) || any(greaterThan(p,vec2(1.)))){
+	if(progress<=.38){
 		c=departing(p);
 	} else if(progress>=.579){
 		c=arriving(p);

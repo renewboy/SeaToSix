@@ -88,6 +88,8 @@ func run() -> void:
 	game.set_process(false)
 	advance(3.75)
 	await capture("01_cover")
+	verify(not game.shirt.blouse.visible and not game.neighbours.visible,"Stage props leaked onto cover")
+	verify(game.scenery.linen.garments>=20 and game.scenery.linen.clearance>.0,"Clothesline separation")
 	if not frames.is_empty():
 		touch(game.Breeze.SHORE,true)
 		touch(game.Breeze.SHORE,false)
@@ -126,7 +128,8 @@ func run() -> void:
 		touch(Vector2(1410,786),false)
 		advance(3)
 		verify(game.phase==Game.Phase.BREEZE,"start/replay")
-		await capture("02_vest")
+		await capture("02_shirt")
+		verify(game._shirt_point().distance_to(Vector2(179,735))<152.,"Shirt outside touch area")
 		touch(Vector2(185,764),true)
 		move(Vector2(190,654))
 		game._cancel()
@@ -148,7 +151,13 @@ func run() -> void:
 		verify(game.phase==Game.Phase.ARRIVAL,"seam")
 		advance(2.2)
 		await capture("04_nose")
-		advance(5)
+		verify(game.neighbours.visible and game.rig.clips[10].visible,"Missing central sheet")
+		var spread := game.neighbours.peg(true).x-game.neighbours.peg(false).x
+		advance(1.53)
+		verify(game.neighbours.peg(true).x-game.neighbours.peg(false).x<.55*spread,"Clips did not gather")
+		await capture("04a_gather")
+		advance(3.46)
+		verify(not game.neighbours.visible and not game.rig.clips[10].visible,"Sheet still hanging at the gap")
 		verify(game.phase==Game.Phase.BRIDGE,"arriving at gap")
 		verify(is_zero_approx(game.scattering.get_shader_parameter("overlap")),"Light crossed the unbridged gap")
 		verify(is_equal_approx(title_ink(),1.),"Hanging kerchief needs its title")
@@ -174,9 +183,11 @@ func run() -> void:
 		move(game.CROSSING+Vector2(-143,0))
 		advance(.24)
 		verify(is_equal_approx(progress,game.travel),"Whale escaped across open air")
+		move(game.CROSSING+Vector2(-22,0))
+		verify(game.travel<progress,"Pulling back should reverse the whale")
 		move(game.CROSSING)
 		touch(game.CROSSING,false)
-		advance(4.1)
+		advance(4.2)
 		verify(is_zero_approx(title_ink()),"Title covered the whale")
 		verify(game.penumbra.visible and game.scattering.get_shader_parameter("overlap")>.95,"Missing light through the joined cloth")
 		verify(game.penumbra.texture==game.sheets[1]._dye.get_shader_parameter("whale"),"Seam projection lost the live whale")
@@ -187,7 +198,13 @@ func run() -> void:
 		move(game.CROSSING)
 		touch(game.CROSSING,false)
 		advance(.2)
-		var to := game.CROSSING + Vector2(4,100 if dive else -100)
+		touch(game.CROSSING,true)
+		move(game.CROSSING+Vector2(16,178))
+		verify(game.shirt.blouse.visible,"The cuff should open while aiming down")
+		game._cancel()
+		advance(.48)
+		verify(game.phase==Game.Phase.CARRY and game.shirt.lift<.01,"Cancelled dive still armed")
+		var to := game.CROSSING + Vector2(22 if dive else -22,174 if dive else -97)
 		touch(game.CROSSING,true)
 		move(to)
 		var suffix := "down" if dive else "up"
@@ -195,13 +212,24 @@ func run() -> void:
 		touch(to,false)
 		await capture("07_direction_"+suffix)
 		verify(game.phase==Game.Phase.SURF and (game.course>0)==dive,"dive/leap")
+		verify(absf(game.reach)>.2 and absf(game.course)>(.9 if dive else .42),"Gesture magnitude lost")
 		var gaps := [Vector2(INF,-INF),Vector2(INF,-INF)]
 		var prior := 0.0
-		for t: float in [.41,1.12,1.92,2.72,3.26,4.05]:
+		for t: float in [.41,1.12,1.92,2.16,2.72,3.26,4.05]:
 			advance(t-prior)
 			prior = t
 			verify(game.phase == Game.Phase.SURF,"Branch reward cut short")
 			verify(game._wake.leap != dive and game._wake.visible,"Wrong whale direction")
+			if dive:
+				verify(game.shirt.animal.visible,"Lost 3D whale")
+				if t==1.12:
+					verify(game.shirt.snout.distance_to(game.shirt.CUFF)<20.,"Missed the physical sleeve")
+				elif t==2.16:
+					verify(game.shirt.snout.distance_to(game.shirt.COLLAR)<26.,"Missed the collar")
+				elif t==3.26:
+					verify(game.shirt.snout.y<121. and game.shirt.snout.x>1450.,"Lost jump height or direction")
+			else:
+				verify(not game.shirt.blouse.visible and not game.shirt.animal.visible,"Dive leaked into high route")
 			for y: float in [276,364,438,503]:
 				for i in 2:
 					if i==1 and t<1.12:

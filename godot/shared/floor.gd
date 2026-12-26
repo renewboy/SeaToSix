@@ -1,7 +1,7 @@
 extends Node3D
 ## The journey owns the presentation layer. Chapters only work in logical pixels.
 const StageKit := preload("res://shared/stage.gd")
-var lens := Camera3D.new()
+var lens := preload("res://shared/lens.gd").new()
 var sun := DirectionalLight3D.new()
 var environment: Environment
 var contact: ShaderMaterial
@@ -13,6 +13,7 @@ var batches := 0
 var can_prepare: Callable
 var clock := 0.
 var memory: Dictionary = {}
+var tide_state: RefCounted
 var completed := false
 var instruction := ""
 var marker := Vector2.ZERO
@@ -25,7 +26,7 @@ func _ready() -> void:
 	add_child(lens)
 	lens.near = .035
 	lens.far = 1200.
-	lens.fov = 48.
+	lens.angle = 48.
 	lens.current = true
 	contact = StageKit.occlusion(lens,.45)
 	add_child(sound)
@@ -71,7 +72,7 @@ func style(kind: String, dye: Color, seed_value := 0.) -> ShaderMaterial:
 
 
 func at(world: Vector3) -> Vector2:
-	return lens.unproject_position(world)*Vector2(1600,900)/get_viewport().get_visible_rect().size
+	return lens.logical(world)
 
 
 func hint(text: String, point := Vector2.ZERO, delta := Vector2.ZERO) -> void:

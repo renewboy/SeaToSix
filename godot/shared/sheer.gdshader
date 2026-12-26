@@ -3,12 +3,16 @@ render_mode cull_disabled, unshaded, depth_draw_never;
 uniform sampler2D weave : source_color, repeat_enable,filter_linear_mipmap_anisotropic;
 uniform float drop;
 uniform float hand;
+uniform float gather = 0.;
 vec3 shape(vec2 uv){
 	float t = TIME*1.38;
 	float v = uv.y;
 	float a = uv.x*TAU*7. + v*.83*sin(5.*v-t);
 	float wind = (.5+.44*sin(t-2.6*v+uv.x))*v*v;
-	return vec3(-hand*(uv.x*(.52+.19*v)+.076*sin(5.*v-t)*v+.28*wind),
+	float fold = gather*smoothstep(.02,.65,v);
+	float span = mix(.52+.19*v,.132+.15*max(0.,v-.67),fold);
+	wind *= 1.-.88*fold;
+	return vec3(-hand*(uv.x*span+.076*sin(5.*v-t)*v*(1.-.85*fold)+.28*wind),
 		-drop*v+.18*wind+v*.043*cos(a),.046*sin(a)+wind*.35+.09*v);
 }
 void vertex(){VERTEX = shape(UV);}

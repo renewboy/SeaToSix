@@ -22,11 +22,15 @@ func setup(panels: Array) -> void:
 	material.shader = preload("res://world/reed.gdshader")
 	material.set_shader_parameter("oak",preload("res://materials/wood_table_001_diff_1k.jpg"))
 	var pin := _make_pin()
-	for i in 10:
+	for i in 14:
 		clips.append(_piece(pin,material))
 	var rope := _make_rope()
-	for i in 7:
+	for i in 13:
 		cords.append(_piece(rope,material))
+	for i in range(10,14):
+		clips[i].hide()
+	for i in range(7,13):
+		cords[i].hide()
 	refresh()
 
 
@@ -126,6 +130,30 @@ func refresh() -> void:
 			_pin(8+i,walk,(.45 if i==1 else -.45)+.29*beat,.93*smoothstep(0.,.31,paw))
 	_pin(6,top_left+shift,0.14,0.83)
 	_pin(7,top_right+shift,-0.17,0.83)
+
+
+func moving_line(index: int, hanging: bool, a: Vector2, b: Vector2, depth: float) -> void:
+	var pin := 10+index*2
+	var rope := 7+index*3
+	for i in 2:
+		clips[pin+i].visible = hanging
+	for i in 3:
+		cords[rope+i].visible = hanging
+	if not hanging:
+		return
+	var left := Vector2(-16.-margin.x,a.y-89.)
+	if index==0:
+		left = sheets[1].peg(true)
+	var right := Vector2(maxf(1620.+margin.x,b.x+10.),b.y-76.)
+	_rope(rope,left,a)
+	_rope(rope+1,a,b)
+	_rope(rope+2,b,right)
+	for i in 3:
+		cords[rope+i].position.z = depth-.014
+	_pin(pin,a,.12,.98)
+	_pin(pin+1,b,-.16,.98)
+	for i in 2:
+		clips[pin+i].position.z = depth+.018
 
 
 func _pin(index: int, position_px: Vector2, turn: float, zoom: float) -> void:

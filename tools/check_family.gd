@@ -172,6 +172,64 @@ func advance(seconds: float) -> void:
 		measure(1./60.)
 
 
+func mend_by_hand() -> void:
+	var knot := level.thread_point()
+	level.press(knot)
+	level.release(knot)
+	check(level.phase==level.MEMORY,"The little patch did not reopen the memory")
+	advance(2.1)
+	check(level.mend.visible and level.cabinet.yesterday.visible and not level.cabinet.books_today.visible,
+		"The childhood room was not revealed")
+	var hand := level.grandma
+	check(is_equal_approx(hand.sewing,1.) and level.mend.needle.position.is_equal_approx(level.draped),
+		"Needle is outside the grip")
+	var last := level.mend.last_segment
+	check((last.origin+last.basis.y*.5).distance_to(level.mend.puncture)<.002,
+		"Strand misses the stitch")
+	level.press(Vector2(61,702))
+	check(not level.guiding,"A miss grabbed the thread")
+	var p := level.stitch_mark
+	var stop := level.dream
+	var pull := Vector2(259,-134)
+	level.press(p)
+	level.drag(p+pull*.57)
+	advance(.48)
+	var midway := level.stitch
+	advance(5.2)
+	check(level.guiding and level.carrying_water() and level.phase==level.MEMORY and
+		is_equal_approx(level.dream,stop) and absf(level.stitch-midway)<.002,
+		"Stitch did not wait with the finger")
+	check(hand.voice==0.,"Held memory repeated the voice")
+	level.drag(p)
+	advance(.46)
+	check(level.stitch<midway-.3,"The thread could not loosen")
+	level.cancel()
+	advance(.22)
+	check(not level.guiding and not level.joined and level.catch_time<0.,"Cancel launched the fish")
+	p = level.stitch_mark
+	level.press(p)
+	level.release(p+pull*.3)
+	advance(.15)
+	check(not level.guiding and not level.joined,"Short pull launched the fish")
+	p = level.stitch_mark
+	var before := level.water_step()
+	level.press(p)
+	for i in 42:
+		level.drag(p+pull*(i/41.))
+		measure(1./60.)
+	level.release(p+pull)
+	check(level.joined and not level.guiding and level.water_step()>before,"The fish missed the pull")
+	advance(1.)
+	var flick := level.catch_time
+	check(flick>0. and level.escort>.2,"No extra wave for the late fish")
+	advance(.87)
+	check(level.catch_time==flick and level.escort>.99 and level.red_at.x>.54,
+		"The little fish did not catch up with the other two")
+	advance(2.45)
+	check(level.phase==level.FOLD and not level.mend.visible and level.cabinet.books_today.visible,
+		"Memory did not release the hem")
+
+
 func run() -> void:
 	root.add_child(level)
 	level.set_process(false)
@@ -189,6 +247,7 @@ func run() -> void:
 			measure(1./60.)
 		level.release(corner-Vector2(0,174))
 		advance(4.4 if i==0 else 7.)
+	mend_by_hand()
 	for side in [1,-1]:
 		var point := Vector2(800-side*496,692)
 		level.press(point)

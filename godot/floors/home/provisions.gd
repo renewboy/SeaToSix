@@ -9,6 +9,10 @@ const DARK := Color("603720")
 const TEAL := Color("336260")
 const BRASS := Color("c79858")
 const MILK := Color("ecd9b4")
+var books_today: MeshInstance3D
+var yesterday := Node3D.new()
+var blind := Node3D.new()
+var apron := Node3D.new()
 var h
 var room: Node3D
 
@@ -110,6 +114,7 @@ func cabinet() -> void:
 	h.piece(room,metal.bake(),Vector3.ZERO,h.style("metal",Color.WHITE))
 	timber(Vector3(1.542,1.997,.27),Vector3(1.116,.067,.522))
 	timber(Vector3(1.542,2.042,.27),Vector3(1.151,.035,.564),DARK)
+	_school_shelf()
 
 
 func _book_row(x: float, y: float) -> void:
@@ -121,7 +126,61 @@ func _book_row(x: float, y: float) -> void:
 		books.box(p+Y*height*.5,Vector3(.054,height,.244),dye)
 		for offset in [.049,.061,.224]:
 			books.box(p+Y*offset+Z*.123,Vector3(.048,.006,.004),BRASS)
-	h.piece(room,books.bake(),Vector3.ZERO,h.style("cloth",Color.WHITE))
+	books_today = h.piece(room,books.bake(),Vector3.ZERO,h.style("cloth",Color.WHITE))
+
+
+func _school_shelf() -> void:
+	# A roll-top slides over the shelf while the contents change. The upper
+	# and lower face strips sit in grooves behind the two corner uprights.
+	room.add_child(blind)
+	blind.position = Vector3(1.296,1.937,.583)
+	for side in [-1.,1.]:
+		timber(Vector3(1.296+.236*side,1.311,.54),Vector3(.026,1.253,.108),DARK)
+	var bamboo := Clay.new()
+	for i in 27:
+		var p := Vector3(0,-.0232-i*.0464,0)
+		bamboo.box(p,Vector3(.45,.044,.018),TEAL.lerp(OAK,.14+.095*sin(4.7*i)))
+		bamboo.box(p+Y*.018+Z*.01,Vector3(.448,.003,.003),Color("799886"))
+	bamboo.box(Vector3(0,-1.228,.017),Vector3(.167,.021,.022),BRASS)
+	h.piece(blind,bamboo.bake(),Vector3.ZERO,h.style("wood",Color.WHITE))
+	room.add_child(apron)
+	apron.position = Vector3(1.296,1.447,.523)
+	for i in 2:
+		var p := Vector3(0,-.188-.407*i,0)
+		h.block(apron,p,Vector3(.444,.372,.02),TEAL)
+		h.block(apron,p+Z*.012,Vector3(.397,.311,.013),Color("638478"))
+		h.block(apron,p+Z*.031,Vector3(.151,.024,.029),BRASS,"metal")
+	room.add_child(yesterday)
+	yesterday.position = Vector3(1.292,1.487,.361)
+	# A portable radio, with a cloth-covered speaker and glass tuning scale.
+	var shell := Color("914028")
+	h.block(yesterday,Y*.127,Vector3(.403,.254,.159),shell,"wood",.022)
+	h.block(yesterday,Vector3(0,.125,.081),Vector3(.373,.222,.018),MILK,"rubber",.012)
+	h.block(yesterday,Vector3(-.067,.125,.093),Vector3(.203,.185,.009),DARK,"cloth")
+	h.block(yesterday,Vector3(.108,.182,.093),Vector3(.122,.063,.013),TEAL,"ceramic")
+	var face := Clay.new()
+	for i in 18:
+		face.box(Vector3(-.065,.041+.01*i,.099),Vector3(.203,.0037,.005),BRASS)
+	for i in 13:
+		face.box(Vector3(.055+i*.0087,.195,.101),Vector3(.002,.011 if i%3 else .021,.002),MILK)
+	face.box(Vector3(.137,.182,.103),Vector3(.003,.055,.002),Color("e34424"))
+	for x in [.076,.144]:
+		face.disk(Vector3(x,.086,.095),Z,.031,.019,DARK,36)
+		face.disk(Vector3(x,.086,.114),Z,.025,.004,BRASS,36)
+		face.box(Vector3(x,.099,.119),Vector3(.004,.012,.003),MILK)
+	for s in [-1.,1.]:
+		face.box(Vector3(.14*s,.283,0),Vector3(.021,.065,.022),DARK)
+	face.box(Vector3(0,.317,0),Vector3(.3,.021,.023),DARK)
+	h.piece(yesterday,face.bake(),Vector3.ZERO,h.style("metal",Color.WHITE))
+
+
+func childhood(t: float) -> void:
+	var closed := smoothstep(.09,.48,t)*(1.-smoothstep(.54,.91,t))
+	blind.visible = closed>.001
+	blind.scale.y = maxf(.001,closed)
+	books_today.visible = t<.51
+	yesterday.visible = t>=.51
+	apron.visible = yesterday.visible
 
 
 func _fold(x: float,y: float,id: int) -> void:

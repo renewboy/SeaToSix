@@ -17,6 +17,11 @@ var _near: float
 var _arrival: Transform3D
 var _fov: float
 var _struck := false
+var _whale := MeshInstance3D.new()
+var _hide := ShaderMaterial.new()
+const STRIKE := .71
+# Tip of the far fluke at the zero of the tail beat, in mesh units.
+const TIP := Vector3(-988.1,94.91,127.77)
 
 
 func begin(a: Node, b: Node, _mat: ShaderMaterial) -> void:
@@ -24,7 +29,7 @@ func begin(a: Node, b: Node, _mat: ShaderMaterial) -> void:
 	_clock = b.clock
 	_near = lens.near
 	_arrival = b.lens.transform
-	_fov = b.lens.fov
+	_fov = b.lens.angle
 	for child in a.scenery.houses.get_children():
 		if child is MeshInstance3D and child.material_override is ShaderMaterial and child.material_override.shader == VOILE:
 			_curtain = child
@@ -55,22 +60,19 @@ func begin(a: Node, b: Node, _mat: ShaderMaterial) -> void:
 	_cupboard.position = b.HOME
 	_cupboard.material_override = b.style("wood",Color.WHITE,.521)
 	b.add_child(_cupboard)
+	_whale.mesh = preload("res://cast/humpback.res")
+	_hide.shader = preload("res://cast/skin.gdshader")
+	_hide.set_shader_parameter("pigment",preload("res://cast/grain.res"))
+	_whale.material_override = _hide
+	_whale.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.add_child(_whale)
 
 
 func sample(a: Node, b: Node, mat: ShaderMaterial, u: float) -> void:
 	var lens: Camera3D = a.scenery.lens
 	b.clock = _clock+SECONDS*u
 	b.tick(0.)
-	# The last sweep through the curtain tips the ladle around its bowl.
-	if u>.69 and not _struck:
-		b.sound.point(b._grip())
-		b.sound.cue(&"spoon")
-		_struck = true
-	if u>.69 and u<1.:
-		var j := (u-.69)/.31
-		var spring := sin(PI*j*3.)*exp(-4.4*j)
-		b._spoon.rotation.x += .65*spring
-		b._spoon.position.y += .028*absf(spring)
+	_strike_handle(b,u,absf(a.course))
 	var slide := smoothstep(0.,.36,u)
 	var scale := 1.+.64*slide
 	mat.set_shader_parameter("linen_motion",Vector4(893.*slide,(1240.+a.margin.y*2.71)*slide,scale,1.))
@@ -98,24 +100,49 @@ func sample(a: Node, b: Node, mat: ShaderMaterial, u: float) -> void:
 	var focus := Vector3(.025,.255,-.115).lerp(b.AIM[0],inside)
 	var kitchen: Camera3D = b.lens
 	kitchen.look_at_from_position(b.HOME+location,b.HOME+focus)
-	kitchen.fov = lerpf(52.,_fov,smoothstep(.49,.94,u))
+	kitchen.angle = lerpf(52.,_fov,smoothstep(.49,.94,u))
 	var dims := Vector2(a.scenery.view.size)
 	var center := Vector2(.5,.5)
 	if u < .56:
 		center = (lens.unproject_position(OPENING)/dims).lerp(center,smoothstep(.33,.56,u))
-	var aspect := Vector2.ONE+Vector2(a.margin)/Vector2(800.,450.)
-	var crop := lerpf(maxf(aspect.x,aspect.y),1.,smoothstep(.56,.81,u))
-	mat.set_shader_parameter("crop",crop)
 	_scene.set_shader_parameter("center",center)
-	_scene.set_shader_parameter("aspect",aspect/crop)
 	_scene.set_shader_parameter("daylight",smoothstep(.3,.69,u))
 	_portal.visible = u < .82
 	if u >= 1.:
 		kitchen.transform = _arrival
-		kitchen.fov = _fov
+		kitchen.angle = _fov
+
+
+func _strike_handle(b: Node, u: float, force: float) -> void:
+	# Aim at the underside of the handle, in the table camera's own world.
+	# The pivot remains in the soup. The handle can only bounce above the rim.
+	var time := (u-STRIKE)*SECONDS
+	_whale.visible = u>.41 and u<.92
+	if _whale.visible:
+		var tip: Vector3 = b._spoon.to_global(Vector3(0,.025,.244))
+		var approach := smoothstep(-.97,.0,time)
+		var retreat := smoothstep(.0,.76,time)
+		var offset := Vector3(-.67,-.051,.16)*(1.-approach)
+		offset += Vector3(-.75,.14,.33)*retreat
+		offset.y += .075*sin(PI*clampf(time/.65,0.,1.))
+		var facing := Basis(Vector3.UP,PI-.23)*Basis(Vector3.RIGHT,.23)
+		facing = Basis(Vector3.BACK,.21*sin(time*5.))*facing
+		_whale.basis = facing.scaled(Vector3.ONE*.00065)
+		_whale.position = tip+offset-_whale.basis*TIP
+		_hide.set_shader_parameter("clock",time)
+	if time<0.:
+		return
+	if not _struck:
+		b.sound.point(b._grip())
+		b.sound.cue(&"spoon")
+		_struck = true
+	var spring := absf(sin(time*7.8))*exp(-3.75*time)*(1.-smoothstep(.66,1.23,time))
+	b._spoon.rotation.x -= (1.02+.52*force)*spring
+	b._spoon.position.y += .026*spring
 
 
 func finish(a: Node, b: Node) -> void:
+	_whale.free()
 	if _curtain:
 		_curtain.basis = _rest
 	_portal.free()
@@ -123,4 +150,4 @@ func finish(a: Node, b: Node) -> void:
 	a.scenery.lens.near = _near
 	a.scenery.pose(a.clock,a.drift,a.splash)
 	b.lens.transform = _arrival
-	b.lens.fov = _fov
+	b.lens.angle = _fov

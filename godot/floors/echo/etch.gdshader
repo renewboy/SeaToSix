@@ -40,6 +40,9 @@ void vertex() {
 	float scale = length(r)/max(.001,max(abs(r.x),abs(r.y)));
 	float corner = mix(1.,scale,(1.-opened)*.94);
 	q += (right*across.x+up*across.y)*d*(corner-1.);
+	// The left return runs behind the real room beyond the landing window.
+	float recess = 1.-smoothstep(-.31,-.14,q.x/d);
+	q *= 1.+.47*recess;
 	VERTEX = pivot + q;
 	site = p;
 	taper = (MODELVIEW_MATRIX*vec4(VERTEX,1.)).z;

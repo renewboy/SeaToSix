@@ -12,7 +12,6 @@ const CAMERAS := ["shore","rise","enter","shell","door","years","return"]
 const RETURN := 7
 const PASS_AT := [.0,.08,.31,.33,.38,.45,.41,.03]
 var margin := Vector2.ZERO
-var border := ColorRect.new()
 var screen := HUD.new()
 var chapter
 var number := 0
@@ -50,10 +49,6 @@ var wave := preload("res://shared/wave.gd").new()
 
 func _ready() -> void:
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
-	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	border.material = ShaderMaterial.new()
-	border.material.shader = preload("res://ui/tideline.gdshader")
-	add_child(border)
 	_transit.layer = 16
 	add_child(_transit)
 	var layer := CanvasLayer.new()
@@ -96,12 +91,11 @@ func _fit() -> void:
 	margin = (frame-Vector2(1600,900))*.5
 	wave.offset_frame = margin
 	screen.position = margin
+	screen.fit_frame(margin)
 	screen.edges = margin
 	screen.shade.position = -margin
 	screen.shade.size = frame
 	screen.shade.material.set_shader_parameter("margin",margin/Vector2(1600,900))
-	border.size = frame
-	border.visible = not _street() and margin.length_squared()>1.
 	for room in rooms.values():
 		room.fit(get_window().size,margin)
 	if is_instance_valid(_shot):
@@ -522,7 +516,7 @@ func _input(event: InputEvent) -> void:
 				held = false
 				chapter.sound.point(event.position)
 				chapter.release(event.position)
-				wave.send(event.position)
+				wave.send(chapter,event.position)
 				idle = 0.
 		elif _street() and not screen.menu:
 			chapter._input(event)
@@ -532,10 +526,11 @@ func _input(event: InputEvent) -> void:
 			var row := screen.row_at(event.position)
 			if row>=0:
 				screen.selected = row
-		elif held or _street():
-			chapter.sound.point(event.position)
-			chapter.drag(event.position)
+		else:
 			wave.follow(event.position)
+			if held or _street():
+				chapter.sound.point(event.position)
+				chapter.drag(event.position)
 	elif event is InputEventScreenTouch:
 		if event.pressed and contact_id == -1 and not held:
 			contact_id = event.index
@@ -548,7 +543,7 @@ func _input(event: InputEvent) -> void:
 				held = false
 				chapter.sound.point(event.position)
 				chapter.release(event.position)
-				wave.send(event.position)
+				wave.send(chapter,event.position)
 				idle = 0.
 	elif event is InputEventScreenDrag and event.index == contact_id and held:
 		chapter.sound.point(event.position)

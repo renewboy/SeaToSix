@@ -30,7 +30,8 @@ var _pulse := [-8.,-8.,-8.]
 var _index := 0
 var _lantern: MeshInstance3D
 var _flood := OmniLight3D.new()
-var _eye: Camera3D
+const Lens := preload("res://shared/lens.gd")
+var _eye: Lens
 var _hint_glow := OmniLight3D.new()
 var _trailing: Array[MeshInstance3D] = []
 var _school: Array[MeshInstance3D] = []
@@ -42,6 +43,7 @@ var _power := 0.
 var unlocked := [true,false,false]
 var discovered := -12.
 var winding := 0.
+var current: RefCounted
 var following := HUB
 var secret := -12.
 var _sun: DirectionalLight3D
@@ -174,6 +176,7 @@ func quiet() -> void:
 	secret = -12.
 	landing.listening.times.fill(-10.)
 	landing.listening.where = -1
+	landing.listening.through = -20.
 	for tube in _tubes:
 		tube.set_shader_parameter("reply",0.)
 
@@ -275,7 +278,7 @@ func animate(t: float, _dt: float, focus: float, front: float, flight: float, fo
 	var bearing := _eye.position.direction_to(_house.position)
 	var aim := Basis.looking_at(bearing,Vector3.UP)
 	_eye.basis = Basis(Vector3.RIGHT,TILT).slerp(aim,dolly*.91)
-	_eye.fov = lerpf(54.,30.2,dolly)
+	_eye.angle = lerpf(54.,30.2,dolly)
 	_eye.force_update_transform()
 	_lantern.material_override.set_shader_parameter("age",t)
 	_lantern.material_override.set_shader_parameter("gain",.19+.68*focus+.32*flight+twinkle*.94)
@@ -334,6 +337,11 @@ func animate(t: float, _dt: float, focus: float, front: float, flight: float, fo
 		fish.material_override.set_shader_parameter("clock",t)
 		fish.scale = Vector3.ONE * (.00281 if red else .00292) * (1.0+1.8*flight)*maxf(.04,size)
 		fish.rotation = Vector3(TILT,0.,roll)
+		if current and flight<.5:
+			var drift: Vector2 = current.swim(i)
+			if red: drift *= .72+.28*current.trust
+			if held>=0: drift += current.direction*current.energy*8.
+			p += _eye.basis*Vector3(drift.x,-drift.y,0.)*.0027*(1.-2.*flight)
 		fish.position = p + fish.basis.x * 46.
 		if red:
 			following = p

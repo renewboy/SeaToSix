@@ -15,6 +15,8 @@ uniform float departure;
 uniform vec4 train;
 uniform float taut;
 uniform vec2 repair;
+uniform vec4 mending;
+uniform float tension;
 uniform float tap;
 uniform float answer;
 
@@ -25,7 +27,9 @@ vec3 cloth_at(vec2 uv){
 	vec3 b=mix(near_left,near_right,u);
 	vec3 pt=mix(a,b,t);
 	float span=sin(PI*u);
-	pt.x+=memory*(u-.5)*.68*sin(PI*t);
+	float flatness=mending.z*(1.-smoothstep(.22,.54,t));
+	float soften=1.-.93*flatness;
+	pt.x+=memory*(u-.5)*.68*sin(PI*t)*(1.-flatness);
 	float arch=sin(PI*t);
 	float weight=1.-fold;
 	float bite = arch*.057 + span*.059;
@@ -37,9 +41,9 @@ vec3 cloth_at(vec2 uv){
 	float slack = .016*sin(27.*u+3.*t+1.8*clock)+.004*sin(64.*u-7.*t-clock);
 	float ripple = .017*sin(21.*t-2.4*clock+4.*u)+.019*cos(10.*u-2.*t+clock);
 	float gathered = sin(36.*u+9.*t+2.*sin(t*5.+u*7.))*.018;
-	pt.y += weight*(arch*(high*(.38+.053*cos(7.*u)*(1.-taut)) + slack*(1.-taut)) - bite*(1.-taut) + span*(ripple+gathered)*(1.-taut));
-	pt.x += weight*arch*(.035*sin(clock+5.*t)+.025*sin(t*7.));
-	pt.z += weight*span*(.03*cos(clock*1.6+5.*u)+.019*sin(14.*u+3.*t));
+	pt.y += weight*(arch*(high*(.38+.053*cos(7.*u)*(1.-taut)*soften) + slack*soften*(1.-taut)) - bite*(1.-taut) + span*(ripple+gathered)*soften*(1.-taut));
+	pt.x += weight*arch*soften*(.035*sin(clock+5.*t)+.025*sin(t*7.));
+	pt.z += weight*span*soften*(.03*cos(clock*1.6+5.*u)+.019*sin(14.*u+3.*t));
 	vec2 offset = (vec2(t)-train.xz)*vec2(5.,6.);
 	pt.y += weight*arch*(1.-.88*taut)*dot(train.yw,exp(-offset*offset));
 	float seam = abs(u-.5);
@@ -108,13 +112,45 @@ void fragment(){
 		flax=mix(flax,floss,clamp(outline+.65*satin,0.,1.));
 	}
 	energy *= 1.-neat;
+	float free_tail = 1.-smoothstep(.044,.094,length((UV-repair)*vec2(1.,.6)));
+	energy *= 1.-free_tail*.62*(1.-memory);
 	vec3 water=mix(flax,sea,energy);
 	vec4 dye=texture(fish,UV);
-	water=mix(water,dye.rgb/max(.02,dye.a),clamp(dye.a,0.,1.));
+	vec2 under = UV-mending.xy;
+	float covering = smoothstep(-.01,.013,under.x)*(1.-smoothstep(.013,.031,abs(under.y)))*(1.-smoothstep(.029,.039,under.x));
+	water=mix(water,dye.rgb/max(.02,dye.a),clamp(dye.a,0.,1.)*(1.-covering*mending.z));
+	// The hem seen from underneath. A crooked fan of satin stitches
+	// grows up to the hole that the physical strand enters.
+	float seam = clamp(under.x/.033,0.,1.);
+	float lead = .023*(1.-seam);
+	float edge_width = max(.001,fwidth(under.x));
+	float edge_y = max(.001,fwidth(under.y));
+	float lobes = abs(under.y-.29*lead)-(.004+lead*.82);
+	float notch = .009*(1.-smoothstep(.0,.016,abs(under.y-.009)));
+	float extent = max(notch-under.x,under.x-.037);
+	float fringe = max(lobes,extent);
+	float texel = max(edge_width,edge_y);
+	float reveal = mending.z*(1.-smoothstep(mending.w-.04,mending.w+.065,seam));
+	float fan = 1.-smoothstep(-texel,texel,fringe);
+	float sheen=.51+.49*cos(42.*seam+33.*under.y);
+	float holes = 1.-smoothstep(.0,.0025+texel,abs(fringe));
+	vec3 silk = mix(vec3(.52,.029,.013),vec3(1.,.223,.058),sheen);
+	water = mix(water,vec3(.94,.85,.65),mending.z*.44*(1.-smoothstep(.002,.024,fringe)));
+	water = mix(water,silk,reveal*fan);
+	water = mix(water,vec3(.47,.022,.011),reveal*holes);
+	// A line of backstitches remains on the folded fish, ending at the knot.
+	vec2 join = (UV-repair)*vec2(1.,mix(1.27,.49,neat));
+	float s = clamp(-join.x/.026,0.,1.);
+	float bound = abs(join.y-.018*s)-.005;
+	float tack = max(bound,abs(join.x+.011)-.015);
+	float satin = 1.-smoothstep(-.001,.002+texel,tack);
+	float sewn = max(satin,.94*(1.-smoothstep(.003,.007+texel,length(join))));
+	water=mix(water,mix(vec3(.65,.021,.012),vec3(1.,.217,.065),.53+.44*cos(24.*s)),sewn*(1.-memory));
 	ALBEDO=water*(.62-.21*glow);
 	EMISSION=water*(.19+energy*.64+light*.074)+.036*vec3(1.,.777,.44);
 	vec2 knot = (UV-repair)*vec2(1.,.62);
 	EMISSION += departure * exp(-46.*length(knot)) * vec3(1.,.57,.17);
+	EMISSION += mending.z*exp(-34.*length(under-vec2(.033*mending.w,.023*(1.-mending.w))))*vec3(.77,.36,.06)*(.19+.32*tension);
 	vec2 glow_at = (UV-vec2(.07,.05))*vec2(.86,1.);
 	float halo = exp(-7.*length(glow_at));
 	EMISSION += vec3(1.,.81,.37)*halo*(tap*2.2+answer*.68);

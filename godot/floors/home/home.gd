@@ -34,6 +34,7 @@ const Provisions := preload("res://floors/home/provisions.gd")
 const Harbour := preload("res://world/horizon/harbour.gd")
 const Forms := preload("res://world/horizon/forms.gd")
 const Speech := preload("res://floors/home/syllables.gd")
+const Mending := preload("res://floors/home/mending.gd")
 const THREAD := Vector2(.648,.659)
 const LIFT_PERIOD := 3.36
 const WHALE_THRESHOLD := .68
@@ -59,6 +60,19 @@ var sweep := Vector4.ZERO
 var reprise := 0
 var dive := 0.
 var taut := 0.
+var cabinet: Provisions
+var mend := Mending.new()
+var dream := 0.
+var stitch := 0.
+var escort := 0.
+var guiding := false
+var joined := false
+var tug := 0.
+var retry := 0.
+var last_pull := 0.
+var catch_time := -1.
+var stitch_mark := Vector2.ZERO
+var reach_fish := Vector2.ZERO
 
 
 # Called as the camera hands control to the player. The clock for the room
@@ -94,7 +108,7 @@ func _light() -> void:
 
 func build() -> void:
 	interior(12.45,3.54)
-	lens.fov = 38.
+	lens.angle = 38.
 	lens.position.y += .15
 	lens.look_at(room.position+Vector3(0,1.042,0))
 	sun.look_at(Vector3(.8,-.41,.48))
@@ -137,6 +151,8 @@ func build() -> void:
 	cloth.set_shader_parameter("fish",delivery.get_texture())
 	var fabric := piece(room,sheet,Vector3.ZERO,cloth)
 	fabric.extra_cull_margin = 4.
+	room.add_child(mend)
+	mend.build()
 	_rhythm()
 
 
@@ -155,6 +171,7 @@ func rewind() -> void:
 	tide = 0.
 	sweep = Vector4.ZERO
 	grandma.cover = 0.
+	_reset_dream()
 	phase = GIVE
 	since = 0.
 	beat_count = 0
@@ -205,7 +222,8 @@ func _cabinet() -> void:
 	await next_frame()
 	plant(room,Vector3(-1.317,.641,.189),.107,Flora.Species.DAISY,Flora.Form.CLAY)
 	await next_frame()
-	await preload("res://floors/home/provisions.gd").new(self).cabinet()
+	cabinet = Provisions.new(self)
+	await cabinet.cabinet()
 	plant(room,Vector3(1.24,2.058,.303),.13,Flora.Species.SPIDER,Flora.Form.JADE)
 	var frame := Vector3(-.086,1.756,.034)
 	block(room,frame,Vector3(.433,.326,.046),WALNUT)
@@ -217,11 +235,10 @@ func _cabinet() -> void:
 
 
 func _bedside() -> void:
-	var details := Provisions.new(self)
-	await details.furniture()
+	await cabinet.furniture()
 	await next_frame()
-	carrier = details.bring_melon()
-	flags = details.summer_flags()
+	carrier = cabinet.bring_melon()
+	flags = cabinet.summer_flags()
 	await next_frame()
 	_little_boat()
 	_light()
@@ -236,22 +253,26 @@ func cloth_at(uv: Vector2) -> Vector3:
 	var span := sin(PI*u)
 	var arch := sin(PI*t)
 	var weight := 1.-crease
-	p.x += dive*(u-.5)*.68*arch
+	var flat := grandma.sewing*(1.-smoothstep(.22,.54,t))
+	p.x += dive*(u-.5)*.68*arch*(1.-flat)
 	var corner := uv.min(Vector2.ONE-uv)
 	var angle := atan2(corner.y+.0001,corner.x+.0001)
 	var reach := corner.length()
 	var bite := arch*.057+span*.059+.008*sin(12.*angle+reach*16.)*exp(-9.*reach)*smoothstep(0.,.038,reach)
+	var soften := 1.-flat*.93
 	var slack := .016*sin(27.*u+3.*t+1.8*clock)+.004*sin(64.*u-7.*t-clock)
 	var ripple := .017*sin(21.*t-2.4*clock+4.*u)+.019*cos(10.*u-2.*t+clock)
 	var gather := sin(36.*u+9.*t+2.*sin(t*5.+u*7.))*.018
-	p.y += weight*(arch*(high*(.38+.053*cos(7.*u)*(1.-taut))+slack*(1.-taut))-bite*(1.-taut)+span*(ripple+gather)*(1.-taut))
-	p.x += weight*arch*(.035*sin(clock+5.*t)+.025*sin(t*7.))
-	p.z += weight*span*(.03*cos(clock*1.6+5.*u)+.019*sin(14.*u+3.*t))
+	p.y += weight*(arch*(high*(.38+.053*cos(7.*u)*(1.-taut)*soften)+slack*soften*(1.-taut))-bite*(1.-taut)+span*(ripple+gather)*soften*(1.-taut))
+	p.x += weight*arch*soften*(.035*sin(clock+5.*t)+.025*sin(t*7.))
+	p.z += weight*span*soften*(.03*cos(clock*1.6+5.*u)+.019*sin(14.*u+3.*t))
 	p.y += weight*arch*(1.-.88*taut)*(sweep.y*exp(-pow((t-sweep.x)*5.,2))+sweep.w*exp(-pow((t-sweep.z)*6.,2)))
 	var roll := smoothstep(.32,1.,crease)
 	p.x += crease*(.5-absf(u-.5))*.012+.003*roll*sin(4.*PI*u)
 	p.z += .003*roll*sin(4.*PI*t)
 	p.y += roll*(.003*(cos(6.*PI*u)+cos(4.*PI*t)-2.)+.027*arch)+.009*crease*span
+	p.y += smoothstep(0.,.024,reach)*(1.-smoothstep(.024,.14,reach))*.007*sin(7.*angle)
+	p.y = maxf(p.y,.8)
 	return p
 
 
@@ -263,7 +284,9 @@ func _step(next: int) -> void:
 	phase = next
 	match next:
 		LISTEN: sound.cue(&"listen")
-		MEMORY: sound.cue(&"memory")
+		MEMORY:
+			_reset_dream()
+			sound.cue(&"memory")
 		FOLD: rested_since = clock
 		CLOSED:
 			sound.cue(&"fold")
@@ -276,11 +299,79 @@ func _step(next: int) -> void:
 	distance = 0.
 
 
+func water_step() -> int:
+	return phase*100+reprise+int(joined)
+
+
 func carrying_water() -> bool:
-	return held_corner>=0
+	return held_corner>=0 or guiding
+
+
+func _reset_dream() -> void:
+	dream = 0.
+	joined = false
+	guiding = false
+	stitch = 0.
+	escort = 0.
+	tug = 0.
+	retry = 0.
+	last_pull = 0.
+	catch_time = -1.
+	grandma.sewing = 0.
+	grandma.draw_thread = 0.
+
+
+func _sew(dt: float) -> void:
+	# The voice keeps its own clock. A finger can hold the memory still
+	# without replaying syllables or stopping the room's breathing.
+	retry = maxf(0.,retry-dt)
+	if not guiding and retry<=0.:
+		dream += dt*(1.83 if joined and dream<3.31 else 1.)
+	var elapsed := maxf(dream,3.31) if joined else dream
+	if guiding:
+		elapsed = lerpf(dream,maxf(3.64,dream+.25),tug)
+	var ease := 1.-exp(-dt*14.)
+	var sewing_goal := smoothstep(1.67,3.24,elapsed)
+	stitch = move_toward(stitch,sewing_goal,2.65*dt)
+	escort = lerpf(escort,smoothstep(3.3,4.17,elapsed),ease)
+	grandma.sewing = smoothstep(1.29,1.89,dream)*(1.-smoothstep(.01,.42,escort))
+	grandma.draw_thread = .5-.5*cos(stitch*TAU*3.)
+	if guiding and tug>.04 and stitch-last_pull>.28:
+		last_pull = stitch
+		sound.take()
+	elif stitch<last_pull-.19:
+		last_pull = stitch
+	if not guiding and dream>=3.31 and catch_time<0.:
+		catch_time = clock
+		sound.point(stitch_mark)
+		sound.flap(.23)
+	if dream>6.7:
+		_step(FOLD)
+		grandma.sewing = 0.
+
+
+func _start_guiding(p: Vector2) -> void:
+	if guiding or joined or dream<1.45 or dream>4.24:
+		return
+	var hit := reach_fish.distance_to(p)<113.
+	if mend.visible:
+		var eye := at(room.position+mend.tip)
+		var strand := Geometry2D.get_closest_point_to_segment(p,eye,stitch_mark)
+		hit = hit or strand.distance_to(p)<101.
+	if not hit:
+		return
+	guiding = true
+	start = p
+	tug = 0.
+	retry = 0.
+	last_pull = stitch
+	sound.take()
 
 
 func press(p: Vector2) -> void:
+	if phase==MEMORY:
+		_start_guiding(p)
+		return
 	if held_corner>=0 or phase not in [GIVE,CATCH,LIFT,FOLD]:
 		return
 	var left := at(room.position+a)
@@ -291,7 +382,8 @@ func press(p: Vector2) -> void:
 	var on_sheet := Geometry2D.is_point_in_polygon(p,PackedVector2Array([left,
 			at(room.position+draped),at(room.position+final_corner),right]))
 	var beside_gift := gift>=0. and gift<6.43 and p.distance_to(at(room.position+Vector3(-.424,1.142,2.469)))<177.
-	if not on_sheet and not beside_gift and on_hem.distance_to(p)>169.:
+	var on_knot := phase==FOLD and p.distance_to(thread_point())<83.
+	if not on_sheet and not beside_gift and not on_knot and on_hem.distance_to(p)>169.:
 		return
 	held_corner = 0 if p.distance_to(left)<p.distance_to(right) else 1
 	if phase==GIVE:
@@ -308,6 +400,10 @@ func press(p: Vector2) -> void:
 
 
 func drag(p: Vector2) -> void:
+	if guiding:
+		var stretch := (p-start).dot(Vector2(.888,-.46))
+		tug = clampf(stretch/292.,0.,1.)
+		return
 	if held_corner<0:
 		return
 	var dy := start.y-p.y
@@ -329,10 +425,23 @@ func _offer() -> float:
 
 
 func release(p: Vector2) -> void:
+	if guiding:
+		drag(p)
+		if tug>.73:
+			guiding = false
+			joined = true
+			sound.ripple(1.18)
+		else:
+			cancel()
+		return
 	if held_corner<0:
 		return
 	drag(p)
-	if phase==FOLD and distance>.71:
+	if phase==FOLD and start.distance_to(p)<17. and p.distance_to(thread_point())<83. and clock-cast_at>3.72:
+		sound.flap(.66)
+		sound.sing(.96)
+		_step(MEMORY)
+	elif phase==FOLD and distance>.71:
 		sound.flap(.25)
 		_step(CLOSED)
 	elif phase==FOLD and throwing>.17 and throwing>distance:
@@ -361,6 +470,11 @@ func release(p: Vector2) -> void:
 
 
 func cancel() -> void:
+	if guiding:
+		guiding = false
+		retry = 1.4
+		tug = 0.
+		return
 	distance = 0.
 	throwing = 0.
 	held_corner = -1
@@ -448,6 +562,7 @@ func _skiff(age: float, opacity: float) -> void:
 
 func _water_light(youth: float) -> void:
 	var shimmer := clampf(.43*youth+.61*tide,.0,1.)
+	cabinet.childhood(youth)
 	flags.visible = youth>.001
 	flags.scale.y = maxf(.001,smoothstep(.07,.95,youth))
 	for flag in flags.get_children():
@@ -467,7 +582,7 @@ func _fish(youth: float, age: float, show: float) -> void:
 	swimmers.scale = Vector2.ONE*scale_fish
 	var fold := smoothstep(.17,.79,crease)
 	var early := phase==LISTEN
-	var extra := smoothstep(3.1,3.66,since) if phase==MEMORY else 0.
+	var trust: float = tide_state.trust if tide_state else 0.
 	for i in 3:
 		var lag: float = [.0,.13,.52][i]
 		var fish := Vector2(.107+.181*i+.38*(.5+.5*cos(clock*1.21-i*.35)),.47+.085*sin(clock*2.7-i*.76)-i*.068)
@@ -485,25 +600,31 @@ func _fish(youth: float, age: float, show: float) -> void:
 			fish = Vector2(.23+.15*i,.145).lerp(Vector2(.17+.167*i,.82),t)
 			fish.x += .067*sin(4.*arc-lag)
 		elif phase==MEMORY:
-			var run := smoothstep(.15+lag,2.03+lag,since)
+			var run := smoothstep(.15+lag,1.72+lag,dream)
 			fish = Vector2(.29+.134*i,.76).lerp(Vector2(.45+.126*i,.136+.08*i),run)
 			if i==2:
-				fish = fish.lerp(Vector2(.117,.126),smoothstep(1.51,2.58,since))
-				fish = fish.lerp(Vector2(.481,.672),extra)
+				var lagging := Mending.BODY.lerp(Vector2(.558+.042*trust,.452),escort)
+				lagging.y += .051*sin(PI*escort)
+				fish = fish.lerp(lagging,smoothstep(.77,1.81,dream))
 			else:
-				fish = fish.lerp(Vector2(.66+.12*i,.64),smoothstep(2.25+lag,3.95+lag,since))
-			fish.x += .079*sin(3.13*since-i)
+				fish = fish.lerp(Vector2(.659+.116*i,.46),smoothstep(1.83+lag,3.06+lag,dream))
+				fish.y += .031*sin(3.13*clock-i)
+			fish.y -= .22*smoothstep(4.41,6.3,dream)
 		elif phase==FOLD and show>0.:
 			var roll := smoothstep(lag,2.53+lag,age)
 			var u := lerpf(.15,.84,roll) if ripple_side<.5 else lerpf(.84,.15,roll)
 			fish = fish.lerp(Vector2(u,.52+.18*sin(5.91*roll+i*.52)),show)
+		if tide_state and phase!=LISTEN:
+			var drift: Vector2 = tide_state.swim(i)
+			var anchored := grandma.sewing if i==2 else 0.
+			fish += drift/Vector2(1600,900)*(1.-anchored)
 		if fold<.998:
 			fish = fish.lerp(Vector2(.35+.122*i,.682),fold)
 			drawn.append(fish*Vector2(1600,900)/scale_fish)
 		if i==2:
 			red_at = fish
 	var whale := show if force>=WHALE_THRESHOLD else 0.
-	var nose := Vector2(-150.+2340.*smoothstep(.42,5.3,since),216.)
+	var nose := Vector2(-150.+2340.*smoothstep(.42,5.3,dream),216.)
 	if phase==FOLD:
 		nose = Vector2(-52.+2710.*smoothstep(.06,3.72,age),648.+31.*sin(3.14*age))
 	swimmers.pose(clock,nose/scale_fish,(892.+120.*whale)/scale_fish,-.33+.67*whale,maxf(youth,whale),drawn,.17)
@@ -524,7 +645,17 @@ func _hint() -> void:
 		LISTEN: hint("听，是你在楼梯间敲的那几下。" if memory.has("rhythm") else "听，外婆在床沿上敲了几下。")
 		CATCH: hint("按住这头，接住外婆送来的浪",mark)
 		LIFT: hint("一起，把海抖起来！",mark,Vector2(0,-194))
-		MEMORY: hint("“慢点儿，还有一条呢。”" if since>2.64 and since<5.53 else "")
+		MEMORY:
+			var target := reach_fish if escort>.1 else stitch_mark
+			var guide := Vector2(259,-134) if not joined and dream>=1.45 and dream<4.24 else Vector2.ZERO
+			if since>2.64 and since<5.53:
+				hint("“慢点儿，还有一条呢。”",target if guide!=Vector2.ZERO else Vector2.ZERO,guide)
+			elif guide!=Vector2.ZERO:
+				hint("牵住红线，帮外婆补好小鱼的尾巴" if stitch<.86 else "往这头拉，接小红鱼回来",target,guide)
+			elif dream>4.24:
+				hint("外婆多抖了一下，小红鱼追上来了。")
+			else:
+				hint("")
 		FOLD:
 			var again := fposmod(since,14.)
 			if distance>.05 or (again>7.3 and throwing<.05):
@@ -532,6 +663,8 @@ func _hint() -> void:
 				hint("横着收拢布角，和外婆一起叠好",mark,Vector2(452.*side,-19.))
 			elif throwing>.0:
 				hint("松手，和外婆一起抖！" if _offer()>.69 else "松手，把浪送过去")
+			elif again>5.04 and clock-cast_at>3.72 and held_corner<0:
+				hint("再碰一下红线，回到小时候",thread_point())
 			elif again<3.65:
 				hint("还想玩吗？轻轻抖，或是高高抖起来",Vector2.ZERO if reprise==0 else mark,Vector2(0,-128))
 			else:
@@ -557,8 +690,8 @@ func tick(dt: float) -> void:
 		beat_count+=1
 	if phase==LISTEN and since>beats[-1]+.94:
 		_step(CATCH)
-	if phase==MEMORY and since>6.7:
-		_step(FOLD)
+	if phase==MEMORY:
+		_sew(dt)
 	if phase==CLOSED and since>3.51 and not completed:
 		finish()
 	var pulse := exp(-maxf(clock-flash,0.)*6.)
@@ -573,14 +706,15 @@ func tick(dt: float) -> void:
 			impact = maxf(impact,smoothstep(-.083,.0,time)*(1.-smoothstep(.016,.118,time)))
 		if flash==clock:
 			impact = 1.
-	var youth := smoothstep(1.,2.26,since)*(1.-smoothstep(4.1,6.,since)) if phase==MEMORY else 0.
+	var youth := smoothstep(1.,2.26,dream)*(1.-smoothstep(4.1,6.,dream)) if phase==MEMORY else 0.
 	dive = youth
 	var age := clock-cast_at
 	var life := 3.72 if force>=WHALE_THRESHOLD else 2.94
 	var show := smoothstep(.04,.34,age)*(1.-smoothstep(life-.59,life,age))*(1.-smoothstep(.0,.67,crease))
 	taut = show*(.48+.49*force)
 	var reply := _offer()*(1.-smoothstep(.0,.42,crease)) if phase==FOLD else 0.
-	var catch_up := exp(-pow((since-3.19)/.29,2)) if phase==MEMORY else 0.
+	var catch_up := exp(-pow((clock-catch_time-.17)/.21,2)) if phase==MEMORY and catch_time>=0. else 0.
+	var power: float = tide_state.energy if tide_state else .45
 	var echo := exp(-pow((age-.89)/.31,2)) if phase==FOLD else 0.
 	var shake := throwing if phase==FOLD else distance
 	tide = lerpf(tide,show if matched else 0.,1.-exp(-dt*4.6))
@@ -598,14 +732,14 @@ func tick(dt: float) -> void:
 	elif phase==CATCH:
 		sweep = Vector4((fposmod(since,3.04)-.12)*.71,.155,0.,0.)
 	elif phase==MEMORY:
-		sweep = Vector4((since-3.09)*1.21,.158,0.,0.)
+		sweep = Vector4(.09+.58*escort,(.139+.043*power)*sin(PI*escort),0.,0.)
 	elif phase==LISTEN:
 		sweep = Vector4(1.-since*1.55,.157,(since-beats[-1])*1.24,.12)
 	var send := .46*exp(-pow((since-.59)/.5,2)) if phase==LISTEN else 0.
 	if phase==CATCH:
 		send = .31*exp(-pow((fposmod(since,3.04)-.39)/.39,2))
-	send += reply*.141+echo*.33*force+catch_up*.17
-	var arch := .94*smoothstep(.04,1.37,since)*(1.-smoothstep(4.6,6.57,since)) if phase==MEMORY else 0.
+	send += reply*.141+echo*.33*force+catch_up*(.151+.061*power)
+	var arch := .94*smoothstep(.04,1.37,dream)*(1.-smoothstep(4.6,6.57,dream)) if phase==MEMORY else 0.
 	high = lerpf(high,send+arch+.064*pulse+.028*sin(clock*2.24)+.377*shake+show*force*.59,1.-exp(-dt*7.8))
 	var target := 1. if phase==CLOSED else (.77*distance if phase==FOLD else 0.)
 	crease = lerpf(crease,target,1.-exp(-dt*(2.55 if phase==CLOSED else 10.)))
@@ -621,6 +755,9 @@ func tick(dt: float) -> void:
 	grandma.wave = beckon
 	far_a += Vector3(.059*beckon,.121*call+.079*beckon+.111*reply+.136*catch_up,.119*call-.086*beckon)
 	far_b += Y*(.074*reply+.052*call)
+	var draw := grandma.draw_thread
+	far_a += Vector3(.053-.082*draw,.044+.057*draw,.086-.059*draw)*grandma.sewing
+	far_b.y += .061*youth
 	far_a.y = lerpf(far_a.y,1.0523,impact)
 	a = Vector3(-.424,1.142+high*.218+.415*youth,2.469-.416*youth)
 	b = Vector3(.432,1.15+high*.169+.425*youth,2.481-.394*youth)
@@ -640,7 +777,7 @@ func tick(dt: float) -> void:
 	var rest_delta := Vector3(.001*sin(clock*2.1),-.004+.0018*sin(clock*1.62),.001*cos(clock*1.62))*hold
 	a+=rest_delta
 	grandma.resting_wrist = a+Vector3(-.12707,.07728,-.07036)
-	var below := smoothstep(.51,1.81,since)*(1.-smoothstep(4.21,5.94,since)) if phase==MEMORY else 0.
+	var below := smoothstep(.51,1.81,dream)*(1.-smoothstep(4.21,5.94,dream)) if phase==MEMORY else 0.
 	# Follow the approaching hands rather than extending the forearm to the bed.
 	var lean := smoothstep(.0,.992,crease)
 	var viewer := Vector3(0,1.52-.495*below,3.54-.726*below)
@@ -649,11 +786,14 @@ func tick(dt: float) -> void:
 	watch_lift = lerpf(watch_lift,watch*(.083+.323*force) if phase==FOLD else 0.,1.-exp(-dt*8.))
 	viewer.y += watch_lift
 	focus_at.y -= .83*watch_lift
+	var close := smoothstep(1.32,2.39,dream)*(1.-smoothstep(3.02,4.16,dream)) if phase==MEMORY else 0.
+	viewer += Vector3(-.146,.184,-.328)*close
+	focus_at += Vector3(.158,-.46,.173)*close
 	lens.position = room.position+viewer.lerp(Vector3(.108,1.485,2.301),lean)
 	lens.look_at(room.position+focus_at.lerp(Vector3(.162,1.302,1.399),lean))
 	lamp.light_energy=.42+.294*pulse+.36*youth+.91*tide
 	lamp.light_color = Color("ffd9ae").lerp(Color("6cf5ff"),tide)
-	lens.fov = lerpf(38.+15.*below,51.8,lean)
+	lens.angle = lerpf(38.+15.*below-7.*close,51.8,lean)
 	grandma.position.y = -.030*below
 	grandma.position.z = .794+.029*below+.165*crease
 	grandma.resting_wrist -= grandma.position
@@ -683,6 +823,9 @@ func tick(dt: float) -> void:
 	cloth.set_shader_parameter("train",sweep)
 	cloth.set_shader_parameter("taut",taut)
 	cloth.set_shader_parameter("repair",THREAD)
+	cloth.set_shader_parameter("mending",Vector4(Mending.CORNER.x,Mending.CORNER.y,grandma.sewing,stitch))
+	cloth.set_shader_parameter("tension",grandma.draw_thread)
+	mend.pose(self,grandma.sewing,stitch,draw)
 	cloth.set_shader_parameter("answer",reply)
 	cloth.set_shader_parameter("tap",pulse if phase==LISTEN else 0.)
 	cloth.set_shader_parameter("memory",youth)
@@ -690,6 +833,8 @@ func tick(dt: float) -> void:
 	cloth.set_shader_parameter("fold",crease)
 	cloth.set_shader_parameter("glow",clampf(.093+high*.89+send*.46+pulse*.29+.21*tide,0.,1.))
 	_fish(youth,age,show)
+	stitch_mark = at(room.position+cloth_at(Mending.CORNER))
+	reach_fish = at(room.position+cloth_at(red_at))
 	_water_light(youth)
 	_skiff(age,show if force<WHALE_THRESHOLD else 0.)
 	_hint()

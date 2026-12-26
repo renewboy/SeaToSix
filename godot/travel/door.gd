@@ -19,8 +19,8 @@ static var _lining_mesh: ArrayMesh
 func begin(a: Node, b: Node, _mat: ShaderMaterial) -> void:
 	_start = a.gallery._house.global_transform.affine_inverse() * a.lens.global_transform
 	_end = b.lens.global_transform
-	_wide = a.lens.fov
-	_normal = b.lens.fov
+	_wide = a.lens.angle
+	_normal = b.lens.angle
 	_opening = a.gallery._house._hinge.rotation.y
 	_glow = a.gallery._lantern.material_override.get_shader_parameter("gain")
 	prepare_vault(a.gallery)
@@ -53,18 +53,18 @@ func sample(a: Node, b: Node, _mat: ShaderMaterial, u: float) -> void:
 	home._hinge.rotation.y = lerpf(_opening,1.533,turn)
 	a.gallery._lantern.material_override.set_shader_parameter("gain",_glow*(1.-smoothstep(.18,.61,u)))
 	a.lens.global_transform = home.global_transform * camera
-	a.lens.fov = lerpf(_wide,32.,align)
+	a.lens.angle = lerpf(_wide,32.,align)
 	# The end of the stair and the writing room use a common door plane.
 	# The same focal length and eye distance carry the view through the opening.
 	var enter := smoothstep(.59,.956,u)
 	var room_eye: Vector3 = b.room.global_position + Vector3(-.63,1.49,4.45+.55*depth)
 	b.lens.global_transform = Transform3D(Basis(Vector3.BACK,axis.get_euler().z).slerp(_end.basis,enter),
 		room_eye.lerp(_end.origin,enter))
-	b.lens.fov = lerpf(a.lens.fov,_normal,enter)
+	b.lens.angle = lerpf(a.lens.angle,_normal,enter)
 	_room.set_shader_parameter("progress",u)
 	if u >= .956:
 		b.lens.global_transform = _end
-		b.lens.fov = _normal
+		b.lens.angle = _normal
 
 
 func finish(a: Node, b: Node) -> void:
@@ -72,11 +72,11 @@ func finish(a: Node, b: Node) -> void:
 		_lining.free()
 	_doorway.material_overlay = null
 	b.lens.global_transform = _end
-	b.lens.fov = _normal
+	b.lens.angle = _normal
 	a.gallery._house._hinge.rotation.y = _opening
 	a.gallery._lantern.material_override.set_shader_parameter("gain",_glow)
 	a.lens.global_transform = a.gallery._house.global_transform * _start
-	a.lens.fov = _wide
+	a.lens.angle = _wide
 
 
 # Bridge the well between consecutive turns, behind the exposed edges of the steps.

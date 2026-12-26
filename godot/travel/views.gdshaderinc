@@ -1,4 +1,3 @@
-#include "res://ui/margins.gdshaderinc"
 #include "res://world/grade.gdshaderinc"
 uniform float progress;
 uniform float dissolve_in = 1.;
@@ -30,11 +29,9 @@ vec3 linen_over(vec3 base, vec2 p) {
 }
 vec3 departing(vec2 p) {
 	if (from_alley) return linen_over(alley(p),p);
-	if (any(lessThan(p,vec2(0.))) || any(greaterThan(p,vec2(1.)))) return tide_margin(frame_uv(p));
-	return evening(texture(outgoing,p).rgb);
+	return evening(texture(outgoing,frame_uv(p)).rgb);
 }
 vec3 arriving(vec2 p) {
 	if (to_alley) return linen_over(alley(p),p);
-	if (any(lessThan(p,vec2(0.))) || any(greaterThan(p,vec2(1.)))) return tide_margin(frame_uv(p));
-	return evening(texture(incoming,p).rgb);
+	return evening(texture(incoming,frame_uv(p)).rgb);
 }

@@ -18,8 +18,8 @@ var _water := ShaderMaterial.new()
 func begin(a: Node, b: Node, _mat: ShaderMaterial) -> void:
 	_start = a.lens.global_transform
 	_end = b.lens.global_transform
-	_focal = a.lens.fov
-	_wide = b.lens.fov
+	_focal = a.lens.angle
+	_wide = b.lens.angle
 	_flash = b.gallery._lines.get_shader_parameter("flash")
 	_tide = b.gallery._lines.get_shader_parameter("tide")
 	_water.shader = preload("res://travel/shell_water.gdshader")
@@ -39,7 +39,7 @@ func sample(a: Node, b: Node, _mat: ShaderMaterial, u: float) -> void:
 	var target: Vector3 = (a.HOME+a.AIM[a.SUNSET]-water).lerp(FOCUS,smoothstep(0.,.482,u))
 	a.lens.global_position = water+eye
 	a.lens.look_at(water+target)
-	a.lens.fov = lerpf(_focal,49.,push)
+	a.lens.angle = lerpf(_focal,49.,push)
 	if u == 0.:
 		a.lens.global_transform = _start
 	_water.set_shader_parameter("progress",u)
@@ -54,10 +54,10 @@ func sample(a: Node, b: Node, _mat: ShaderMaterial, u: float) -> void:
 	var lamp: Vector3 = b.gallery._house.global_position
 	var up := Basis.looking_at(foot.direction_to(lamp)).rotated(foot.direction_to(lamp),-.198)
 	b.lens.global_transform = Transform3D(up.slerp(_end.basis,settle),foot.lerp(_end.origin,settle))
-	b.lens.fov = lerpf(65.,_wide,settle)
+	b.lens.angle = lerpf(65.,_wide,settle)
 	if u >= .956:
 		b.lens.global_transform = _end
-		b.lens.fov = _wide
+		b.lens.angle = _wide
 
 
 func finish(a: Node, b: Node) -> void:
@@ -65,6 +65,6 @@ func finish(a: Node, b: Node) -> void:
 	b.gallery._lines.set_shader_parameter("flash",_flash)
 	b.gallery._lines.set_shader_parameter("tide",_tide)
 	b.lens.global_transform = _end
-	b.lens.fov = _wide
+	b.lens.angle = _wide
 	a.lens.global_transform = _start
-	a.lens.fov = _focal
+	a.lens.angle = _focal

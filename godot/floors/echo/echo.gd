@@ -36,10 +36,16 @@ var _replay_index := 0
 var _replay_time := -1.
 var _last_note := -10.
 var _last_side := -1
+var _start_turn := 0.
+var _through := false
+
+
+func water_step() -> int:
+	return phase*100+_found.size()*10+beats.size()
 
 
 func build() -> void:
-	lens.fov = 54.0
+	lens.angle = 54.0
 	lens.position = Gallery.EYE
 	lens.rotation.x = Gallery.TILT
 	lens.force_update_transform()
@@ -68,6 +74,8 @@ func point(which: int, u := 0.62) -> Vector2:
 
 func rewind() -> void:
 	phase = WAKE
+	_through = false
+	_start_turn = 0.
 	touched = -1
 	selected = -1
 	answered = false
@@ -165,10 +173,12 @@ func press(p: Vector2) -> void:
 	if pick>=WINDOW:
 		var strike := gallery.landing.listening.strike(self,p,pick,clock)
 		gallery.sound_wave(clock,strike,false,.96,pick)
+		chime.locate(strike)
 		chime.hit(pick,false,.86)
 		hint("")
 		return
 	gallery.ping(clock,pick,u,false,0.73)
+	chime.locate(gallery.path(pick,u))
 	chime.hit(pick,false,1.,u)
 	if pick == NEAR:
 		hint("拉开，让它响得更远")
@@ -220,6 +230,7 @@ func release(p: Vector2) -> void:
 		reach = .13+.87*energy
 		if phase == WAKE and energy >= .78:
 			reach = 1.
+			_start_turn = gallery.winding
 			phase = DISCOVER
 			gallery.discovered = clock
 			start = clock
@@ -258,6 +269,11 @@ func release(p: Vector2) -> void:
 	if selected!=branch or (not beats.is_empty() and clock-beats.back()>=WAIT):
 		beats.clear()
 		intervals.clear()
+	if branch==PIPE and beats.is_empty():
+		var room := gallery.landing.listening
+		room.through = clock
+		_through = true
+		sound.world(&"through_pipe",room.PIPE)
 	selected = branch
 	if not beats.is_empty():
 		intervals.append(clock-beats.back())
@@ -293,6 +309,7 @@ func _respond() -> void:
 	while not pending.is_empty() and clock >= pending.front():
 		var extra := taps_returned == beats.size()
 		gallery.ping(clock,selected,.83,true,.55 if extra else 1.)
+		chime.locate(gallery.path(selected,.83))
 		chime.hit(selected,true,.54 if extra else 1.)
 		taps_returned += 1
 		pending.pop_front()
@@ -310,6 +327,9 @@ func _respond() -> void:
 
 
 func tick(dt: float) -> void:
+	if _through and clock-gallery.landing.listening.through>=.46:
+		_through = false
+		sound.world(&"beyond_wall",gallery.landing.listening.LAMP)
 	if _footsteps < 2 and clock > .17 + _footsteps*.437:
 		chime.step(_footsteps)
 		_footsteps += 1
@@ -331,7 +351,8 @@ func tick(dt: float) -> void:
 	var push := minf(reach,(age+.13)*.55)
 	var revealed := push * (1.0-smoothstep(2.68,6.15,age))
 	var idle := .0 if phase == WAKE else .074
-	gallery.winding = smoothstep(.0,1.84,clock-gallery.discovered) if phase>=DISCOVER else .76*_charge
+	gallery.winding = lerpf(_start_turn,1.,smoothstep(.0,1.84,clock-gallery.discovered)) if phase>=DISCOVER else .54*_charge
+	gallery.current = tide_state
 	var focus := maxf(maxf(_charge*.63,idle),revealed)
 	focus = maxf(focus,.39*exp(-2.35*(clock-_last_note)))
 	if climbing:
@@ -343,6 +364,7 @@ func tick(dt: float) -> void:
 # The epilogue can sample this room without stepping through play. Only the
 # rising edge of a remembered beat emits audio, even across repeated frames.
 func reprise(u: float) -> Vector2:
+	gallery.current = null
 	var t := clampf(u,0.,1.)*2.6
 	if _replay_beats.is_empty():
 		_replay_beats.append(.17)
@@ -366,6 +388,7 @@ func reprise(u: float) -> Vector2:
 		var gain := .54 if extra else 1.
 		gallery.ping(beat,UPSTAIRS,.83,true,gain)
 		if beat>_replay_time and t-beat<.16:
+			chime.locate(gallery.path(UPSTAIRS,.83))
 			chime.hit(UPSTAIRS,true,gain)
 		_replay_index += 1
 	_replay_time = t

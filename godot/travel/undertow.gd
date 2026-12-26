@@ -38,6 +38,7 @@ func _start_stop(i: int) -> void:
 	if room.street:
 		actor._restart(false)
 		actor.course = _book.passages[2].course
+		actor.reach = _book.passages[2].get("reach",.0)
 		actor.clip_found = _book.passages[2].clip
 		actor.hud.hide()
 	else:
@@ -104,6 +105,13 @@ func sample(mat: ShaderMaterial, fraction: float, bedroom: SubViewport) -> float
 		if _awake.has(j):
 			var local := clampf((t-j*interval)/STEP,0.,1.)
 			light = stops[j].actor.reprise(local)
+			var path: PackedVector2Array = _book.passages[sequence[j]].get("path",PackedVector2Array())
+			# The moving glint bends back along the headings taken upstairs.
+			if not path.is_empty():
+				var span := (1.-local)*path.size()
+				var step := mini(floori(span),path.size()-1)
+				var cast := path[step]
+				light -= Vector2.from_angle(cast.x)*(31.*cast.y*sin(PI*fposmod(span,1.)))
 			if stops[j].street:
 				stops[j].actor.penumbra.hide()
 			light = light.clamp(Vector2(112,111),Vector2(1488,789))

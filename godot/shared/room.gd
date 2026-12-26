@@ -34,6 +34,7 @@ func build(parent: Node, source: Resource, alley: bool, paced: bool, budget := C
 		view = SubViewport.new()
 		view.own_world_3d = true
 		view.audio_listener_enable_2d = true
+		view.audio_listener_enable_3d = true
 		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		scene.add_child(view)
 		picture = Sprite2D.new()
@@ -47,15 +48,26 @@ func build(parent: Node, source: Resource, alley: bool, paced: bool, budget := C
 		actor = source.new()
 		actor.gradual = paced
 		actor.can_prepare = budget
-		fit(parent.get_window().size,Vector2.ZERO)
+		fit(parent.get_window().size,parent.margin)
 		view.add_child(actor)
 	actor.set_process(false)
 
 
-func fit(px: Vector2i, margin: Vector2) -> void:
-	if view and not stored:
-		picture.position = margin
-		Stage.fit(view,picture,Stage.resolution(px))
+func fit(px: Vector2i, margin: Vector2, reflection := false) -> void:
+	if not view or stored:
+		return
+	var frame := Vector2(1600,900)+2.*margin
+	actor.lens.fit(frame)
+	var extent := Stage.resolution(px)
+	var limit := 1920. if reflection else (3264. if OS.has_feature("web") else 4096.)
+	var density := extent.y/900.
+	if not reflection and not Stage.portable() and extent.x<2560:
+		density = minf(1.6,density+(.16 if OS.has_feature("web") else .30))
+	density = minf(density,limit/maxf(frame.x,frame.y))
+	view.size = Vector2i((frame*density).round())
+	view.msaa_3d = Viewport.MSAA_2X if reflection or Stage.portable() or view.size.x>2880 else Viewport.MSAA_4X
+	picture.position = Vector2.ZERO
+	picture.scale = frame/Vector2(view.size)
 
 
 # The incoming room is seen through a window or doorway before the camera
@@ -64,19 +76,19 @@ func warm_view(index: int) -> void:
 	var camera: Camera3D = actor.lens
 	if flush==0:
 		_entry = camera.transform
-		_entry_fov = camera.fov
+		_entry_fov = camera.angle
 		if index==3:
 			camera.look_at_from_position(actor.HOME+Vector3(.06,.76,2.1),
 					actor.HOME+Vector3(.025,.255,-.115))
-			camera.fov = 59.
+			camera.angle = 59.
 		elif index==5:
 			camera.position = actor.room.position+Vector3(-.63,1.49,6.3)
-			camera.fov = 44.
+			camera.angle = 44.
 		camera.force_update_transform()
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	elif flush==3:
 		camera.transform = _entry
-		camera.fov = _entry_fov
+		camera.angle = _entry_fov
 		camera.force_update_transform()
 	flush+=1
 	if flush>=6:
@@ -96,6 +108,7 @@ func present(on: bool) -> void:
 
 
 func sleep_room() -> void:
+	actor.tide_state = null
 	scene.process_mode = Node.PROCESS_MODE_DISABLED
 	actor.set_process(false)
 	present(false)
@@ -107,6 +120,8 @@ func sleep_room() -> void:
 		voice.stop()
 	for effect: AudioStreamPlayer2D in scene.find_children("*","AudioStreamPlayer2D",true,false):
 		effect.stop()
+	for source: AudioStreamPlayer3D in scene.find_children("*","AudioStreamPlayer3D",true,false):
+		source.stop()
 	# A replay starts with fresh cooldowns and no pending music envelopes.
 	actor.remove_child(actor.sound)
 	actor.sound.queue_free()
@@ -128,12 +143,7 @@ func wake_room(on := true, reflection := false) -> void:
 		stored = false
 		var size: Vector2i = actor.get_window().size
 		var edges := (scene.get_viewport().get_visible_rect().size-Vector2(1600.,900.))*.5
-		if reflection:
-			var extent := Stage.resolution(size)
-			view.size = extent if extent.x<=1920 else Vector2i(1920,1080)
-			view.msaa_3d = Viewport.MSAA_2X
-		else:
-			fit(size,edges)
+		fit(size,edges,reflection)
 	scene.process_mode = Node.PROCESS_MODE_INHERIT
 	for child in paused:
 		child.render_target_update_mode = paused[child]

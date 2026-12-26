@@ -16,7 +16,7 @@ var _window: Vector2i
 
 func begin(a: Node, b: Node, _mat: ShaderMaterial) -> void:
 	_origin = a.lens.transform
-	_fov = a.lens.fov
+	_fov = a.lens.angle
 	_cloth = b.laundry.get_camera_3d()
 	_rest = _cloth.position
 	# Keep the scales legible when the fish fill the fabric close-up.
@@ -35,7 +35,7 @@ func sample(a: Node, b: Node, _mat: ShaderMaterial, u: float) -> void:
 	var aim := Vector3(4.57,3.09,.53).bezier_interpolate(Vector3(5.31,3.81,1.29),
 			Vector3(5.67,4.13,.94),Vector3(5.86,6.48,.13),lift)
 	a.lens.look_at_from_position(eye,aim)
-	a.lens.fov = _fov+5.4*lift
+	a.lens.angle = _fov+5.4*lift
 	var street: Camera3D = b.scenery.lens
 	var settle := smoothstep(.32,1.,u)
 	street.position += Vector3(-1.68,-2.86,-.78)*(1.-settle)
@@ -65,6 +65,6 @@ func _restore_linen(b: Node) -> void:
 
 func finish(a: Node, b: Node) -> void:
 	a.lens.transform = _origin
-	a.lens.fov = _fov
+	a.lens.angle = _fov
 	_restore_linen(b)
 	b.scenery.pose(b.clock,b.drift,b.splash)

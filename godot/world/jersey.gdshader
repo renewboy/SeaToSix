@@ -3,6 +3,9 @@ render_mode cull_disabled, specular_disabled;
 
 uniform vec2 air;
 uniform vec2 pinch;
+uniform vec2 relay = vec2(-1.,0.);
+varying float flood;
+varying flat float ordinal;
 uniform vec2 frame = vec2(1600.,900.);
 uniform sampler2D swimmers : source_color, filter_linear, repeat_disable;
 uniform vec2 undertow;
@@ -22,8 +25,14 @@ vec2 pressure(float s, float v, float t) {
 }
 
 void vertex() {
-	cut = floor(UV2.y + 0.5) - 1.;
-	inside = step(UV2.y,cut+1.);
+	ordinal = floor(UV2.y/8.);
+	float section = UV2.y-ordinal*8.;
+	cut = floor(section + 0.5) - 1.;
+	inside = step(section,cut+1.);
+	float order = ordinal<=3. ? abs(ordinal-2.)+.18*step(2.5,ordinal) : ordinal;
+	float delay = .127*order;
+	float local_time = relay.x-delay;
+	flood = relay.y*smoothstep(0.,.23,local_time)*(1.-smoothstep(.26,1.31,local_time));
 	float x = COLOR.a*2.-1.;
 	vec3 axis = vec3(x,0.,sqrt(max(.0,1.-x*x)));
 	vec3 tangent = vec3(axis.z,0.,-axis.x);
@@ -38,7 +47,9 @@ void vertex() {
 	float up = (NORMAL.y + dy.x*normal_out) / max(.5,1.-dy.y);
 	world_n = normalize(axis*normal_out + tangent*(dot(NORMAL,tangent)-dx.x*normal_out-dx.y*up) + vec3(0,up,0));
 	VERTEX += axis * p.x + vec3(0.,p.y,0.);
-	if (VERTEX.z > -6. && cut==0.) {
+	VERTEX += (axis*.25+vec3(0.,.24,0.))*d*d*flood;
+	world_n=normalize(world_n+vec3(0.,.4*d*flood,0.));
+	if (ordinal==2.) {
 		float tug=pinch.x*d*d*(.7+.23*cos(8.*UV.x));
 		VERTEX+=axis*tug*.32+vec3(0.,.39*tug,0.);
 		world_n=normalize(world_n+vec3(0.,.31*tug,0.));
@@ -95,6 +106,12 @@ void fragment() {
 		float embroidery = .92+.054*sin(u*590.);
 		pigment = mix(pigment,vec3(1.,.933,.736),fabric*embroidery);
 		pigment = mix(pigment,vec3(.13,.31,.42),hull);
+		if (ordinal==2.) {
+			float placket = smoothstep(.08,.18,v)*(1.-inside);
+			pigment *= 1.+placket*(.11*strand(u-.5,.019)-.24*strand(abs(u-.5)-.018,.004));
+			vec2 pin = vec2((u-.5)*.56,mod(v-.11,.119)-.059);
+			pigment = mix(pigment,vec3(.53,.62,.66),placket*strand(length(pin)-.009,.005));
+		}
 	}
 	float rib_light = .057*lip-.184*strand(rib-.79,.20)+.162*stitch_line(UV);
 	float seam = .79+.21*smoothstep(.0,.066,side);
@@ -108,11 +125,16 @@ void fragment() {
 	float sun = .61*silk+.24*drape;
 	EMISSION = cotton * (vec3(.04,.048,.076)*sky+vec3(.29,.175,.09)*sun) +
 		vec3(.084,.046,.022)*backlit + vec3(.042,.036,.033)*smoothstep(8.,32.,depth);
-	if (pinch.y>.01 && spot.z > -6. && cut==0.) {
+	if (flood>.001) {
+		float light = flood*smoothstep(.0,.42,v+.12*sin(14.*u+7.*relay.x));
+		ALBEDO = mix(ALBEDO,vec3(.04,.48,.61),light*.82);
+		EMISSION += vec3(.13,.62,.7)*light*(.69+.24*cos(21.*v-7.*air.x+3.*sin(u*6.)));
+	}
+	if (pinch.y>.01 && ordinal==2.) {
 		vec2 stage=.5+(SCREEN_UV-.5)*frame/vec2(1600.,900.);
 		vec4 image=texture(swimmers,stage);
 		float caustic=sin(22.*spot.y+5.*spot.x-air.x*3.+sin(u*15.+air.x));
-		float wave=smoothstep(.13,.41,v+.13*pinch.x+.049*caustic);
+		float wave=smoothstep(.13,.41,v+.13*pinch.x+.049*caustic)*(.08+.92*min(1.,pinch.x));
 		ALBEDO=mix(ALBEDO,vec3(.035,.48,.57),.61*wave);
 		EMISSION+=vec3(.2,.59,.64)*wave*(.41+.39*exp(-abs(caustic)*6.));
 		ALBEDO*=1.-image.a;

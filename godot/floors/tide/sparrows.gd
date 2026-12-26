@@ -129,6 +129,12 @@ func reset() -> void:
 	pose(.0,.0)
 
 
+func rise(host: Node3D, u: float) -> void:
+	elapsed = 0.
+	strike = u
+	host.sound.world(&"wings",_line(u))
+
+
 func touch(host: Node3D, p: Vector2) -> bool:
 	if elapsed<2.27:
 		return false
@@ -137,10 +143,7 @@ func touch(host: Node3D, p: Vector2) -> bool:
 	var u := clampf((p-a).dot(b-a)/maxf(1.,(b-a).length_squared()),.0,1.)
 	if p.distance_to(host.at(_line(u)+Y*.055))>57.:
 		return false
-	elapsed = 0.
-	strike = u
-	host.sound.point(p)
-	host.sound.cue(&"sparrows")
+	rise(host,u)
 	return true
 
 
@@ -150,7 +153,7 @@ func pose(t: float, dt: float) -> void:
 	for i in flock.size():
 		var bird := flock[i]
 		var u: float = POSITIONS[i]
-		var age := maxf(0.,elapsed-absf(u-strike)*.34)
+		var age := maxf(0.,elapsed-absf(u-strike)*.91)
 		var jump := sin(PI*clampf(age/(1.71+.12*i),0.,1.))
 		var stride := sin(6.8*t+2.17*i)
 		var land := smoothstep(.0,.163,jump)

@@ -28,6 +28,7 @@ var _last_end: float
 var _close: bool
 var clearance := INF
 var garments := 0
+var _grip := Vector3.ZERO
 
 
 func setup() -> void:
@@ -41,7 +42,8 @@ func setup() -> void:
 	_bolt(last,1.0)
 	_line(first,last,0.21,true)
 	_garment(0.29,0.96,1.08,SINGLET,Color("f8eedf"))
-	_garment(1.405,0.66,0.825,SINGLET,Color("fff7ed"))
+	_garment(1.333,0.822,0.792,SHIRT,Color("fff7ed"))
+	_grip = _along(1.744)-UP*.218+_out*.036
 	_garment(2.25,0.52,0.414,SHIRT,Color("c2402a"))
 
 	# Each distant line has its own wall lugs. Endpoints are on masonry piers,
@@ -289,7 +291,9 @@ func _garment(q: float, width: float, length_m: float, cut: int, dye: Color) -> 
 					var lip := exp(-pow((v-.030)*99.0,2.0))+0.69*exp(-pow((v-.969)*112.0,2.0))
 					pos += front*_out*tension*.0032*lip
 				var movement := maxf(0.0,drop)*minf(length_m,1.0)
-				var response := Vector2(movement,cut+front*0.12+1.0)
+				# Encode the garment ordinal in the integer part, keeping the
+				# same value across both panels and both pins.
+				var response := Vector2(movement,8.*garments+cut+front*0.12+1.0)
 				var pigment := Color(dye,0.5+0.5*_out.x)
 				_fabric.vertex(pos,_out,pigment,Vector2(u,v),response)
 				if j>0 and row>0 and not (trousers and row>6 and j in [slices/2,slices/2+1]):
@@ -318,6 +322,14 @@ func print_water(shoal: Texture2D) -> void:
 
 func frame(size: Vector2) -> void:
 	_material.set_shader_parameter("frame",size)
+
+
+func grip() -> Vector3:
+	return _grip
+
+
+func relay(age: float, strength: float) -> void:
+	_material.set_shader_parameter("relay",Vector2(age,strength))
 
 
 func take(force: float, full: bool) -> void:

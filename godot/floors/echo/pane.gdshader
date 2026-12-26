@@ -7,6 +7,7 @@ uniform float age = 40.;
 uniform float light = 0.;
 uniform vec3 contact;
 uniform float invitation;
+uniform float inside;
 varying vec3 site;
 
 void vertex() {
@@ -36,5 +37,6 @@ void fragment() {
 	glass *= .42+.37*light+.23*invitation;
 	glass += vec3(.53,.92,1.)*(.63*wave+.14*ring+.48*exp(-age*2.9));
 	ALBEDO = OUTPUT_IS_SRGB ? glass : pow(max(glass,vec3(.0)),vec3(2.2));
-	ALPHA = .83+.12*fog;
+	float clearing = smoothstep(.08,.76,inside-.12*salt+.05*mist);
+	ALPHA = mix(.83+.12*fog,.082+.14*shine+.38*bead,clearing);
 }

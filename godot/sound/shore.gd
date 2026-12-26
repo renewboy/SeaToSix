@@ -70,6 +70,7 @@ var _chalk := 0.
 var _paper: AudioStreamPlayer
 var _effects: Array[AudioStreamPlayer2D] = []
 var _voices: Array[AudioStreamPlayer] = []
+var _sources: Array[AudioStreamPlayer3D] = []
 var _cooldown := {}
 var _age := 0.
 var _floor := 2
@@ -83,6 +84,9 @@ var _leaving := false
 var _duck := 0.
 var _listening := false
 var _memory := -1.
+var _call_back := -1.
+var _recognised := false
+var _fan: AudioStreamPlayer3D
 var _whale_time := -1.
 var _home_pitch := .96
 var _score_end := INF
@@ -128,7 +132,7 @@ func _voice(stream: AudioStream) -> AudioStreamPlayer:
 
 
 func _exit_tree() -> void:
-	for v in _voices+_effects:
+	for v in _voices+_effects+_sources:
 		v.stop()
 
 
@@ -148,7 +152,18 @@ func enter(index: int, ending := false, in_transit := false) -> void:
 		_start(surf)
 	if index!=4:
 		_start(_sea)
-	if index>=3 and not ending:
+	if index==6 and not ending and get_parent() is Node3D:
+		if not _fan:
+			_fan = AudioStreamPlayer3D.new()
+			add_child(_fan)
+			_fan.stream = FAN
+			_fan.unit_size = 3.65
+			_fan.volume_db = -54.
+			_fan.panning_strength = 1.46
+			_fan.max_db = .0
+			_fan.global_position = get_parent().room.global_position+Vector3(.801,1.252,.426)
+		_fan.play()
+	elif index>=3 and not ending:
 		_start(_room)
 	if not in_transit:
 		start_scene_music()
@@ -193,8 +208,10 @@ func leave(fade_seconds := EXIT) -> void:
 	if _leaving:
 		return
 	_leaving = true
+	if _fan and _fan.playing:
+		create_tween().tween_property(_fan,"volume_db",SILENT,fade_seconds)
 	var fade: Tween
-	for v in _voices+_effects:
+	for v in _voices+_effects+_sources:
 		if v.playing:
 			if not fade:
 				fade = create_tween().set_parallel(true)
@@ -230,8 +247,9 @@ func point(at: Vector2) -> void:
 	_touch = clampf(at.x/1600.,.04,.96)
 
 
-func _phrase(stream: AudioStream, db: float) -> void:
+func _phrase(stream: AudioStream, db: float, speed := 1.) -> void:
 	motif.stream = stream
+	motif.pitch_scale = speed
 	motif.volume_db = db
 	motif.play()
 
@@ -249,6 +267,65 @@ func _speak(key: StringName) -> void:
 	line.stream = LINES[key]
 	line.volume_db = -3.
 	line.play()
+
+
+func world(event: StringName, point_3d: Vector3) -> void:
+	if _leaving:
+		return
+	var clip: AudioStream
+	var db := -9.
+	var rate := 1.
+	match event:
+		&"through_pipe":
+			clip = preload("res://sound/detail/pipe_flow.mp3")
+		&"beyond_wall":
+			clip = preload("res://sound/detail/neighbour.mp3")
+			db = -6.
+		&"receiver":
+			clip = FOLEY[&"phone"][0]
+			rate = .81
+		&"pedal":
+			clip = BELL
+			rate = .86
+		&"shutters":
+			clip = GATE
+			rate = 1.25
+		&"bamboo":
+			clip = STICKS
+		&"splash":
+			clip = DROP
+			rate = 1.24
+		&"paws":
+			clip = FOLEY[&"cat"][0]
+		&"wings":
+			clip = FOLEY[&"sparrows"][0]
+		&"soup":
+			clip = SPOON
+		_:
+			return
+	if _age<_cooldown.get(clip,-1.):
+		return
+	_cooldown[clip] = _age+.31
+	var v: AudioStreamPlayer3D
+	for source in _sources:
+		if not source.playing:
+			v = source
+			break
+	if not v:
+		if _sources.size()>=5:
+			return
+		v = AudioStreamPlayer3D.new()
+		v.panning_strength = 1.46
+		v.max_db = .0
+		v.attenuation_filter_cutoff_hz = 4200.
+		_sources.append(v)
+		add_child(v)
+	v.unit_size = 5.6 if _floor==4 else 3.85
+	v.global_position = point_3d
+	v.stream = clip
+	v.pitch_scale = rate
+	v.volume_db = db
+	v.play()
 
 
 func _hit(stream: AudioStream, db: float, rate := 1., spacing := .094) -> void:
@@ -334,6 +411,18 @@ func cue(event: StringName, value := 1.) -> void:
 			_hit(FOLEY[&"boil"][0],-12.,.86)
 		return
 	match event:
+		&"familiar":
+			# A second voice is heard only when the player lingers. Draw the
+			# existing score down before the new phrase takes the foreground.
+			if not _recognised and not motif.playing:
+				_recognised = true
+				if _floor==2:
+					_phrase(GLASS,-11.,.89)
+				elif _floor==5:
+					_phrase(GUITAR,-10.,.84)
+		&"memory_call":
+			if _call_back<0. and not line.playing:
+				_call_back = _age+.81
 		&"take_in":
 			_hit(CLOTH,-7.,1.26)
 			_hit(STICKS,-14.,1.21)
@@ -419,7 +508,7 @@ func cue(event: StringName, value := 1.) -> void:
 			_hit(GRIP,-9.,.855)
 
 
-func _level(v: AudioStreamPlayer, target: float, dt: float, speed := 8.) -> void:
+func _level(v: Node, target: float, dt: float, speed := 8.) -> void:
 	if v.playing:
 		var gain := lerpf(db_to_linear(v.volume_db),db_to_linear(target),1.-exp(-dt*speed))
 		v.volume_db = maxf(SILENT,linear_to_db(gain))
@@ -429,6 +518,10 @@ func _process(dt: float) -> void:
 	if _leaving:
 		return
 	_age += dt
+	if _call_back>=0. and _age>=_call_back:
+		_call_back = -1.
+		_speak(&"where_phone")
+		line.volume_db = -11.
 	_duck_line = move_toward(_duck_line,float(line.playing),dt*(14. if line.playing else 2.8))
 	if _lane.playing:
 		_level(_lane,-10.-4.*_duck_line,dt,2.)
@@ -443,6 +536,8 @@ func _process(dt: float) -> void:
 			breath.volume_db = move_toward(breath.volume_db,SILENT,dt*82.)
 	if piano.playing:
 		var under := 4. if breath.playing else 3.*smoothstep(0.,.33,_duck)
+		if motif.playing:
+			under = maxf(under,10.)
 		if _age >= _score_end:
 			piano.stop()
 		else:
@@ -494,3 +589,5 @@ func _process(dt: float) -> void:
 	_level(surf,air-5.*_duck_line,dt)
 	_level(_sea,sea-6.*_duck_line,dt)
 	_level(_room,room-4.*_duck_line,dt)
+	if _fan:
+		_level(_fan,room-4.*_duck_line,dt)

@@ -17,8 +17,8 @@ var _ember: OmniLight3D
 func begin(a: Node, b: Node, mat: ShaderMaterial) -> void:
 	_source = a.lens.transform
 	_street = b.lens.transform
-	_from_angle = a.lens.fov
-	_to_angle = b.lens.fov
+	_from_angle = a.lens.angle
+	_to_angle = b.lens.angle
 	mat.set_shader_parameter("stitch",a.thread_point())
 	mat.set_shader_parameter("handover",EXIT)
 	_light = b.sparkle.light_energy
@@ -43,7 +43,7 @@ func sample(a: Node, b: Node, mat: ShaderMaterial, u: float) -> void:
 	var look := start.lerp(origin+WINDOW+Vector3(0.,-.06,-.358),smoothstep(.061,.353,u))
 	look += Vector3(.032,-.088,-1.2)*smoothstep(.30,.523,u)
 	a.lens.look_at_from_position(eye,look)
-	a.lens.fov = lerpf(_from_angle,_to_angle,smoothstep(.18,.487,u))
+	a.lens.angle = lerpf(_from_angle,_to_angle,smoothstep(.18,.487,u))
 	a.lens.force_update_transform()
 	# The harbour is in local coordinates in both worlds. Use exactly the same
 	# viewing rays on the two sides of the open sash.
@@ -58,7 +58,7 @@ func sample(a: Node, b: Node, mat: ShaderMaterial, u: float) -> void:
 	var crane := smoothstep(.588,.853,u)*(1.-smoothstep(.853,.988,u))
 	gaze = gaze*Basis(Vector3.RIGHT,-.027*sin(PI*down)+.095*crane)
 	b.lens.transform = Transform3D(gaze,position)
-	b.lens.fov = _to_angle-7.8*crane
+	b.lens.angle = _to_angle-7.8*crane
 	b.lens.force_update_transform()
 	b.coast_offset = a.clock
 	b.coast.pose(b.coast_offset,lerpf(.21,.19,down))
@@ -79,9 +79,9 @@ func sample(a: Node, b: Node, mat: ShaderMaterial, u: float) -> void:
 func finish(a: Node, b: Node) -> void:
 	tide.finish()
 	a.lens.transform = _source
-	a.lens.fov = _from_angle
+	a.lens.angle = _from_angle
 	a.departure = 0.
 	_ember.queue_free()
 	b.lens.transform = _street
-	b.lens.fov = _to_angle
+	b.lens.angle = _to_angle
 	b.tick(0.)

@@ -27,7 +27,7 @@ func interior(altitude: float, distance_m: float) -> void:
 	room.position = Vector3(-.48,altitude,-55.-distance_m)
 	lens.position = room.position+Vector3(0,1.42,distance_m)
 	lens.look_at(room.position+Vector3(0,1.38,0))
-	lens.fov = 40.
+	lens.angle = 40.
 	environment.ambient_light_color = Color("d5d2df")
 	environment.ambient_light_energy = .76
 	sun.look_at(Vector3(-.79,-.47,.62))
@@ -99,7 +99,7 @@ func plant(parent: Node3D, foot: Vector3, r: float, species: int, shape: int, ou
 	return pot
 
 
-func window(x: float, width: float, sill: float, height: float, drape: float) -> Node3D:
+func window(x: float, width: float, sill: float, height: float, drape: float, gather := .0) -> Node3D:
 	var frame := Node3D.new()
 	room.add_child(frame)
 	frame.position = Vector3(x,sill,0)
@@ -140,6 +140,7 @@ func window(x: float, width: float, sill: float, height: float, drape: float) ->
 	fabric.set_shader_parameter("weave",preload("res://materials/cotton_jersey_diff_1k.jpg"))
 	fabric.set_shader_parameter("drop",height+.055)
 	fabric.set_shader_parameter("hand",drape)
+	fabric.set_shader_parameter("gather",gather)
 	var origin := Vector3(drape*(h-.014),height+.05,.19)
 	for i in 9:
 		rail.ring(origin-X*drape*.065*i+Y*.032,X,.028,.005,BRASS,TAU,0,20)

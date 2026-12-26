@@ -7,7 +7,7 @@ const Coast := preload("res://world/horizon/coast.gd")
 const ORIGIN := Vector3(0,8.6,0)
 const FRAME := Vector3(14,25,0)
 var view := SubViewport.new()
-var lens := Camera3D.new()
+var lens := preload("res://shared/lens.gd").new()
 var coast := Coast.new()
 var details := Garden.new()
 var houses := Houses.new()
@@ -26,7 +26,7 @@ func setup() -> void:
 	view.msaa_3d = Viewport.MSAA_2X
 	add_child(view)
 	Kit.daylight(view,sun)
-	lens.fov = 52.0
+	lens.angle = 52.0
 	lens.near = 0.1
 	lens.far = 1200.0
 	lens.position = ORIGIN
@@ -64,7 +64,7 @@ func resize(extent: Vector2i, frame := Vector2(1600,900)) -> void:
 	size *= minf(1., (2880. if OS.has_feature("web") else 3840.)/maxf(size.x,size.y))
 	view.size = Vector2i(size.round())
 	stage.scale = frame/Vector2(view.size)
-	lens.fov = rad_to_deg(2.*atan(tan(deg_to_rad(26.))*ratio.y))
+	lens.fit(frame)
 
 
 func pose(t: float, drift: Vector2, swell: float, look := 0.0) -> void:

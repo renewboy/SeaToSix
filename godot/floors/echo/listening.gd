@@ -1,5 +1,6 @@
 extends RefCounted
 ## The glazed return, chime and door all sit on the two side walls of the landing.
+const Lens := preload("res://shared/lens.gd")
 const Batch := preload("res://floors/echo/fittings.gd")
 const Chime := preload("res://world/architecture/chime.gd")
 const GLASS := preload("res://floors/echo/pane.gdshader")
@@ -13,7 +14,14 @@ const LIGHT := Color("87b8b3")
 const DARK := Color("17323e")
 const COPPER := Color("c8a168")
 
+const LAMP := Vector3(-1.49,3.58,-4.34)
 var bell := Chime.new()
+var parlour := Node3D.new()
+var lamp := Node3D.new()
+var through := -20.
+var glow := 0.
+var _inside := OmniLight3D.new()
+var _pipe_light := OmniLight3D.new()
 var glass := ShaderMaterial.new()
 var times := [-10.,-10.,-10.,-10.,-10.,-10.,-10.]
 var source := Vector3.ZERO
@@ -24,6 +32,7 @@ var _door_glints: Array[MeshInstance3D] = []
 
 
 func build(host: Node3D, wood: Batch, metal: Batch, brass: Batch, stone: Batch) -> void:
+	_room(host)
 	var pane := Batch.new()
 	var x := Vector3.RIGHT
 	var y := Vector3.UP
@@ -85,6 +94,99 @@ func build(host: Node3D, wood: Batch, metal: Batch, brass: Batch, stone: Batch) 
 		_door_glints.append(gap)
 
 
+func _mount(parent: Node3D, shape: Batch, finish: Material) -> void:
+	var part := MeshInstance3D.new()
+	part.mesh = shape.bake()
+	part.material_override = finish
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(part)
+
+
+func _room(host: Node3D) -> void:
+	# The little kitchen is behind both glass leaves. Its worktop meets the sill.
+	var wall := Batch.new()
+	var cupboard := Batch.new()
+	var kettle := Batch.new()
+	var shade := Batch.new()
+	var bulb := Batch.new()
+	var up := Vector3.UP
+	var front := Vector3.BACK
+	var milk := Color("ffe2a9")
+	var maple := Color("b46032")
+	var dark := Color("4e3932")
+	parlour.name = "Neighbour"
+	host.add_child(parlour)
+	wall.box(Vector3(-1.86,4.214,-3.982),Vector3(1.72,.411,.103),TEAL)
+	wall.box(Vector3(-1.86,3.57,-4.79),Vector3(1.72,1.74,.067),milk)
+	for side in [-1.,1.]:
+		wall.box(Vector3(-1.86+.841*side,3.57,-4.36),Vector3(.049,1.74,.87),TEAL)
+		wall.box(Vector3(-1.86,3.57+.84*side,-4.36),Vector3(1.72,.048,.87),dark)
+	for i in 9:
+		cupboard.box(Vector3(-2.604+.182*i,3.19,-4.744),Vector3(.177,.93,.04),TEAL)
+	for y in [3.64,3.95]:
+		cupboard.box(Vector3(-1.86,y,-4.679),Vector3(1.67,.041,.165),maple)
+	for i in 6:
+		var p := Vector3(-2.526+i*.213,3.662,-4.65)
+		var h := .127+.063*sin(i*2.7)
+		kettle.disk(p,up,.064,h,milk if i%2 else LIGHT)
+		kettle.ring(p+up*(h-.024),up,.065,.007,TEAL)
+		kettle.disk(p+up*h,up,.066,.022,dark)
+	cupboard.box(Vector3(-1.86,2.998,-4.387),Vector3(1.67,.072,.694),maple,.011)
+	cupboard.box(Vector3(-1.86,2.84,-4.39),Vector3(1.54,.287,.54),dark)
+	var pot := Vector3(-2.068,3.034,-4.226)
+	kettle.turn(pot,up,PackedVector2Array([Vector2(0,0),Vector2(.14,0),Vector2(.182,.057),
+		Vector2(.174,.148),Vector2(.132,.226),Vector2(.096,.237),Vector2(0,.238)]),Color("df6338"),40)
+	kettle.ring(pot+up*.054,up,.18,.009,milk)
+	kettle.disk(pot+up*.235,up,.111,.015,milk)
+	kettle.disk(pot+up*.242,up,.033,.048,dark)
+	kettle.rod(pot+Vector3(.142,.082,0),pot+Vector3(.267,.213,0),.056,milk,24,.026,true)
+	kettle.ring(pot+up*.184,front,.155,.019,dark,PI,-PI*.5,32)
+	for i in 2:
+		var cup := Vector3(-1.61+.196*i,3.034,-4.245)
+		kettle.disk(cup,up,.067,.126,milk)
+		kettle.ring(cup+up*.102,up,.067,.008,TEAL)
+		kettle.ring(cup+Vector3(.062,.062,0),front,.04,.012,milk)
+	_mount(parlour,wall,host.patina.material(0))
+	_mount(parlour,cupboard,host.patina.material(1))
+	_mount(parlour,kettle,host.get_parent().style("ceramic",Color.WHITE,.37))
+	parlour.add_child(lamp)
+	lamp.position = LAMP+up*.806
+	shade.rod(Vector3.ZERO,-up*.714,.009,dark,12)
+	shade.disk(-up*.735,up,.054,.08,COPPER)
+	shade.turn(-up*.789,up,PackedVector2Array([Vector2(.174,.0),Vector2(.169,.02),
+		Vector2(.076,.09),Vector2(.045,.094),Vector2(0,.094)]),TEAL,44)
+	shade.ring(-up*.789,up,.173,.009,COPPER)
+	bulb.turn(-up*.811,up,PackedVector2Array([Vector2(0,-.067),Vector2(.056,-.045),
+		Vector2(.07,.018),Vector2(.04,.064),Vector2(0,.067)]),milk,28)
+	var pearl := StandardMaterial3D.new()
+	pearl.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pearl.albedo_color = Color("fff2ba")
+	_mount(lamp,shade,host.get_parent().style("metal",Color.WHITE,.69))
+	_mount(lamp,bulb,pearl)
+	lamp.add_child(_inside)
+	_inside.position = -up*.868
+	_inside.light_color = Color("ffb450")
+	_inside.omni_range = 1.47
+	host.add_child(_pipe_light)
+	_pipe_light.light_color = Color("8deafd")
+	_pipe_light.omni_range = .78
+	parlour.visible = false
+
+
+func _through(t: float) -> void:
+	var age := t-through
+	var swing := maxf(0.,age-.39)
+	glow = smoothstep(.36,.78,age)*(1.-smoothstep(2.63,3.81,age))
+	var u := clampf(age/.48,0.,1.)
+	_pipe_light.position = PIPE.lerp(Vector3(-2.168,3.129,-3.769),smoothstep(0.,.63,u))
+	_pipe_light.position = _pipe_light.position.lerp(LAMP,smoothstep(.63,1.,u))
+	_pipe_light.light_energy = maxf(0.,2.71*sin(PI*u))
+	parlour.visible = glow>.001
+	glass.set_shader_parameter("inside",glow)
+	lamp.rotation.z = .156*sin(7.9*swing)*exp(-1.52*swing)
+	_inside.light_energy = glow*(2.38+.51*exp(-1.87*swing)*sin(7.9*swing))
+
+
 func contact(kind: int) -> Vector3:
 	match kind:
 		4: return WINDOW+Vector3(-.226,-.121,.105)
@@ -93,8 +195,8 @@ func contact(kind: int) -> Vector3:
 	return PIPE
 
 
-func _plane_hit(lens: Camera3D, p: Vector2, plane: Plane) -> Variant:
-	var pixels := p*lens.get_viewport().get_visible_rect().size/Vector2(1600,900)
+func _plane_hit(lens: Lens, p: Vector2, plane: Plane) -> Variant:
+	var pixels := lens.pixel(p)
 	return plane.intersects_ray(lens.project_ray_origin(pixels),lens.project_ray_normal(pixels))
 
 
@@ -135,6 +237,7 @@ func strike(stage: Node, p: Vector2, kind: int, t: float) -> Vector3:
 
 
 func animate(t: float, focus: float, left: bool, right: bool) -> void:
+	_through(t)
 	var bell_age: float = t-times[6]
 	var door_age: float = t-times[5]
 	var age: float = t-times[where]

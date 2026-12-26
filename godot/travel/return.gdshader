@@ -17,8 +17,7 @@ uniform vec4 centres;
 vec3 pool(sampler2D scene, int kind, vec2 p) {
 	if (kind==0) return arriving(p);
 	if (kind==2) return linen_over(evening(texture(scene,frame_uv(p)).rgb),p);
-	if (any(lessThan(p,vec2(0.))) || any(greaterThan(p,vec2(1.)))) return tide_margin(frame_uv(p));
-	return evening(texture(scene,p).rgb);
+	return evening(texture(scene,frame_uv(p)).rgb);
 }
 
 

@@ -31,6 +31,12 @@ var wash := ShaderMaterial.new()
 var awnings: Array[Node3D] = []
 var wheels: Array[Node3D] = []
 var bell := Node3D.new()
+var citrus: Array[MeshInstance3D] = []
+var bobbing := -10.
+var _signal := .0
+var _fruit_positions: Array[Vector3] = []
+var _pool := MeshInstance3D.new()
+var _paint := ShaderMaterial.new()
 var garden := Garden.new(planted)
 var lamps: Array[ShaderMaterial] = []
 
@@ -225,13 +231,63 @@ func _bodega() -> void:
 		for n in 3:
 			for m in 2:
 				var p := pos + X*(n-1)*.208 + Z*(m-.5)*.203 + U*(.418+j*.266)
-				pantry.fruit(p,j==1,2.41*n+1.9*m+3.4*j)
+				if j==0:
+					_buoy(p,2.41*n+1.9*m)
+				else:
+					pantry.fruit(p,true,2.41*n+1.9*m+3.4*j)
+	var pool := PlaneMesh.new()
+	pool.size = Vector2(.693,.514)
+	pool.subdivide_width = 42
+	pool.subdivide_depth = 28
+	_paint.shader = preload("res://floors/tide/buoys.gdshader")
+	_paint.set_shader_parameter("water",preload("res://world/horizon/ripples.res"))
+	_pool.mesh = pool
+	_pool.material_override = _paint
+	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pool.position = Vector3(-3.09,.42,.564)
+	add_child(_pool)
+	_pool.hide()
 	var planter := Vector3(-2.846,0,1.196)
 	garden.pot(planter,Z,.193,Garden.Species.DAISY,Garden.Form.INDIGO,true)
 	_patch(planter,.263,.246)
 
 
 const IVORY := Color("fff0c2")
+
+
+func _buoy(foot: Vector3, seed_value: float) -> void:
+	var fruit := preload("res://floors/tide/pantry.gd").new()
+	fruit.fruit(-U*.083,false,seed_value)
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://floors/tide/pantry.gdshader")
+	paint.set_shader_parameter("citrus",true)
+	var obj := _place(fruit.bake(),paint)
+	obj.position = foot+U*.083
+	_fruit_positions.append(obj.position)
+	citrus.append(obj)
+
+
+func splash(t: float, side := 1.) -> void:
+	bobbing = t
+	_signal = side
+	owner_stage.sound.world(&"splash",_pool.global_position)
+
+
+func _buoys(t: float) -> void:
+	var dt := t-bobbing
+	if dt>3.8 and not _pool.visible:
+		return
+	var flow := smoothstep(.0,.47,dt)*(1.-smoothstep(2.31,3.78,dt))
+	_pool.visible = flow>.001
+	var wave := dt-.72*_signal
+	_paint.set_shader_parameter("phase",wave)
+	_paint.set_shader_parameter("swell",flow)
+	for i in citrus.size():
+		var uv := Vector2(.5+(.208*(i/2-1))/.693,.5+.203*(.5-i%2)/.514)
+		var v := wave*7.9+uv.x*7.2+uv.y*1.44
+		var angle := Vector3(.145*cos(v),.19*sin(v+.78),.27*sin(v))*flow
+		citrus[i].rotation = angle
+		citrus[i].position = _fruit_positions[i]+U*(.071+.037*sin(v))*flow
 
 
 func _crate(p: Vector3, width: float, height: float) -> void:
@@ -505,6 +561,7 @@ func sunshade() -> void:
 
 
 func pose(t: float, wave: Vector3, lift: float, active: String, power: float, up: float, reach: float) -> void:
+	_buoys(t)
 	wash.set_shader_parameter("air",Vector2(t,lift))
 	curtain.set_shader_parameter("swell",Vector4(wave.x,wave.y,lift,t))
 	for shader in lamps:

@@ -1,6 +1,7 @@
 extends "res://shared/interior.gd"
 ## A living window, a strip of paper and the same date on both sides.
 const BOARD := Vector3(-1.255,1.39,.027)
+var tokens := preload("res://floors/summer/keepsakes.gd").new()
 var desk := preload("res://floors/summer/writing.gd").new()
 var pressure := Vector2(.5,0)
 var pole := Node3D.new()
@@ -45,6 +46,7 @@ var origin := Vector2.ZERO
 
 
 func rewind() -> void:
+	tokens.reset()
 	pressure = Vector2(.5,0)
 	amount = .202
 	grab = -1.
@@ -80,11 +82,17 @@ func build() -> void:
 	fill_at(Vector3(-1.42,1.87,1.8),Color("ffddb0"),.79,3.1)
 	contact.set_shader_parameter("influence",.86)
 	sun.light_energy = 1.14
-	lens.fov = 39.
+	lens.angle = 39.
 	for part in [[-1.79,1.6,3.58,3.4],[1.19,.278,2.38,.556],[1.19,2.99,2.38,.87],[2.98,1.56,1.2,3.4]]:
 		block(room,Vector3(part[0],part[1],-.116),Vector3(part[2],part[3],.232),ECRU,"plaster")
 	await next_frame()
-	window(1.19,2.38,.556,2.,1.)
+	block(room,Vector3(0,3.056,2.13),Vector3(7.18,.128,4.64),ECRU,"plaster")
+	for i in 10:
+		block(room,Vector3(0,2.987,.036+.443*i),Vector3(7.12,.022,.049),Color("be955d"))
+	block(room,Vector3(.0,2.959,.026),Vector3(7.15,.074,.124),OAK)
+	for side: float in [-1.,1.]:
+		block(room,Vector3(3.536*side,1.53,2.25),Vector3(.13,3.26,4.78),ECRU,"plaster")
+	window(1.19,2.38,.556,2.,1.,1.)
 	await next_frame()
 	desk.build(self)
 	for y in [.191,2.59]:
@@ -174,6 +182,8 @@ func build() -> void:
 	await _neighbours()
 	await next_frame()
 	court.build(self)
+	await next_frame()
+	tokens.build(self)
 	var bead := StandardMaterial3D.new()
 	bead.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bead.albedo_color = Color("ffeca0")
@@ -230,7 +240,7 @@ func _board_point(q: Vector2) -> Vector3:
 
 
 func _coordinates(p: Vector2) -> Vector2:
-	var pixel := p*get_viewport().get_visible_rect().size/Vector2(1600,900)
+	var pixel := lens.pixel(p)
 	var ray := lens.project_ray_normal(pixel)
 	var start := lens.position-room.position-BOARD
 	var hit := start-ray*(start.z/ray.z)
@@ -248,6 +258,9 @@ func _span() -> float:
 
 
 func _guide() -> void:
+	if tokens.close>=0:
+		tokens.guide()
+		return
 	if preview==OPEN:
 		hint("纸揭到底，海就在窗外")
 	elif gesture==&"measure":
@@ -272,12 +285,19 @@ func _guide() -> void:
 		hint("沿竹竿把小红鱼送到橘树旁",p,at(room.position+Vector3(1.57,1.51,.66))-p)
 
 
+func water_step() -> int:
+	return phase
+
+
 func carrying_water() -> bool:
 	return grab>=0. and gesture in [&"swim",&"paper"]
 
 
 func press(p: Vector2) -> void:
 	if phase>=2 or grab>=0.:
+		return
+	if tokens.press(p):
+		_guide()
 		return
 	origin = p
 	last = p
@@ -351,6 +371,9 @@ func _mark(q: Vector2) -> void:
 
 
 func drag(p: Vector2) -> void:
+	if tokens.close>=0:
+		tokens.drag(p)
+		return
 	if grab<0.:
 		return
 	var delta := p-origin
@@ -395,6 +418,9 @@ func _stop_hand() -> void:
 
 
 func release(p: Vector2) -> void:
+	if tokens.close>=0:
+		tokens.release(p)
+		return
 	if grab<0.:
 		return
 	drag(p)
@@ -434,11 +460,14 @@ func release(p: Vector2) -> void:
 
 
 func _remember() -> void:
-	memory["summer"] = {"drawings":marks.strokes.duplicate(true),"height":marks.centimetres,
+	memory["summer"] = {"drawings":marks.strokes.duplicate(true),"height":marks.centimetres,"keepsakes":tokens.seen,
 		"fish":discovered,"lift":lift,"year":chosen_year,"open":furthest,"grip":pressure.x}
 
 
 func cancel() -> void:
+	if tokens.close>=0:
+		tokens.cancel()
+		return
 	if grab>=0.:
 		if gesture in [&"paper",&"calendar"]:
 			amount = grab
@@ -462,6 +491,7 @@ func cancel() -> void:
 
 
 func tick(dt: float) -> void:
+	tokens.move_lens(dt)
 	if grab<0.:
 		pressure.y = move_toward(pressure.y,0.,dt*.19)
 	if phase==2:
@@ -490,6 +520,7 @@ func _pose() -> void:
 	bay.pose(clock,.12)
 	foliage.set_shader_parameter("weather",Vector2(clock,.29))
 	court.pose(clock,amount)
+	tokens.pose(clock,amount)
 	for mat in [paper,wall]:
 		mat.set_shader_parameter("exposed",amount)
 		mat.set_shader_parameter("pressure",pressure)
@@ -530,6 +561,9 @@ func _swim() -> void:
 		var hop := .034*sin(clock*3.2+i)+(.159+lift)*sin(PI*s)
 		var path := Vector3(.315+1.118*s,1.483+hop+.063*(2-i),.843+.026*cos(clock*2.49+i))
 		fish.position = path.lerp(Vector3(.992+.086*i,1.54,-2.16),v)+Y*.433*sin(PI*v)
+		if tide_state and not replaying:
+			var shift: Vector2 = tide_state.swim(i)
+			fish.position += Vector3(shift.x,-shift.y,0)*(.00169*(1.-v))
 		fish.rotation.y = .73*sin(PI*v)
 		fish.rotation.z = (.24+lift)*cos(s*PI)+v*.52
 		fish.visible = phase>0 and v<.99
@@ -555,11 +589,14 @@ func reprise(u: float) -> Vector2:
 		lift = saved.get("lift",.0)
 		pressure.x = saved.get("grip",.5)
 		discovered = saved.get("fish",0)
+		tokens.seen = saved.get("keepsakes",0)
 		chosen_year = saved.get("year",TODAY)
 		furthest = saved.get("open",MATCH)
 		for i in 3:
 			if discovered & (1<<i):
 				started[i] = .7+.14*i
+		# The patched fish answers even if the player did not wake her earlier.
+		started[2] = .96
 		_repaint()
 	clock = u*2.6
 	phase = int(u<.61)

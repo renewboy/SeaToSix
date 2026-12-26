@@ -10,6 +10,8 @@ var clock := -1.0
 var leap := false
 var energy := 0.0
 var _rang := false
+var _height := 0.
+var _reach := 0.
 
 
 func setup(facade: Node3D) -> void:
@@ -68,10 +70,13 @@ func setup(facade: Node3D) -> void:
 	visible=false
 
 
-func pose(t: float, rise: bool, force: float, ocean: Node2D) -> void:
+func pose(t: float, rise: bool, force: float, ocean: Node2D, height: float, aim: float) -> void:
 	if t<0. and clock<0.:
 		return
 	clock=t
+	_height = height
+	_reach = aim
+	whale.visible = rise
 	leap=rise
 	energy=force
 	visible = t>=0.
@@ -122,9 +127,9 @@ func _draw() -> void:
 		var ring := fposmod(maxf(0,t-.52),.53)/.53
 		if t>.52 and t<2.8:
 			_arc(Vector2(174,78),Vector2.ONE*(13.+47.*ring),.17,2.93,Color(1,.9,.57,.83*(1.-ring)),2.3)
-		var c := Vector2(863,339)
+		var c := Vector2(863.+116.*_reach,339)
 		for i in 4:
-			var span := Vector2(531.+i*15,243.+i*5)
+			var span := Vector2(531.+i*15,134.+159.*_height+i*5)
 			var end := PI*lerpf(1.05,1.998,smoothstep(.43,2.62,t))
 			var start := minf(end,PI*lerpf(1.02,1.99,smoothstep(1.68,3.75,t)))
 			tint.a=energy*(.47-.07*i)
@@ -133,7 +138,7 @@ func _draw() -> void:
 			var u := (t-fposmod(i*.1557,2.09)-.157)/1.39
 			if u<0 or u>1:
 				continue
-			var h := 75.+102.*(.5+.5*sin(i*2.7))
+			var h := (68.+122.*(.5+.5*sin(i*2.7)))*(.49+.65*_height)
 			var x := 475.+fposmod(i*371.33,845.)+u*(79.+95.*sin(i*1.8))
 			var y := 232.+33.*cos(i*7.5)-h*sin(u*PI)+107.*u*u
 			tint.a=sin(PI*u)*energy*.83

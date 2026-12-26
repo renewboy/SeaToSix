@@ -3,6 +3,7 @@ extends Node3D
 const Batch := preload("res://world/details/surface.gd")
 const MINNOW := preload("res://cast/minnow.res")
 const SCALES := preload("res://cast/minnow.gdshader")
+var school: RefCounted
 var wave := Node3D.new()
 var foam := ShaderMaterial.new()
 var glints: Array[MeshInstance3D] = []
@@ -79,6 +80,9 @@ func pose(t: float, p: Vector3, lift: float, beginning: bool, ending: bool, held
 	wave.position=p+Vector3.BACK*.12
 	var pulse := 1.0 if held else 0.0
 	var size := .82+.22*lift+.113*pulse+.048*sin(t*2.42)
+	if school:
+		size *= 1.+.14*school.crest
+		wave.rotation.z = -.18*school.direction.y*school.crest
 	wave.scale=Vector3.ONE*size
 	foam.set_shader_parameter("time",t)
 	foam.set_shader_parameter("pulse",pulse)
@@ -98,7 +102,11 @@ func pose(t: float, p: Vector3, lift: float, beginning: bool, ending: bool, held
 		var swimmer := fish[i]
 		swimmer.visible = not beginning or lift>0.06
 		swimmer.scale=Vector3.ONE*(.0041-.00036*i)*appear
-		swimmer.position=p+Vector3(-.58+.41*i+.257*sin(phase),.193+.102*i+.195*cos(phase*1.12),.19+.075*i)
+		swimmer.position=p+Vector3(-.54+.38*(2-i)+.19*sin(phase),.193+.102*i+.195*cos(phase*1.12),.19+.075*i)
+		if school:
+			var shift: Vector2 = school.swim(i)
+			swimmer.position += Vector3(shift.x,-shift.y,0)*.0049
+			angle-=shift.y*.005
 		swimmer.rotation=Vector3(.04,0,angle)
 		if ending:
 			swimmer.position.x+=.32*sin(phase)

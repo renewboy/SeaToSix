@@ -104,6 +104,13 @@ vec3 bend(vec3 v) {
 	p.x += 1.025*arm*smoothstep(.0,.13,arm);
 	p.z += arm*.079;
 	p = (p-PINCH)*pose.x;
+	// Shorter phalanges and a rounder palm share the same pad origin.
+	// Preserve the wrist length that carries the forearm out of the frame.
+	if(!phone_hold && pose.z>0.) {
+		float palm=1.-smoothstep(-.17,.103,v.x);
+		p.x*=1.-.156*pose.z*palm;
+		p.yz*=1.+pose.z*palm*vec2(.063,.13);
+	}
 	if (phone_hold) p = cradle(p,v);
 	return p;
 }
@@ -127,7 +134,7 @@ void fragment() {
 	vec2 coord = vec2(local.x+.39*local.y,local.z+.81*local.y);
 	float grain = texture(pores,coord*1.55).r-.48;
 	float mottling = texture(pores,coord*.31).r-.48;
-	float adult = 1.-.52*pose.z;
+	float adult = 1.-.79*pose.z;
 	float joint = local.x+.343+.012*sin(15.*local.z+.54)+.002*grain;
 	if (digit == THUMB) joint = local.x+.304+.010*(local.z-.11);
 	float flex = (1.-smoothstep(.003,.044,abs(joint)))*smoothstep(.097,.169,local.y+local.z*.51);

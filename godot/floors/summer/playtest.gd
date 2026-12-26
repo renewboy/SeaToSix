@@ -3,6 +3,41 @@ extends RefCounted
 
 func run(f: Node) -> void:
 	var initial: float = f.amount
+	for i in 2:
+		var touch: Vector2 = f.tokens.centre(i)
+		f.press(touch)
+		f.release(touch)
+		f.advance(.86)
+		assert(f.tokens.close==i and f.tokens.zoom>.99)
+		var right := Vector2(1143,446)
+		f.press(right)
+		f.drag(right-Vector2(589,0))
+		assert(f.amount>.92)
+		f.cancel()
+		assert(f.tokens.close==i and f.amount==initial)
+		f.press(right)
+		f.release(right-Vector2(718,0))
+		f.advance(.17)
+		assert(f.desk.date.text=="2006")
+		if i==0:
+			for slot in 3:
+				var centre: Vector2 = f.at(f.tokens.model.to_global(f.tokens.SITES[slot]))
+				f.press(centre)
+				f.release(centre)
+				assert(f.tokens._visit==slot)
+		else:
+			var call: Vector2 = f.tokens.centre(1)
+			f.press(call)
+			f.release(call)
+			f.advance(.7)
+			assert(f.tokens._visit==3)
+		f.press(Vector2(383,512))
+		f.release(Vector2(1119,512))
+		f.press(Vector2(1450,692))
+		f.release(Vector2(1450,692))
+		f.advance(.92)
+		assert(f.tokens.close==-1 and is_equal_approx(f.amount,initial))
+	assert(f.tokens.seen==63 and f.memory.summer.keepsakes==63)
 	var edge: Vector2 = f.marker
 	var target: Vector2 = edge+f.arrow
 	f.press(edge)
