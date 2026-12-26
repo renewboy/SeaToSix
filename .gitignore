@@ -1,0 +1,11 @@
+/.DS_Store
+.DS_Store
+.godot/
+*.tmp
+*.translation
+/export/
+/.local/
+*.log
+export_credentials.cfg
+__pycache__/
+*.pyc

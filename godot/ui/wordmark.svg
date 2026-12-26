@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 108" width="2800" height="432" fill="none" stroke="#fff9e8" stroke-linejoin="round" stroke-linecap="round" stroke-width="7">
+<!-- Six hand-constructed, monoline glyphs on a common baseline. -->
+<g transform="translate(0,2)">
+ <path d="M5 29H35M21 7V84Q21 94 10 91M5 65L35 49M47 53H90V16H47V78Q47 91 60 91H81Q94 91 94 78M68 16V53"/>
+</g>
+<g transform="translate(119,2)">
+ <path d="M37 34Q46 23 50 7M46 19H94M30 56H97M48 34H87L82 85Q81 94 69 93M46 34L38 78H95M62 42L70 49M60 63L68 70"/>
+ <path stroke-width="8" d="M10 13L22 19M6 39L18 45M8 89Q16 83 23 68"/>
+</g>
+<g transform="translate(238,2)">
+ <path d="M11 11L23 22M6 43H21V78M7 91L22 78C43 76 53 99 94 86M44 8L51 21M82 7L73 23M36 26H90M32 48H96M64 27L63 41Q62 65 37 73M63 51Q73 71 91 75"/>
+</g>
+<g transform="translate(357,2)">
+ <path d="M42 10V87M42 42H86M6 89H95"/>
+</g>
+<g transform="translate(476,2)">
+ <path d="M47 7L55 20M6 34H94M36 53Q26 78 10 90M64 52Q78 67 91 90"/>
+</g>
+<g transform="translate(595,2)" stroke-width="6.3">
+ <path d="M5 31H34M20 8V93M20 34Q15 54 5 68M20 38L32 54M42 13L50 23M89 12L81 23M39 31H94M67 7V51M65 32Q56 44 40 49M69 32Q78 43 94 48M35 60H96M61 50L49 70Q72 78 91 91M84 61Q76 86 39 92"/>
+</g>
+</svg>

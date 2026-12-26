@@ -1,0 +1,134 @@
+extends SceneTree
+## Run from godot/ with godot --script ../tools/playtest.gd.
+## With a GPU, append -- --frames=/absolute/path for art review captures.
+
+const Game = preload("res://main.gd")
+var game: Game
+var frames := ""
+var failures := 0
+
+func _initialize() -> void:
+	for option in OS.get_cmdline_user_args():
+		if option.begins_with("--frames="):
+			frames = option.trim_prefix("--frames=")
+			DirAccess.make_dir_recursive_absolute(frames)
+	run.call_deferred()
+
+
+func verify(ok: bool, context: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(context)
+
+
+func advance(seconds: float) -> void:
+	for i in ceili(seconds*60):
+		game._frame(1.0/60.0)
+
+
+func capture(label: String) -> void:
+	if frames.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	await process_frame
+	for i in 3:
+		RenderingServer.force_draw(false)
+	var im := root.get_texture().get_image()
+	print("frame ", label, " ", im.get_size(), " ", game.phase)
+	verify(im.save_png(frames.path_join(label+".png"))==OK,"Could not save " + label)
+
+
+func touch(p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.position = p
+	e.pressed = down
+	root.push_input(e,true)
+
+
+func move(p: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = 0
+	e.position = p
+	root.push_input(e,true)
+	advance(0.14)
+
+
+func pull(p: Vector2, to: Vector2) -> void:
+	touch(p,true)
+	for i in range(1,5):
+		move(p.lerp(to,i/4.0))
+	touch(to,false)
+	advance(0.45)
+
+
+func run() -> void:
+	game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	game.set_process(false)
+	advance(3.75)
+	await capture("01_cover")
+	if not frames.is_empty():
+		touch(game.Breeze.SHORE,true)
+		touch(game.Breeze.SHORE,false)
+		verify(game.looking, "shore camera")
+		advance(1.15)
+		await capture("11_alley")
+		advance(4.15)
+		await capture("12_glide")
+		advance(6.0)
+		await capture("13_sea")
+		touch(Vector2(800,450),true)
+		touch(Vector2(800,450),false)
+		advance(3.2)
+		verify(is_zero_approx(game.dolly) and is_zero_approx(game.lift),"return from sea")
+	touch(game.Breeze.MUTE,true)
+	touch(game.Breeze.MUTE,false)
+	verify(game.sound.muted and game.phase == Game.Phase.COVER, "Mute also triggered start")
+	for dive in [false,true]:
+		touch(Vector2(1410,786),true)
+		touch(Vector2(1410,786),false)
+		advance(3)
+		verify(game.phase==Game.Phase.BREEZE,"start/replay")
+		await capture("02_fish")
+		pull(Vector2(286,507),Vector2(285,521))
+		verify(game.phase==Game.Phase.BREEZE,"too little pull")
+		pull(Vector2(320,511),Vector2(323,410))
+		verify(game.phase==Game.Phase.SEAM,"first wave")
+		advance(3)
+		await capture("03_seam")
+		pull(Vector2(820,521),Vector2(677,525))
+		verify(game.phase==Game.Phase.ARRIVAL,"seam")
+		advance(2.2)
+		await capture("04_nose")
+		advance(5)
+		verify(game.phase==Game.Phase.BRIDGE,"arriving at gap")
+		await capture("05_broken")
+		pull(game.HOME,Vector2(700,430))
+		advance(1.4)
+		verify(game.phase==Game.Phase.BRIDGE and game.kerchief.distance_to(game.HOME)<2, "missed bridge must rebound")
+		pull(game.HOME,game.CROSSING)
+		verify(game.phase==Game.Phase.CARRY,"handkerchief needs to connect")
+		advance(4.1)
+		await capture("06_eye")
+		var to := game.CROSSING + Vector2(4,100 if dive else -100)
+		touch(game.CROSSING,true)
+		move(to)
+		touch(to,false)
+		await capture("07_direction")
+		verify(game.phase==Game.Phase.SURF and (game.course>0)==dive,"dive/leap")
+		advance(1.74)
+		await capture("08_curve_down" if dive else "08_curve_up")
+		advance(5.0)
+		verify(game.phase==Game.Phase.WAIT,"little fish")
+		await capture("09_wait")
+		var red := game.late_fish
+		pull(red,red+Vector2(416,11))
+		verify(game.phase==Game.Phase.RETURN,"rescue")
+		advance(5.4)
+		verify(game.phase==Game.Phase.PLAY,"ending")
+		await capture("10_home")
+		frames = ""
+	print("Laundry Alley paths complete. Failures: ",failures)
+	game.queue_free()
+	await create_timer(0.35).timeout
+	quit(1 if failures else 0)

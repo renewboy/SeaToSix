@@ -1,0 +1,610 @@
+extends Node
+
+const Linen := preload("res://cloth/linen.gd")
+const Ocean := preload("res://cast/ocean.gd")
+const Alley := preload("res://world/alley.gd")
+const Rig := preload("res://world/laundry_line.gd")
+const Breeze := preload("res://ui/breeze.gd")
+const Shore := preload("res://sound/shore.gd")
+const PANELS := [Rect2(129, 176, 459, 484), Rect2(579, 141, 490, 570),
+		Rect2(1065, 185, 460, 469), Rect2(1146, 8, 245, 202)]
+const HOME := Vector2(1268.5, 109)
+const CROSSING := Vector2(1102, 416)
+enum Phase { COVER, BREEZE, SEAM, ARRIVAL, BRIDGE, CARRY, SURF, WAIT, RETURN, PLAY }
+
+var phase := Phase.COVER
+var elapsed := 0.0
+var clock := 0.0
+var idle := 0.0
+var pull := Vector2.ZERO
+var hold := -1
+var finger := -1
+var start := Vector2.ZERO
+var pointer := Vector2(800, 450)
+var anchor := Vector2.ZERO
+var latch := false
+var kerchief := HOME
+var tug := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var offsets := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var travel := 0.0
+var course := 0.0
+var spring := 0.0
+var carried_nose := Vector2.ZERO
+var exit_lead := Vector2.ZERO
+var late_fish := Vector2.ZERO
+var fish_start := Vector2.ZERO
+var pulse_x := -600.0
+var pulse_height := 0.0
+var pulse_speed := 0.0
+var blink_time := -2.0
+var last_rescue := Vector2.ZERO
+var looking := false
+var lift := 0.0
+var dolly := 0.0
+var projection := Sprite2D.new()
+var navigation := Label.new()
+var voyage_time := 0.0
+var scenery := Alley.new()
+var ocean := Ocean.new()
+var rig := Rig.new()
+var hud := Breeze.new()
+var sound := Shore.new()
+var sheets := []
+var drift := Vector2.ZERO
+var splash := 0.0
+
+
+func _ready() -> void:
+	var sky := CanvasLayer.new()
+	sky.layer = -10
+	add_child(sky)
+	sky.add_child(scenery)
+	scenery.setup()
+
+	var ink := SubViewport.new()
+	ink.size = Vector2i(1600, 900)
+	ink.transparent_bg = true
+	ink.disable_3d = true
+	ink.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(ink)
+	ink.add_child(ocean)
+	ocean.setup()
+
+	var laundry := SubViewport.new()
+	laundry.size = ink.size
+	laundry.own_world_3d = true
+	laundry.msaa_3d = Viewport.MSAA_2X
+	laundry.transparent_bg = true
+	laundry.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(laundry)
+	projection.centered = false
+	projection.texture = laundry.get_texture()
+	add_child(projection)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.position = Vector3(8, -4.5, 20)
+	camera.size = 9.0
+	laundry.add_child(camera)
+	camera.current = true
+	for i in PANELS.size():
+		var cloth := Linen.new()
+		laundry.add_child(cloth)
+		cloth.setup(PANELS[i], i, ink.get_texture())
+		cloth.set_backdrop(scenery.view.get_texture())
+		sheets.append(cloth)
+	var label := SubViewport.new()
+	label.size = Vector2i(490,404)
+	label.transparent_bg = true
+	label.disable_3d = true
+	label.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(label)
+	label.add_child(preload("res://ui/thread.gd").new())
+	sheets[3].set_sewing(label.get_texture())
+	var front := CanvasLayer.new()
+	front.layer = 4
+	add_child(front)
+	front.add_child(rig)
+	rig.setup(sheets)
+	front.add_child(hud)
+	navigation.text = "轻触返回晾衣巷"
+	navigation.size = Vector2(1600,64)
+	navigation.position = Vector2(0,781)
+	navigation.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	navigation.add_theme_font_override("font",Breeze.LETTER)
+	navigation.add_theme_font_size_override("font_size",26)
+	navigation.add_theme_color_override("font_color",Breeze.WHITE)
+	navigation.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	navigation.hide()
+	front.add_child(navigation)
+	add_child(sound)
+	_frame(0.0)
+
+
+func _next(value: Phase) -> void:
+	phase = value
+	elapsed = 0.0
+	idle = 0.0
+	hold = -1
+	latch = false
+	pull = Vector2.ZERO
+
+
+func _restart() -> void:
+	looking = false
+	dolly = 0.0
+	lift = 0.0
+	_next(Phase.BREEZE)
+	sound.begin()
+	pulse_speed = 0.0
+	kerchief = HOME
+	hud.flare = -1
+	travel = 0.0
+	course = 0.0
+	spring = 0.0
+	splash = 0.0
+	pulse_x = -600.0
+	blink_time = -2.0
+	for i in 4:
+		offsets[i] = Vector2.ZERO
+		tug[i] = Vector2.ZERO
+
+
+func _process(dt: float) -> void:
+	_frame(minf(dt, 0.08))
+
+
+func _frame(dt: float) -> void:
+	clock += dt
+	if looking:
+		voyage_time += dt
+	elif dolly <= 0.0:
+		voyage_time = 0.0
+	navigation.visible = looking and voyage_time < 5.0
+	navigation.modulate.a = smoothstep(1.25,1.85,voyage_time) * (1.0-smoothstep(3.4,4.9,voyage_time))
+	dolly = move_toward(dolly, 1.0 if looking else 0.0, dt * (0.096 if looking else 0.42))
+	lift = move_toward(lift, 1.0 if looking or dolly > 0.17 else 0.0, dt * 1.12)
+	if lift>0.0 or dolly>0.0:
+		projection.position.y = -786.0*smoothstep(0,1,lift)
+		rig.position = projection.position
+		hud.modulate.a = 1.0 - smoothstep(0,0.51,lift)
+		if lift > 0.0:
+			var aim := (pointer-Vector2(800,450)).clamp(Vector2(-800,-450),Vector2(800,450))
+			drift = drift.lerp(aim*0.017,1.0-exp(-dt*3.2))
+			scenery.pose(clock,drift,splash,smoothstep(0,1,dolly))
+			if lift < 1.0:
+				_update_cloth(dt)
+				_swim()
+				rig.queue_redraw()
+			return
+	projection.position = Vector2.ZERO
+	rig.position = Vector2.ZERO
+	hud.modulate.a = 1.0
+	elapsed += dt
+	if hold < 0:
+		idle += dt
+	pulse_x += pulse_speed * dt
+	splash = move_toward(splash, 0.0, 0.6 * dt)
+	spring = move_toward(spring, 0.0, 0.85 * dt)
+	var breeze := Vector2(4.0*sin(clock*0.34), 2.0*sin(clock*0.6))
+	drift = drift.lerp(breeze + (pointer-Vector2(800,450))*0.017, 1.0-exp(-dt*2.3))
+	_flow(dt)
+	_update_cloth(dt)
+	_swim()
+	scenery.pose(clock, drift, splash)
+	rig.queue_redraw()
+	_overlay()
+
+
+func _flow(dt: float) -> void:
+	match phase:
+		Phase.ARRIVAL:
+			if elapsed >= 5.2:
+				_next(Phase.BRIDGE)
+		Phase.CARRY:
+			# The whale can only travel along continuous cloth. Let its eye linger
+			# in the handkerchief while the player chooses the exit direction.
+			if hold != 3:
+				kerchief = kerchief.lerp(CROSSING, 1.0-exp(-dt*6.0))
+			if _touches_both(kerchief):
+				travel = minf(1.0, travel + dt / 4.5)
+				if travel > 0.94 and blink_time < clock - 3.0:
+					blink_time = clock
+		Phase.SURF:
+			if elapsed > 3.6:
+				_next(Phase.WAIT)
+		Phase.RETURN:
+			if elapsed >= 4.6:
+				_next(Phase.PLAY)
+
+
+func _update_cloth(dt: float) -> void:
+	var blend := 1.0 - exp(-dt*9.0)
+	var right := 0.0
+	var mid := 0.0
+
+	if phase >= Phase.BREEZE and phase <= Phase.CARRY:
+		right = 113.0
+		if phase <= Phase.SEAM:
+			mid = 105.0
+			if hold == 1:
+				mid += clampf(pull.x, -118.0, 20.0)
+	if phase == Phase.SURF:
+		right = 113.0 * (1.0-smoothstep(0.28,1.78,elapsed))
+		kerchief = kerchief.lerp(HOME, (1.0-exp(-dt*3.5))*smoothstep(1.0,2.0,elapsed))
+	elif phase == Phase.BRIDGE and hold < 0:
+		kerchief = kerchief.lerp(HOME, 1.0-exp(-dt*7.0))
+	if phase == Phase.BREEZE:
+		mid *= smoothstep(0.0,0.92,elapsed)
+		right *= smoothstep(0.0,0.92,elapsed)
+	offsets[1] = offsets[1].lerp(Vector2(mid, 0.05*mid),blend)
+	offsets[2] = offsets[2].lerp(Vector2(right, -right*0.09),blend)
+	offsets[3] = kerchief - HOME
+	rig.kerchief_loose = clampf(kerchief.distance_to(HOME)/100,0.0,1.0)
+	sheets[3].set_embroidery(1.0 - rig.kerchief_loose)
+	var power := 0.23 + 0.35*splash
+	if phase >= Phase.BREEZE and phase <= Phase.SEAM:
+		power = 0.035 + 0.45*splash
+	for i in 4:
+		var goal := Vector2.ZERO
+		if i == hold and i < 3:
+			goal = Vector2(clampf(pull.x*0.56,-96,96),clampf(pull.y*0.7,-103,74))
+			if phase == Phase.SEAM:
+				goal.x *= 0.14
+			elif phase == Phase.WAIT:
+				goal *= 0.32
+		if i == 3 and phase == Phase.CARRY:
+			goal.y = (kerchief.y - CROSSING.y) * 0.12
+		tug[i] = tug[i].lerp(goal,1.0-exp(-dt*(22.0 if i==hold else 8.0)))
+		var wave := Vector3(pulse_x, 220.0, pulse_height)
+		if phase == Phase.COVER or phase == Phase.PLAY:
+			if pulse_x < -300 or pulse_x > 1930:
+				wave = Vector3(fposmod(clock*202,2300.0)-350.0, 280.0, 39)
+		elif phase == Phase.BREEZE and hold < 0:
+			wave = Vector3(312 + 121*sin(clock*2), 154, 33+19*sin(clock*3))
+		elif phase == Phase.BRIDGE:
+			wave = Vector3(914+28*sin(clock*2), 156, 22)
+		elif phase == Phase.CARRY:
+			wave = Vector3(959+travel*337, 178, 42)
+		if phase == Phase.SEAM and pulse_x > 508:
+			wave = Vector3(508 + 11*sin(clock*2.9), 172, 44 + 16*sin(clock*2.23))
+		if i == 3:
+			wave.z *= 0.17
+		var filling := 0.0
+		if phase == Phase.BREEZE and i == 0:
+			filling = 0.76
+		elif phase == Phase.SEAM:
+			filling = 0.82 if i == 0 else (0.8 * (1.0 - smoothstep(15, 74, mid)) if i == 1 else 0.0)
+		elif phase == Phase.ARRIVAL:
+			filling = 0.84 * (1.0 - smoothstep(0.28, 3.9, elapsed)) if i < 2 else 0
+		elif phase == Phase.PLAY or phase == Phase.RETURN:
+			filling = 0.72 * splash
+		elif phase == Phase.BRIDGE and i == 3 and latch:
+			filling = 0.52
+		sheets[i].tint(filling)
+		sheets[i].pose(clock,offsets[i],tug[i],wave,power)
+
+
+func _swim() -> void:
+	var sway := sin(clock*0.79)
+	var nose := Vector2(1447+17*sway, 276+13*sin(clock*0.93))
+	var length := 1170.0
+	var pitch := -0.76 + sway*0.13
+	var visibility := 1.0
+	var lead := Vector2(1370,492)
+	var red := Vector2(400,534)
+	var fish := []
+	var flick := Vector2(19*sin(clock*1.43),16*cos(clock*1.86))
+	match phase:
+		Phase.COVER:
+			pass
+		Phase.BREEZE, Phase.SEAM:
+			visibility = 0.0
+			var push := clampf(-pull.y*0.54, -42, 80) if hold == 0 else 0.0
+			lead = Vector2(384,428-push) if phase == Phase.BREEZE else Vector2(384,420).lerp(Vector2(488,408),smoothstep(0,0.92,elapsed))
+			red = Vector2(238, 461-push)
+		Phase.ARRIVAL:
+			var a := smoothstep(0.0,5.1,elapsed)
+			nose = Vector2(79 + 921*(1.0-pow(1.0-a,1.7)), 414-60*a)
+			pitch = -0.24
+			visibility = smoothstep(0.36,1.6,elapsed)
+			lead = Vector2(490,408).lerp(Vector2(932,286), smoothstep(0.0,2.8,elapsed))
+			red = Vector2(251,492)
+		Phase.BRIDGE:
+			nose = Vector2(1000+8*sway, 354+10*sin(clock))
+			pitch = -0.24
+			lead = Vector2(932,286)
+			red = Vector2(251,492)
+		Phase.CARRY:
+			nose = Vector2(1000+350*travel, 354-19*travel+0.88*(kerchief.y-CROSSING.y))
+			carried_nose = nose
+			pitch = -0.24 + (kerchief.y-CROSSING.y)*0.0018
+			lead = Vector2(932,286).lerp(Vector2(1455,286), smoothstep(0.0,0.87,travel))
+			lead.y += 148 * sin(smoothstep(0.0,0.87,travel) * PI)
+			exit_lead = lead
+			red = Vector2(251,492)
+		Phase.SURF:
+			var arc := sin(PI * smoothstep(0.0, 3.6, elapsed))
+			nose.x = lerpf(carried_nose.x,nose.x,smoothstep(0.0,2.25,elapsed))
+			nose.y = lerpf(carried_nose.y, nose.y + 46, smoothstep(0.0,3.6,elapsed))
+			nose.y = lerpf(nose.y, 350 + course*87, arc)
+			pitch = lerpf(-0.24,pitch,smoothstep(0,3.6,elapsed)) + course*0.34*arc
+			lead = exit_lead.lerp(lead, smoothstep(0,2.8,elapsed))
+			red = Vector2(251,492)
+		Phase.WAIT:
+			red = Vector2(251,492)
+			if hold == 0:
+				red = fish_start + Vector2(clampf(pull.x,-90,1080),clampf(pull.y,-192,50)) - flick
+				red.y -= 136.0 * sin(PI*clampf((red.x-248)/1080.0,0,1))
+			nose.y += 46+14*sin(clock*1.4)
+		Phase.RETURN, Phase.PLAY:
+			if phase == Phase.RETURN:
+				red = last_rescue.lerp(Vector2(1220,471), smoothstep(0.0,2.8,elapsed))
+				red.y -= sin(smoothstep(0,2.8,elapsed)*PI)*116
+				nose.y += 46*(1-smoothstep(0,1.75,elapsed))-38*sin(PI*smoothstep(0,4.6,elapsed))
+			else:
+				red = Vector2(1220,471) + Vector2(87*sin(elapsed*0.41),18*sin(elapsed))
+				if hold >= 0:
+					nose.y += clampf(pull.y*0.26,-45,64)
+					pitch += clampf(pull.y*0.002,-0.34,0.43)
+				nose.y -= 29*spring
+	late_fish = red+flick
+	if phase != Phase.COVER:
+		fish = [lead+Vector2(32*sway,12*sin(clock*2)), lead+Vector2(-82+14*sin(clock),-26+19*sin(clock*1.94)), late_fish]
+		for n in fish.size():
+			if fish[n].x < 515.0 or fish[n].x > 1180.0:
+				var index := 0 if fish[n].x < 515.0 else 2
+				var u := clampf((fish[n].x - PANELS[index].position.x - offsets[index].x + 29.0)/PANELS[index].size.x,0.0,1.0)
+				var rim: Vector2 = sheets[index].point(Vector2(u,1.0))
+				fish[n].y = minf(fish[n].y,rim.y - 31.0)
+	var eye_dt := clock - blink_time
+	var blink := smoothstep(0,0.12,eye_dt) * (1-smoothstep(0.23,0.57,eye_dt))
+	ocean.pose(clock,nose,length,pitch,visibility,fish,blink)
+
+
+func _in_cloth(i: int, at: Vector2) -> bool:
+	var zone: Rect2 = PANELS[i]
+	zone.position += offsets[i]
+	if not zone.grow(64).has_point(at):
+		return false
+	var v := clampf((at.y - zone.position.y) / zone.size.y,0,1)
+	var a: Vector2 = sheets[i].point(Vector2(0,v))
+	var b: Vector2 = sheets[i].point(Vector2(1,v))
+	var u := clampf(inverse_lerp(a.x,b.x,at.x),0,1)
+	var top: Vector2 = sheets[i].point(Vector2(u,0))
+	var hem: Vector2 = sheets[i].point(Vector2(u,1))
+	return at.x >= a.x-28 and at.x <= b.x+28 and at.y >= top.y-27 and at.y <= hem.y+54
+
+
+func _touches_both(center: Vector2) -> bool:
+	var v := clampf((center.y-160.0)/498.0,0,1)
+	var left: Vector2 = sheets[1].point(Vector2(1,v))
+	var right: Vector2 = sheets[2].point(Vector2(0,v))
+	return center.x-122 <= left.x+12 and center.x+111 >= right.x-12 and absf(center.y-CROSSING.y)<115
+
+
+func _pick(at: Vector2) -> int:
+	if phase == Phase.BRIDGE or phase == Phase.CARRY:
+		return 3 if _in_cloth(3,at) else -1
+	if phase == Phase.WAIT:
+		return 0 if at.distance_to(late_fish) < 118 or _in_cloth(0,at) else -1
+	for i in 3:
+		if _in_cloth(i,at):
+			return i
+	return -1
+
+
+func press(at: Vector2) -> void:
+	pointer = at
+	if looking or dolly>0.0:
+		looking = false
+		return
+	if phase in [Phase.PLAY, Phase.COVER] and at.distance_to(Breeze.SHORE) < 95:
+		looking = true
+		if not sound.surf.playing:
+			sound.begin()
+		pointer = Vector2(800,450)
+		return
+	if at.distance_to(Breeze.MUTE)<40:
+		sound.set_muted(not sound.muted)
+		return
+	if phase == Phase.COVER or (phase!=Phase.PLAY and at.distance_to(Breeze.AGAIN)<40) or (phase == Phase.PLAY and at.distance_to(Breeze.REPLAY)<126):
+		_restart()
+		return
+	hold = _pick(at)
+	if hold < 0:
+		idle = maxf(4.0,idle)
+		hud.response(at,false)
+		return
+	latch = false
+	idle = 0
+	start = at
+	anchor = kerchief
+	fish_start = late_fish
+	pull = Vector2.ZERO
+	sound.take()
+	if phase in [Phase.BRIDGE, Phase.CARRY, Phase.PLAY]:
+		blink_time = clock
+
+
+func drag(at: Vector2) -> void:
+	pointer = at
+	if hold < 0:
+		return
+	pull = at - start
+	var near := false
+	match phase:
+		Phase.BREEZE:
+			near = hold == 0 and pull.y < -54
+		Phase.SEAM:
+			near = hold == 1 and pull.x < -82
+		Phase.BRIDGE:
+			kerchief = (anchor+pull).clamp(Vector2(115,84),Vector2(1485,793))
+			near = _touches_both(kerchief)
+		Phase.CARRY:
+			kerchief = (anchor + pull).clamp(CROSSING - Vector2(150,90), CROSSING + Vector2(150,90))
+			near = absf(pull.y)>43 and _touches_both(kerchief)
+		Phase.WAIT:
+			near = pull.x>173
+	if near and not latch:
+		sound.ripple(1.28)
+		hud.response(at,true)
+	latch = near
+
+
+func _crest(x: float, height: float, speed: float) -> void:
+	pulse_x = x
+	pulse_height = height
+	pulse_speed = speed
+	splash = 1.0
+
+
+func release(at: Vector2) -> void:
+	if hold < 0:
+		return
+	drag(at)
+	var success := latch
+	var strength := clampf(pull.length()/126.0,0,1)
+	var panel := hold
+	hold = -1
+	if strength>0.19:
+		sound.flap(strength)
+	if success:
+		match phase:
+			Phase.BREEZE:
+				_crest(160, 98, 315)
+				sound.music()
+				_next(Phase.SEAM)
+			Phase.SEAM:
+				_crest(450, 83, 380)
+				sound.sing(0.86)
+				_next(Phase.ARRIVAL)
+			Phase.BRIDGE:
+				kerchief = CROSSING
+				_crest(850, 55, 375)
+				travel = 0
+				carried_nose = Vector2(1000,354)
+				exit_lead = Vector2(932,286)
+				_next(Phase.CARRY)
+			Phase.CARRY:
+				course = clampf(pull.y/106.0,-1.0,1.0)
+				_crest(675, 51, 438)
+				sound.sing(1.10 if course < 0.0 else 0.78)
+				_next(Phase.SURF)
+			Phase.WAIT:
+				last_rescue = fish_start + Vector2(clampf(pull.x,-90,1080),clampf(pull.y,-192,50))
+				last_rescue.y -= 136.0 * sin(PI*clampf((last_rescue.x-248)/1080.0,0,1))
+				_crest(late_fish.x, 90, 442)
+				sound.music()
+				sound.sing(1.0)
+				_next(Phase.RETURN)
+	elif phase == Phase.PLAY:
+		_crest(at.x, 40+strength*91, 372)
+		spring = 1
+		if panel == 2:
+			sound.ripple(0.92)
+	else:
+		hud.response(at,false)
+		idle = 4.5
+	latch = false
+	pull = Vector2.ZERO
+
+
+func _overlay() -> void:
+	hud.title = phase == Phase.COVER
+	hud.done = phase == Phase.PLAY
+	hud.cursor = pointer
+	hud.muted = sound.muted
+	hud.clock = clock
+	hud.curtain = 1.0-smoothstep(0,0.86,elapsed) if phase == Phase.BREEZE else 0
+	hud.text_alpha = smoothstep(0.15,0.7,elapsed)
+	hud.target = Vector2.ZERO
+	hud.direction = Vector2.ZERO
+	hud.glow = smoothstep(1.0,2.2,idle) if hold < 0 else 0.0
+	match phase:
+		Phase.BREEZE:
+			hud.message = "松手，把浪抖出来" if latch else "捏住左边的床单，向上抖一抖"
+			hud.guide = sheets[0].point(Vector2(0.70,0.84))
+			hud.direction = Vector2(0,-78)
+		Phase.SEAM:
+			hud.message = "接住了，松手" if latch else "把中间的床单往左拉，接住浪"
+			hud.guide = sheets[1].point(Vector2(0.32,0.69))
+			hud.direction = Vector2(-124,0)
+		Phase.BRIDGE:
+			hud.message = "松手，让鲸游过来" if latch else "把绣鱼的手帕拉到两块布之间"
+			hud.guide = kerchief + Vector2(-50,49)
+			hud.direction = (CROSSING-hud.guide)*0.37
+			if hold == 3:
+				hud.glow = 0.90
+				hud.direction = Vector2.ZERO
+				hud.guide = CROSSING
+			hud.target = CROSSING
+		Phase.CARRY:
+			hud.message = "向上跃，还是往下潜？抖一下手帕"
+			if latch:
+				hud.message = "松手，往上跃" if pull.y<0 else "松手，往下潜"
+			hud.guide = CROSSING+Vector2(-76,8)
+			hud.glow *= smoothstep(5.4,6.45,idle)
+			hud.direction = Vector2(0,-64 if fmod(idle,5.0)<2.5 else 64)
+			if hold == 3 and not _touches_both(kerchief):
+				hud.message = "别松开两边，鲸还在等你"
+			elif travel < 0.92 and hold < 0:
+				hud.message = ""
+		Phase.WAIT:
+			hud.message = "慢点儿，还有一条呢。" if elapsed<2.8 else "牵着小红鱼，往右送一程"
+			if latch:
+				hud.message = "松手吧，它追上了"
+			hud.guide = late_fish + Vector2(-12,29)
+			hud.direction = Vector2(196,0)
+		_:
+			hud.message = ""
+			hud.glow = 0
+	hud.layout()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_V or (looking and event.keycode == KEY_ESCAPE):
+			_cancel()
+			looking = not looking
+			if looking and not sound.surf.playing:
+				sound.begin()
+			pointer = Vector2(800,450)
+		elif event.keycode == KEY_M:
+			sound.set_muted(not sound.muted)
+		elif event.keycode == KEY_R or (phase==Phase.COVER and event.keycode==KEY_SPACE):
+			_restart()
+		elif event.keycode == KEY_ESCAPE:
+			_cancel()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and finger == -1:
+		if event.pressed:
+			press(event.position)
+		else:
+			release(event.position)
+	elif event is InputEventMouseMotion and finger == -1:
+		drag(event.position)
+	elif event is InputEventScreenTouch:
+		if event.pressed and finger == -1:
+			finger = event.index
+			press(event.position)
+		elif event.index == finger and not event.pressed:
+			finger = -1
+			if event.canceled:
+				_cancel()
+			else:
+				release(event.position)
+	elif event is InputEventScreenDrag and event.index == finger:
+		drag(event.position)
+
+
+func _cancel() -> void:
+	hold = -1
+	finger = -1
+	pull = Vector2.ZERO
+	latch = false
+	if phase == Phase.CARRY:
+		kerchief = CROSSING
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_cancel()

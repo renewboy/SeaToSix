@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+ <defs>
+  <linearGradient id="dawn" x2=".3" y2="1">
+   <stop stop-color="#74b7dc"/><stop offset=".48" stop-color="#ffc28a"/><stop offset="1" stop-color="#fff0ce"/>
+  </linearGradient>
+  <linearGradient id="sea" x2=".5" y2="1">
+   <stop stop-color="#4cb5c8"/><stop offset="1" stop-color="#004376"/>
+  </linearGradient>
+  <clipPath id="tile"><rect x="16" y="16" width="480" height="480" rx="110"/></clipPath>
+ </defs>
+ <g clip-path="url(#tile)">
+  <path fill="url(#dawn)" d="M0 0H512V512H0z"/>
+  <circle cx="330" cy="151" r="65" fill="#fffad5"/>
+  <path d="M0 158Q262 217 512 100" fill="none" stroke="#765951" stroke-width="6"/>
+  <path fill="#fff5dc" d="M106 175Q262 210 420 134Q442 262 420 371Q290 337 80 414Q155 338 106 175"/>
+  <path fill="#e7b17f" d="M119 155L135 158L130 202L114 199M393 120L409 116L419 159L403 163Z"/>
+  <path fill="url(#sea)" d="M0 367 C162 462 265 202 512 303V512H0Z"/>
+  <path fill="#07456a" d="M0 417C241 516 280 254 512 362V512H0Z"/>
+  <g fill="#d95334" transform="translate(252,256) rotate(-17)">
+   <path d="M-30 1Q40 -76 114 0Q55 62 -30 1 M-25 1L-82 -35Q-65 -3 -82 42Z"/>
+   <circle cx="83" cy="-6" r="7" fill="#fff5d5"/>
+  </g>
+ </g>
+</svg>
