@@ -1,0 +1,31 @@
+shader_type spatial;
+render_mode cull_disabled,unshaded,depth_draw_never;
+uniform vec3 start;
+uniform vec3 end;
+uniform float reach;
+uniform float rise;
+uniform float clock;
+uniform float strength;
+void vertex(){
+	float t = UV.y*reach;
+	float bank = 2.*UV.x-1.;
+	vec3 p = mix(start,end,t);
+	float swell = .005*sin(19.*t-clock*3.)*sin(PI*t);
+	p.y += rise*sin(PI*t) + swell*(1.-abs(bank));
+	vec3 lateral = normalize(vec3(end.z-start.z,.0,start.x-end.x));
+	p += lateral * bank*(.039+.011*sin(10.*t+clock));
+	p.y += .011*bank;
+	VERTEX = p;
+}
+void fragment(){
+	vec2 p=vec2(UV.x*2.-1.,UV.y*reach);
+	float w=p.x+.23*sin(p.y*15.-clock*2.1);
+	float k=p.x-.23*cos(p.y*9.-clock*1.6);
+	float foam=sin(47.*p.y-5.*clock+11.*k)+cos(8.*w+sin(p.y*18.));
+	float glint=smoothstep(.3,1.83,foam);
+	float line=exp(-22.*abs(w-.31))+.82*exp(-13.*abs(k+.26));
+	float edge=1.-smoothstep(.42,1.,abs(p.x));
+	vec3 sea = mix(vec3(.085,.51,.64),vec3(1.,.878,.51),min(1.,line+.73*glint));
+	ALBEDO = sea + vec3(.46,.75,.76)*glint*.53;
+	ALPHA = edge*strength*min(1.,.28+.49*glint+.76*line);
+}

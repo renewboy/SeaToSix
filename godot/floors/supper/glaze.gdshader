@@ -1,0 +1,68 @@
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+
+uniform float tide;
+varying vec3 p;
+varying vec3 n;
+varying vec3 world;
+void vertex(){
+	p = VERTEX;
+	n = normalize(mat3(MODEL_MATRIX)*NORMAL);
+	world = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+}
+
+float line(float d, float r){
+	float aa = min(0.001,max(fwidth(d)*.65,.00012));
+	return 1.-smoothstep(r-aa,r+aa,abs(d));
+}
+float petal(vec2 q) {
+	float a = atan(q.y,q.x+.00001);
+	return 1.-smoothstep(.72,.81,length(q) - .22*cos(a*6.+.5));
+}
+
+void fragment(){
+	float a = atan(p.z,p.x);
+	float y = p.y;
+	float turn = a/TAU;
+	float brush = sin(89.*a+924.*y)*sin(270.*a-350.*y);
+	float s = y + .00026*brush;
+	vec3 indigo = mix(vec3(.051,.203,.46), vec3(.10,.41,.63), .40+.33*sin(a*39.+y*106.)+.14*brush);
+	vec3 cream = vec3(.975,.976,.952);
+	float ink = max(line(s-.128,.0018),line(s-.1215,.00068));
+	ink = max(ink,max(line(s-.013,.0017),line(s-.007,.0011)));
+	ink = max(ink,max(line(s-.045,.0011),line(s-.041,.0018)));
+	float band = smoothstep(.047,.050,s)*(1.-smoothstep(.116,.118,s));
+	vec2 wave = vec2(a*13.,(s-.056)*50.);
+	float strand = s - .080 - .017*sin(wave.x);
+	float vine = line(strand,.00155);
+	ink = max(ink,band*vine);
+	vec2 q = vec2((fract(turn*13.+.25)-.5)*3.0,(s-.079)*6.);
+	vec2 medallion = vec2((fract(turn*13.+.5)-.5)*4.7,(s-.082)*2.52/.073);
+	float bloom = petal(medallion);
+	bloom *= smoothstep(.20,.26,length(medallion));
+	float dot_ink = 1.-smoothstep(.098,.16,length(medallion));
+	vec2 leaves = vec2(q.x*.65,q.y*5.5);
+	float leaf = 1.-smoothstep(.10,.19,abs(leaves.x + .34*leaves.y) + .27*leaves.y*leaves.y);
+	ink=max(ink,band*max(dot_ink,max(leaf,bloom)));
+	float scallop = abs(sin(a*31.));
+	ink=max(ink,band*line(s-.108-.004*scallop,.00086));
+	ink=max(ink,band*line(s-.058+.004*scallop,.00086));
+	float lip = line(y-.1367,.00072);
+	vec3 gl = mix(cream,indigo,ink);
+	gl = mix(gl,vec3(.96,.65,.22),lip);
+	vec3 norm = normalize(n);
+	vec3 ray = reflect(normalize(world-CAMERA_POSITION_WORLD),norm);
+	float sky = smoothstep(-.1,.8,ray.y);
+	float glint = pow(max(0.,dot(ray,normalize(vec3(.45,.31,-.89)))),54.);
+	float strip = 1.-smoothstep(0.,.09,abs(ray.x+.15));
+	float bounce = smoothstep(.012,.053,y);
+	float ground = smoothstep(.009,.13,s);
+	gl *= mix(vec3(.67,.725,.83),vec3(1.,.98,.93),ground);
+	gl *= (.896+.104*cos(a+2.08));
+	ALBEDO = gl * mix(.44,1.,bounce);
+	EMISSION = vec3(.14,.16,.21)*sky*(.24+.76*strip)+vec3(.61,.43,.21)*glint;
+	EMISSION += gl * (.087+.21*bounce)+ink*vec3(.051,.162,.25)*tide;
+}
+void light(){
+	DIFFUSE_LIGHT += .55*max(0.,dot(NORMAL,LIGHT))*LIGHT_COLOR*ALBEDO*ATTENUATION/PI;
+}

@@ -309,3 +309,8 @@ func _garment(q: float, width: float, length_m: float, cut: int, dye: Color) -> 
 
 func pose(t: float, strength: float) -> void:
 	_material.set_shader_parameter("air",Vector2(t,strength))
+
+
+
+func light_from_below(sweep: float, force: float) -> void:
+	_material.set_shader_parameter("undertow",Vector2(sweep,force))

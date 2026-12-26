@@ -69,3 +69,8 @@ func _tube(p: Vector3, top: float, bottom: float, length: float, tint: Color) ->
 		_tool.add_vertex(q)
 		_tool.add_vertex(q + v * bottom)
 		_tool.add_vertex(q + u * bottom)
+
+
+
+func ring(phase: float, force: float) -> void:
+	material_override.set_shader_parameter("toss",Vector2(phase,force))

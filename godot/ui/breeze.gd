@@ -11,6 +11,7 @@ const AGAIN := Vector2(1450, 62)
 const REPLAY := Vector2(1430,786)
 const SHORE := Vector2(1140,786)
 const PLAY := Vector2(1402,787)
+var journey := false
 var title := true
 var done := false
 var muted := false
@@ -40,6 +41,12 @@ func _ready() -> void:
 	add_child(tint)
 
 
+func fit_frame(margin: Vector2) -> void:
+	get_child(0).position = -margin
+	get_child(0).size = Vector2(1600,900)+2.*margin
+	veil.set_shader_parameter("margin",margin/Vector2(1600,900))
+
+
 func layout() -> void:
 	veil.set_shader_parameter("cover", float(title))
 	veil.set_shader_parameter("finish", float(done))
@@ -67,10 +74,10 @@ func _draw() -> void:
 			draw_string(DISPLAY, Vector2(84,775), "风还在吹。", HORIZONTAL_ALIGNMENT_LEFT, -1, 51, WHITE)
 			draw_string(LETTER, Vector2(87,839), "再抖抖床单，鲸会陪你多游一会儿。", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, WHITE)
 			_action(SHORE,"去看海")
-			_action(REPLAY, "再玩一次")
+			_action(REPLAY, "上三楼" if journey else "再玩一次")
 		elif not message.is_empty():
 			_centered(LETTER, message, Vector2(800,826), 31, Color(WHITE, text_alpha))
-		if not title and not done:
+		if not title and (not done or journey):
 			_button(AGAIN, 0)
 		_button(MUTE, 1)
 		if glow > 0.01 and not title and not done:

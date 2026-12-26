@@ -5,6 +5,7 @@ const Geometry := preload("res://world/details/surface.gd")
 const WOOD := Color("d7934b")
 const IRON := Color("4e4641")
 var sheets := []
+var margin := Vector2.ZERO
 var kerchief_loose := 0.0
 var top_left := Vector2.ZERO
 var top_right := Vector2.ZERO
@@ -99,13 +100,13 @@ func _make_rope() -> ArrayMesh:
 func refresh() -> void:
 	var first: Vector2 = sheets[0].peg(false)
 	var last: Vector2 = sheets[2].peg(true)
-	_rope(0,Vector2(-10,first.y-72),first)
+	_rope(0,Vector2(-10-margin.x,first.y-72-margin.x*.225),first)
 	for i in 2:
 		_rope(i+1,sheets[i].peg(true),sheets[i+1].peg(false))
-	_rope(3,last,Vector2(maxf(last.x+8,1620),last.y-31))
+	_rope(3,last,Vector2(maxf(last.x+8,1620+margin.x),last.y-31))
 	var shift := Vector2(0,-8.0*kerchief_loose)
-	_rope(4,Vector2(790,-9),top_left+shift)
-	_rope(5,top_right+shift,Vector2(1608,-14))
+	_rope(4,Vector2(790-margin.y*.64,-9-margin.y),top_left+shift)
+	_rope(5,top_right+shift,Vector2(1608+margin.x,-14-margin.y))
 	cords[6].visible = kerchief_loose > 0.01
 	if cords[6].visible:
 		_rope(6,top_left+shift,top_right+shift)

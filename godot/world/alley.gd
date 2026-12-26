@@ -1,5 +1,6 @@
 extends Node2D
 ## The shared camera texture drives both the background and light transmitted through cotton.
+const Kit := preload("res://shared/stage.gd")
 const Houses := preload("res://world/architecture/houses.gd")
 const Garden := preload("res://world/details/balconies.gd")
 const Coast := preload("res://world/horizon/coast.gd")
@@ -15,7 +16,7 @@ var linen := preload("res://world/near_line.gd").new()
 var paint := ShaderMaterial.new()
 var stage := Sprite2D.new()
 var sun := DirectionalLight3D.new()
-var contact := ShaderMaterial.new()
+var contact: ShaderMaterial
 
 
 func setup() -> void:
@@ -24,15 +25,7 @@ func setup() -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	view.msaa_3d = Viewport.MSAA_2X
 	add_child(view)
-	var world := WorldEnvironment.new()
-	var light := Environment.new()
-	light.background_mode = Environment.BG_COLOR
-	light.background_color = Color("a4c9fa")
-	light.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	light.ambient_light_color = Color("b7d2fa")
-	light.ambient_light_energy = 0.68
-	world.environment = light
-	view.add_child(world)
+	Kit.daylight(view,sun)
 	lens.fov = 52.0
 	lens.near = 0.1
 	lens.far = 1200.0
@@ -40,14 +33,6 @@ func setup() -> void:
 	lens.rotation_degrees = FRAME
 	view.add_child(lens)
 	lens.current = true
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 51.0
-	sun.light_color = Color("ffdfa8")
-	sun.light_energy = 1.2
-	sun.shadow_bias = 0.021
-	sun.shadow_normal_bias = 0.50
-	view.add_child(sun)
-	sun.look_at(Vector3(-0.8,-0.65,0.40))
 	view.add_child(coast)
 	coast.setup()
 	view.add_child(houses)
@@ -64,16 +49,7 @@ func setup() -> void:
 	promenade.setup()
 	# The contact pass works on the depth of the street only. UI, cotton and
 	# the creatures use independent views and keep their native sharpness.
-	var plane := QuadMesh.new()
-	plane.size = Vector2(2,2)
-	contact.shader = preload("res://world/occlusion.gdshader")
-	contact.render_priority = -122
-	var pass_node := MeshInstance3D.new()
-	pass_node.mesh = plane
-	pass_node.material_override = contact
-	pass_node.extra_cull_margin = 100.0
-	pass_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lens.add_child(pass_node)
+	contact = Kit.occlusion(lens)
 	paint.shader = preload("res://world/evening.gdshader")
 	stage.material = paint
 	stage.texture = view.get_texture()
@@ -81,16 +57,14 @@ func setup() -> void:
 	add_child(stage)
 
 
-func resize(extent: Vector2i) -> void:
-	# Sample narrow branches and wires in the 3D pass. Keep UI at native density.
-	var size := extent
-	var handheld := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
-	if not handheld and extent.x < 2560:
-		var extra := 16 if OS.has_feature("web") else 30
-		size = Vector2i(16,9) * mini(160,extent.x/16+extra)
-	view.size = size
-	view.msaa_3d = Viewport.MSAA_4X if size.x <= 2880 and not handheld else Viewport.MSAA_2X
-	stage.scale = Vector2(1600,900) / Vector2(size)
+func resize(extent: Vector2i, frame := Vector2(1600,900)) -> void:
+	Kit.fit(view,stage,extent)
+	var ratio := frame/Vector2(1600,900)
+	var size := Vector2(view.size)*ratio
+	size *= minf(1., (2880. if OS.has_feature("web") else 3840.)/maxf(size.x,size.y))
+	view.size = Vector2i(size.round())
+	stage.scale = frame/Vector2(view.size)
+	lens.fov = rad_to_deg(2.*atan(tan(deg_to_rad(26.))*ratio.y))
 
 
 func pose(t: float, drift: Vector2, swell: float, look := 0.0) -> void:

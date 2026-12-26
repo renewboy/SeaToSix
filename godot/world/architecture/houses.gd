@@ -38,9 +38,11 @@ var _glazing: Array[Transform3D] = []
 var _glass_color: PackedColorArray = []
 
 
-func setup() -> void:
-	for side in [-1, 1]:
-		for bay in WEST.size():
+func setup(side_filter := 0, first_bay := 0, last_bay := WEST.size()) -> void:
+	for side in [-1,1]:
+		if side_filter != 0 and side_filter != side:
+			continue
+		for bay in range(first_bay,last_bay):
 			var rise := HEIGHTS[0 if side < 0 else 1][bay] as int
 			for floor_id in rise:
 				var site := _site(side, bay, floor_id)
@@ -87,6 +89,8 @@ func setup() -> void:
 	_glass_color.clear()
 	_rooms.build(sites)
 	add_child(_rooms)
+	if side_filter != 0:
+		return
 	_curtain()
 	var chime := preload("res://world/architecture/chime.gd").new()
 	chime.position = Vector3(-4.48, 11.69, -2.31)

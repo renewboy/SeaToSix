@@ -61,6 +61,20 @@ func pull(p: Vector2, to: Vector2) -> void:
 	advance(0.45)
 
 
+func seam_x(panel: int, edge: float, y: float) -> float:
+	var low := 0.0
+	var high := 1.0
+	var point := Vector2.ZERO
+	for i in 12:
+		var v := (low+high)*0.5
+		point = game.sheets[panel].point(Vector2(edge,v))
+		if point.y < y:
+			low = v
+		else:
+			high = v
+	return point.x
+
+
 func run() -> void:
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -122,19 +136,35 @@ func run() -> void:
 		pull(game.HOME,Vector2(700,430))
 		advance(1.4)
 		verify(game.phase==Game.Phase.BRIDGE and game.kerchief.distance_to(game.HOME)<2, "missed bridge must rebound")
-		pull(game.HOME,game.CROSSING)
+		touch(game.HOME,true)
+		move(game.HOME.lerp(game.CROSSING,.54))
+		await capture("05a_needlework")
+		move(game.CROSSING)
+		touch(game.CROSSING,false)
+		advance(.45)
 		verify(game.phase==Game.Phase.CARRY,"handkerchief needs to connect")
 		advance(4.1)
 		await capture("06_eye")
 		var to := game.CROSSING + Vector2(4,100 if dive else -100)
 		touch(game.CROSSING,true)
 		move(to)
+		var suffix := "down" if dive else "up"
+		await capture("07_hold_"+suffix)
 		touch(to,false)
-		await capture("07_direction")
+		await capture("07_direction_"+suffix)
 		verify(game.phase==Game.Phase.SURF and (game.course>0)==dive,"dive/leap")
-		advance(1.74)
-		await capture("08_curve_down" if dive else "08_curve_up")
-		advance(5.0)
+		var prior := 0.0
+		for t: float in [.41,1.12,1.92,2.72,3.26,4.05]:
+			advance(t-prior)
+			prior = t
+			verify(game.phase == Game.Phase.SURF,"Branch reward cut short")
+			verify(game._wake.leap != dive and game._wake.visible,"Wrong whale direction")
+			for y: float in [276,364,438,503]:
+				var a := seam_x(0,1.0,y)
+				var b := seam_x(1,0.0,y)
+				verify(a >= b,"Left seam opened at height %f by %.1f px"%[y,b-a])
+			await capture("08_"+suffix+"_"+str(roundi(t*100)))
+		advance(2.5)
 		verify(game.phase==Game.Phase.WAIT,"little fish")
 		await capture("09_wait")
 		var red := game.late_fish
@@ -143,7 +173,6 @@ func run() -> void:
 		advance(5.4)
 		verify(game.phase==Game.Phase.PLAY,"ending")
 		await capture("10_home")
-		frames = ""
 	print("Laundry Alley paths complete. Failures: ",failures)
 	game.queue_free()
 	await create_timer(0.35).timeout

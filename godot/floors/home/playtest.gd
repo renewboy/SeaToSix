@@ -1,0 +1,15 @@
+extends RefCounted
+func run(f: Node) -> void:
+	var corner := Vector2(226,642)
+	f.press(corner)
+	f.release(corner-Vector2(0,137))
+	f.advance(4.4)
+	assert(f.phase==f.CATCH)
+	f.press(corner)
+	f.release(corner-Vector2(0,194))
+	f.advance(7.2)
+	assert(f.phase==f.FOLD)
+	f.press(corner)
+	f.release(corner+Vector2(475,0))
+	f.advance(3.)
+	assert(f.completed)

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 
 uniform vec2 air;
+uniform vec2 undertow;
 uniform sampler2D loops : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D weave : repeat_enable, filter_linear_mipmap_anisotropic;
 varying float cut;
@@ -99,6 +100,16 @@ void fragment() {
 	float sun = .61*silk+.24*drape;
 	EMISSION = cotton * (vec3(.04,.048,.076)*sky+vec3(.29,.175,.09)*sun) +
 		vec3(.084,.046,.022)*backlit + vec3(.042,.036,.033)*smoothstep(8.,32.,depth);
+	// Travelling light from the whale reaches only the near clothesline.
+	if (undertow.y > 0.0 && spot.z > -6.) {
+		float ahead = spot.x - undertow.x;
+		float pass = undertow.y*exp(-2.71*ahead*ahead);
+		float ripple = sin(17.*spot.y+3.8*spot.x+air.x*5.5+1.7*sin(12.*u+v*3.));
+		float glint = exp(-8.1*abs(ripple+sin(13.*spot.x-air.x*2.)*.7));
+		vec3 foam = vec3(.09,.773,.912)*(.76+.2*ripple)+vec3(.8,.95,.95)*glint;
+		ALBEDO = mix(ALBEDO,vec3(.035,.54,.72),pass*.84);
+		EMISSION += foam*pass*.79;
+	}
 }
 
 void light() {

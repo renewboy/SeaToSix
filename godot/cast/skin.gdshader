@@ -7,6 +7,7 @@ uniform sampler2D pigment : repeat_enable, filter_linear_mipmap;
 uniform float clock;
 uniform float rise;
 uniform float blink;
+uniform float spine_arc;
 varying vec3 rest;
 varying vec3 deformed;
 varying flat float part;
@@ -77,6 +78,11 @@ void vertex() {
 	n.xy = bend * n.xy;
 	p.y += lift - p.x * rise * 0.13;
 	n.xy = turn(rise * 0.13) * n.xy;
+	// Carry the flukes behind the shoulders as the spine rolls into an arc.
+	float position_along = clamp(-p.x*.001,0.,1.);
+	float bend_angle = PI*position_along;
+	p.y += spine_arc*82.0*sin(bend_angle);
+	n.xy = turn(spine_arc*.258*cos(bend_angle))*n.xy;
 	VERTEX = p;
 	NORMAL = n;
 	deformed = p;

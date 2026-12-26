@@ -20,6 +20,8 @@ var _wave: Vector3
 var _time: float
 var _gust: float
 var _slack: float
+var _selvage := Vector2.ZERO
+var _bridge := 0.0
 
 
 func setup(area: Rect2, variant_id: int, ocean: Texture2D) -> void:
@@ -54,8 +56,13 @@ func set_backdrop(texture: Texture2D) -> void:
 	_dye.set_shader_parameter("courtyard", texture)
 
 
-func set_embroidery(alpha: float) -> void:
-	_dye.set_shader_parameter("red_silk", clampf(alpha, 0.0, 1.0))
+# The vertical edges unfurl below the pegs. The handkerchief opens more fully
+# under the whale, giving its back and throat room to clear the two hems.
+func spread(left: float, right: float, bridge: float) -> void:
+	_selvage = Vector2(left,right)
+	_bridge = bridge
+	_dye.set_shader_parameter("selvage",_selvage)
+	_dye.set_shader_parameter("bridge",bridge)
 
 
 func pose(t: float, offset: Vector2, pull: Vector2, wave: Vector3, energy: float) -> void:
@@ -124,8 +131,12 @@ func point(uv: Vector2) -> Vector2:
 		y += v2 * v2 * (0.008 - 0.008 * cos(u * TAU * 16.0))
 	var xy := _area.size * Vector2(x, y)
 	xy += _pull * grip
+	xy.x += smoothstep(0.0,0.112,v)*(_selvage.y*pow(u,4.0)-_selvage.x*pow(1.0-u,4.0))
+	xy.y += _bridge*(48.0*v2-104.0*(1.0-v)*(1.0-v))
 	var distance := (_origin.x + xy.x - _wave.x) / maxf(1.0, _wave.y)
 	xy.y -= _wave.z * v * (0.36 + 0.64 * v) * exp(-1.65 * distance * distance)
+	var hoist := minf(0.36*_area.size.y,maxf(0.0,-_pull.y))*grip
+	xy.y += 8.4*(1.0-v)*v2*v2*hoist
 	return _origin + xy
 
 

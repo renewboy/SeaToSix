@@ -8,7 +8,7 @@ config/icon="res://ui/sea.svg"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.043, 0.126, 0.155, 1)
 config/features=PackedStringArray("4.8", "GL Compatibility")
-run/main_scene="res://main.tscn"
+run/main_scene="res://journey.tscn"
 
 [display]
 

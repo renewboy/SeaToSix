@@ -8,7 +8,8 @@ uniform vec2 pins;
 uniform float seed_phase;
 uniform vec3 curl;
 uniform bool kerchief;
-uniform float red_silk : hint_range(0.0,1.0) = 1.0;
+uniform vec2 selvage;
+uniform float bridge;
 uniform sampler2D courtyard : source_color, hint_default_transparent, filter_linear, repeat_disable;
 uniform sampler2D sewing : filter_linear, repeat_disable;
 uniform sampler2D ocean : source_color, hint_default_transparent, filter_linear, repeat_disable;
@@ -70,6 +71,8 @@ vec3 drape(vec2 uv) {
 	}
 	vec2 xy = span * vec2(x, y);
 	xy += tug * grip;
+	xy.x += smoothstep(0.0,0.112,v)*(selvage.y*square(u*u)-selvage.x*square(square(1.0-u)));
+	xy.y += bridge*(48.0*v2-104.0*square(1.0-v));
 	float swell = wave.z * v * (0.36 + 0.64 * v) * exp(-1.65 * square((xy.x - wave.x) / max(1.0, wave.y)));
 	xy.y -= swell;
 	// The pinch travels toward the viewer. Loose cotton still hangs below the fingers.
@@ -217,22 +220,28 @@ void fragment() {
 		float petals = thread(selvedge + 3.0 + 1.45 * sin(0.76 * running), 0.84);
 		float border = max(petals, thread(selvedge - 2.1, 0.89) * stitch);
 		cotton = mix(cotton, vec3(0.84, 0.35, 0.18) * (0.7 + light * 0.3), border * 0.57);
-		vec2 inset = (UV - vec2(0.08,0.105)) / vec2(0.84,0.82);
+	}
+	// Project the swimmers first. Both kinds of needlework sit above the dye,
+	// using the same material coordinates as the scalloped hem.
+	vec2 sea = on_stage + (vec2(n.x, n.y)*1.85 + vec2(0.008,-0.014)*billow);
+	vec4 shadow = texture(ocean,sea/vec2(1600.0,900.0));
+	vec3 blue = shadow.rgb/max(shadow.a,0.03);
+	float highlights = smoothstep(0.51,1.0,dot(blue,vec3(0.24,0.66,0.10)));
+	vec3 wash_blue = blue*(0.76+0.39*light)+vec3(0.038,0.058,0.069);
+	blue = mix(wash_blue,blue,highlights);
+	if (kerchief) {
+		vec2 inset = (UV - vec2(0.08,0.080)) / vec2(0.84,0.572);
 		float lettering = texture(sewing, inset).a;
 		float relief = texture(sewing, inset+vec2(0.003,0.003)).a - texture(sewing, inset-vec2(0.003,0.003)).a;
 		float floss = 0.5 + 0.5 * sin((tex.x + 0.31*tex.y) * 2.77 + 0.23 * fleck);
 		vec3 indigo = vec3(0.035, 0.166, 0.24) * (0.74 + light*0.55) + 0.099 * floss - 0.082*relief;
-		cotton = mix(cotton, indigo, lettering * red_silk);
-		cotton = mix(cotton, embroidery(UV, cotton, light, fleck), red_silk);
+		cotton = mix(cotton,indigo,lettering);
+		cotton = embroidery(UV,cotton,light,fleck);
+		vec3 thread_glint = vec3(.756,.917,.931)*(.85+.14*floss) - relief*.13;
+		blue = mix(blue,thread_glint,lettering*.88);
+		blue = embroidery(UV,blue,light,fleck);
 	}
 
-	// A single projected ocean crosses all sheets. The viewport stores premultiplied colour.
-	vec2 sea = on_stage + (vec2(n.x, n.y) * 1.85 + vec2(0.008, -0.014) * billow);
-	vec4 shadow = texture(ocean, sea / vec2(1600.0, 900.0));
-	vec3 blue = shadow.rgb / max(shadow.a, 0.03);
-	float highlights = smoothstep(0.51, 1.0, dot(blue,vec3(0.24,0.66,0.10)));
-	vec3 wash_blue = blue * (0.76 + 0.39 * light) + vec3(0.038, 0.058, 0.069);
-	blue = mix(wash_blue, blue, highlights);
 	// A dye bath travelling along the cotton. The brightest thread is the wave front.
 	if (shoreline > 0.01) {
 		float lead = on_stage.x - (MODEL_MATRIX[3].x * 100.0 + wave.x);
@@ -252,6 +261,8 @@ void fragment() {
 	dye += tide * (1.0 - 0.66 * shadow.a) * vec3(0.175,0.293,0.241) * caustic;
 	// A little of the sunlit wall is visible through a single thickness of cotton.
 	vec2 yard_uv = (on_stage - vec2(800.0,450.0) + 2.3 * n.xy) / (vec2(1600.0,900.0));
+	vec2 dims = vec2(textureSize(courtyard,0));
+	yard_uv *= vec2(1600.,900.)*min(dims.x/1600.,dims.y/900.)/dims;
 	vec4 wall = texture(courtyard, yard_uv + vec2(0.5));
 	float transmission = dot(wall.rgb,vec3(0.25,0.64,0.11)) - 0.51;
 	vec3 transmitted = vec3(1.01,1.0,0.955) * transmission;

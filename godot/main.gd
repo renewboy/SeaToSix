@@ -10,6 +10,7 @@ const PANELS := [Rect2(129, 176, 459, 484), Rect2(579, 141, 490, 570),
 		Rect2(1065, 185, 460, 469), Rect2(1146, 8, 245, 202)]
 const HOME := Vector2(1268.5, 109)
 const CROSSING := Vector2(1102, 416)
+const SURF_SECONDS := 4.62
 enum Phase { COVER, BREEZE, SEAM, ARRIVAL, BRIDGE, CARRY, SURF, WAIT, RETURN, PLAY }
 
 var phase := Phase.COVER
@@ -47,9 +48,12 @@ var laundry := SubViewport.new()
 var projection := Sprite2D.new()
 var navigation := Label.new()
 var voyage_time := 0.0
+var margin := Vector2.ZERO
 var scenery := Alley.new()
 var ocean := Ocean.new()
 var rig := Rig.new()
+var _wake := preload("res://cast/wake.gd").new()
+var _carried_pitch := -0.24
 var hud := Breeze.new()
 var sound := Shore.new()
 var sheets := []
@@ -106,10 +110,15 @@ func _ready() -> void:
 	add_child(front)
 	laundry.add_child(rig)
 	rig.setup(sheets)
+	laundry.add_child(_wake)
+	_wake.setup(scenery.houses)
 	front.add_child(hud)
-	navigation.text = "轻触返回晾衣巷"
-	navigation.size = Vector2(1600,64)
-	navigation.position = Vector2(0,781)
+	navigation.text = "‹  回晾衣巷"
+	navigation.size = Vector2(211,60)
+	navigation.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	navigation.add_theme_color_override("font_shadow_color",Color("123143cc"))
+	navigation.add_theme_constant_override("shadow_offset_y",2)
+	navigation.add_theme_constant_override("shadow_outline_size",2)
 	navigation.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	navigation.add_theme_font_override("font",Breeze.LETTER)
 	navigation.add_theme_font_size_override("font_size",26)
@@ -126,18 +135,21 @@ func _ready() -> void:
 func _resize_views() -> void:
 	# The world, the moving linen, and the projected swimmers have independent
 	# render targets. Fit all three to the actual drawable, including HiDPI.
-	var px := get_window().size
-	var short_side := mini(px.y, floori(px.x * 9.0 / 16.0))
-	var cap := 2160 if not OS.has_feature("web") else 1620
-	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
-		cap = 1080
-	var units := clampi(ceili(short_side / 9.0), 100, cap / 9)
-	var extent := Vector2i(16,9) * units
-	var density := units / 100.0
-	scenery.resize(extent)
+	var extent := Alley.Kit.resolution(get_window().size)
+	var density := extent.x/1600.0
+	var frame := get_viewport().get_visible_rect().size
+	margin = (frame-Vector2(1600,900))*.5
+	scenery.resize(extent,frame)
+	hud.position = margin
+	hud.fit_frame(margin)
+	navigation.position = Vector2(24.,30.)
 	ink.size = extent
 	ink.canvas_transform = Transform2D.IDENTITY.scaled(Vector2.ONE*density)
-	laundry.size = extent
+	laundry.size = Vector2i((frame*density).round())
+	var ortho := laundry.get_camera_3d()
+	if ortho:
+		ortho.size = frame.y*.01
+	rig.margin = margin
 	projection.scale = Vector2.ONE / density
 	ocean.resize(density)
 
@@ -183,13 +195,13 @@ func _frame(dt: float) -> void:
 		voyage_time += dt
 	elif dolly <= 0.0:
 		voyage_time = 0.0
-	navigation.visible = looking and voyage_time < 5.0
-	navigation.modulate.a = smoothstep(1.25,1.85,voyage_time) * (1.0-smoothstep(3.4,4.9,voyage_time))
+	navigation.visible = looking
+	navigation.modulate.a = smoothstep(1.22,2.04,voyage_time) * (.85+.13*float((pointer+margin).distance_to(navigation.position+navigation.size*.5)<108.))
 	if not looking or not paused_camera:
-		dolly = move_toward(dolly, 1.0 if looking else 0.0, dt * (0.064 if looking else 0.30))
-	lift = move_toward(lift, 1.0 if looking or dolly > 0.17 else 0.0, dt * 1.12)
+		dolly = move_toward(dolly, 1.0 if looking else 0.0, dt * (0.064 if looking else 1.15))
+	lift = move_toward(lift, 1.0 if looking or dolly > 0.17 else 0.0, dt * (1.12 if looking else 2.6))
 	if lift>0.0 or dolly>0.0:
-		projection.position.y = -786.0*smoothstep(0,1,lift)
+		projection.position.y = -(786.0+margin.y)*smoothstep(0,1,lift)
 		hud.modulate.a = 1.0 - smoothstep(0,0.51,lift)
 		if lift > 0.0:
 			var aim := (pointer-Vector2(800,450)).clamp(Vector2(-800,-450),Vector2(800,450))
@@ -233,7 +245,7 @@ func _flow(dt: float) -> void:
 				if travel > 0.94 and blink_time < clock - 3.0:
 					blink_time = clock
 		Phase.SURF:
-			if elapsed > 3.6:
+			if elapsed >= SURF_SECONDS:
 				_next(Phase.WAIT)
 		Phase.RETURN:
 			if elapsed >= 4.6:
@@ -252,8 +264,8 @@ func _update_cloth(dt: float) -> void:
 			if hold == 1:
 				mid += clampf(pull.x, -118.0, 20.0)
 	if phase == Phase.SURF:
-		right = 113.0 * (1.0-smoothstep(0.28,1.78,elapsed))
-		kerchief = kerchief.lerp(HOME, (1.0-exp(-dt*3.5))*smoothstep(1.0,2.0,elapsed))
+		right = 113.0 * (1.0-smoothstep(0.0,0.91,elapsed))
+		kerchief = kerchief.lerp(HOME, (1.0-exp(-dt*3.5))*smoothstep(1.03,1.74,elapsed))
 	elif phase == Phase.BRIDGE and hold < 0:
 		kerchief = kerchief.lerp(HOME, 1.0-exp(-dt*7.0))
 	if phase == Phase.BREEZE:
@@ -263,7 +275,19 @@ func _update_cloth(dt: float) -> void:
 	offsets[2] = offsets[2].lerp(Vector2(right, -right*0.09),blend)
 	offsets[3] = kerchief - HOME
 	rig.kerchief_loose = clampf(kerchief.distance_to(HOME)/100,0.0,1.0)
-	sheets[3].set_embroidery(1.0 - rig.kerchief_loose)
+	# The selvages meet below the fastened pegs. The middle-to-right
+	# opening remains a real hole until the handkerchief spans it.
+	var seam := 1.0-smoothstep(0.0,82.0,mid)
+	var joined := 1.0-smoothstep(0.0,100.0,right)
+	var bridge := 0.0
+	if phase == Phase.CARRY:
+		bridge = smoothstep(0.0,0.38,elapsed)
+	elif phase == Phase.SURF:
+		bridge = 1.0-smoothstep(.79,1.32,elapsed)
+	sheets[0].spread(0.0,33.*seam,0.0)
+	sheets[1].spread(33.*seam,34.*joined,0.0)
+	sheets[2].spread(34.*joined,0.0,0.0)
+	sheets[3].spread(12.*bridge,12.*bridge,bridge)
 	var power := 0.23 + 0.35*splash
 	if phase >= Phase.BREEZE and phase <= Phase.SEAM:
 		power = 0.035 + 0.45*splash
@@ -288,6 +312,13 @@ func _update_cloth(dt: float) -> void:
 			wave = Vector3(914+28*sin(clock*2), 156, 22)
 		elif phase == Phase.CARRY:
 			wave = Vector3(959+travel*337, 178, 42)
+		elif phase == Phase.SURF:
+			var passing := sin(PI*elapsed/SURF_SECONDS)
+			var position_x := 498.+elapsed*238.
+			if course<0.0:
+				wave = Vector3(position_x,310.,88.*passing)
+			else:
+				wave = Vector3(position_x,352.,-81.*passing)
 		if phase == Phase.SEAM and pulse_x > 508:
 			wave = Vector3(508 + 11*sin(clock*2.9), 172, 44 + 16*sin(clock*2.23))
 		if i == 3:
@@ -301,6 +332,8 @@ func _update_cloth(dt: float) -> void:
 			filling = 0.84 * (1.0 - smoothstep(0.28, 3.9, elapsed)) if i < 2 else 0
 		elif phase == Phase.PLAY or phase == Phase.RETURN:
 			filling = 0.72 * splash
+		elif phase == Phase.SURF and i < 3:
+			filling = sin(PI*elapsed/SURF_SECONDS)*(.36 if course<0.0 else .87)
 		elif phase == Phase.BRIDGE and i == 3 and latch:
 			filling = 0.52
 		sheets[i].tint(filling)
@@ -309,6 +342,9 @@ func _update_cloth(dt: float) -> void:
 
 func _swim() -> void:
 	var sway := sin(clock*0.79)
+	var bend := 0.0
+	var strength := 0.0
+	var backwash := 0.0
 	var nose := Vector2(1447+17*sway, 276+13*sin(clock*0.93))
 	var length := 1170.0
 	var pitch := -0.76 + sway*0.13
@@ -341,17 +377,35 @@ func _swim() -> void:
 			nose = Vector2(1000+350*travel, 354-19*travel+0.88*(kerchief.y-CROSSING.y))
 			carried_nose = nose
 			pitch = -0.24 + (kerchief.y-CROSSING.y)*0.0018
+			_carried_pitch = pitch
 			lead = Vector2(932,286).lerp(Vector2(1455,286), smoothstep(0.0,0.87,travel))
 			lead.y += 148 * sin(smoothstep(0.0,0.87,travel) * PI)
 			exit_lead = lead
 			red = Vector2(251,492)
 		Phase.SURF:
-			var arc := sin(PI * smoothstep(0.0, 3.6, elapsed))
-			nose.x = lerpf(carried_nose.x,nose.x,smoothstep(0.0,2.25,elapsed))
-			nose.y = lerpf(carried_nose.y, nose.y + 46, smoothstep(0.0,3.6,elapsed))
-			nose.y = lerpf(nose.y, 350 + course*87, arc)
-			pitch = lerpf(-0.24,pitch,smoothstep(0,3.6,elapsed)) + course*0.34*arc
-			lead = exit_lead.lerp(lead, smoothstep(0,2.8,elapsed))
+			var u := elapsed/SURF_SECONDS
+			var phase_angle := TAU*u
+			var arc := maxf(0.,sin(PI*u))
+			var direction := smoothstep(0.,1.,u)
+			var power := .80+.20*absf(course)
+			strength = smoothstep(.06,1.0,elapsed)*(1.-smoothstep(3.18,4.46,elapsed))
+			var resting := nose+Vector2(0,46+14*sin(clock*1.4))
+			nose = carried_nose.lerp(resting,direction)
+			pitch = lerpf(_carried_pitch,pitch,direction)
+			lead = exit_lead.lerp(lead,direction)
+			if course < 0.0:
+				# The head clears the line first. The flukes rise as it re-enters.
+				bend = .86*power*strength
+				nose += Vector2(-96.*arc+132.*sin(phase_angle),-113.*arc-28.*sin(phase_angle))*power
+				pitch = lerpf(pitch,lerpf(-1.,.62,smoothstep(1.4,3.52,elapsed)),strength)
+				lead.y -= 88.*arc
+			else:
+				# A deep, clockwise sounding followed by a surge through the near line.
+				bend = -strength*power
+				nose += Vector2(-126.*arc+132.*sin(phase_angle),194.*arc+39.*sin(phase_angle))*power
+				pitch = lerpf(pitch,lerpf(.89,-.78,smoothstep(1.44,3.79,elapsed)),strength)
+				lead.y += 97.*arc
+				backwash = strength
 			red = Vector2(251,492)
 		Phase.WAIT:
 			red = Vector2(251,492)
@@ -381,7 +435,10 @@ func _swim() -> void:
 				fish[n].y = minf(fish[n].y,rim.y - 31.0)
 	var eye_dt := clock - blink_time
 	var blink := smoothstep(0,0.12,eye_dt) * (1-smoothstep(0.23,0.57,eye_dt))
+	ocean.arch_whale(bend)
 	ocean.pose(clock,nose,length,pitch,visibility,fish,blink)
+	_wake.pose(elapsed if phase == Phase.SURF else -1.,course<0.,strength,ocean)
+	scenery.linen.light_from_below(lerpf(-1.11,-3.91,smoothstep(.75,3.43,elapsed)),backwash)
 
 
 func _in_cloth(i: int, at: Vector2) -> bool:
@@ -540,10 +597,15 @@ func _overlay() -> void:
 	hud.muted = sound.muted
 	hud.clock = clock
 	hud.curtain = 1.0-smoothstep(0,0.86,elapsed) if phase == Phase.BREEZE else 0
-	hud.text_alpha = smoothstep(0.15,0.7,elapsed)
+	# A gesture earns immediate feedback. Wait before giving away a solution.
+	hud.text_alpha = smoothstep(4.13,4.81,idle) if hold<0 else 1.
+	if phase == Phase.WAIT and elapsed < 2.8:
+		hud.text_alpha = smoothstep(.12,.56,elapsed)*(1.-smoothstep(2.39,2.8,elapsed))
+	if phase == Phase.CARRY and hold<0:
+		hud.text_alpha = smoothstep(4.13,4.81,idle-4.2)
 	hud.target = Vector2.ZERO
 	hud.direction = Vector2.ZERO
-	hud.glow = smoothstep(1.0,2.2,idle) if hold < 0 else 0.0
+	hud.glow = smoothstep(.55,1.41,idle) if hold < 0 else 0.0
 	match phase:
 		Phase.BREEZE:
 			hud.message = "松手，把浪抖出来" if latch else "捏住左边的床单，向上抖一抖"
@@ -567,7 +629,7 @@ func _overlay() -> void:
 			if latch:
 				hud.message = "松手，往上跃" if pull.y<0 else "松手，往下潜"
 			hud.guide = CROSSING+Vector2(-76,8)
-			hud.glow *= smoothstep(5.4,6.45,idle)
+			hud.glow *= smoothstep(4.18,4.78,idle)
 			hud.direction = Vector2(0,-64 if fmod(idle,5.0)<2.5 else 64)
 			if hold == 3 and not _touches_both(kerchief):
 				hud.message = "别松开两边，鲸还在等你"

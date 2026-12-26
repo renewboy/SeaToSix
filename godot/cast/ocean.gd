@@ -79,3 +79,17 @@ func pose(t: float, nose: Vector2, length_px: float, rise: float,
 		var natural := smoothstep(0.0, 0.16, tick) * (1.0 - smoothstep(0.2, 0.52, tick))
 		_skin.set_shader_parameter("blink", maxf(blink, natural))
 	_fish.pose(t, fish)
+
+
+
+func arch_whale(bend: float) -> void:
+	_skin.set_shader_parameter("spine_arc",bend)
+
+
+func copy_projection(target: Sprite2D) -> void:
+	# Draw the very same viewport at the cloth's optical scale during a breach.
+	target.texture = _whale.texture
+	target.centered = false
+	target.offset = _whale.offset
+	target.position = _whale.position
+	target.scale = _whale.scale
