@@ -10,20 +10,27 @@ const HEIGHTS := [
 	[4,4,5,5,5,5,5,5,6,6,5,5,4,4,5,5],
 ]
 
-enum { TILE, RENDER, COOL, STONE, IVORY, GREEN, IRON, GLASS, INTERIOR, WOOD, FABRIC, ZINC, TARNISH, PLASTER, COPPER }
+enum { TILE, STONE = 3, IVORY, GREEN, IRON, GLASS, INTERIOR, WOOD, FABRIC, ZINC, TARNISH, PLASTER, COPPER }
 const Terrace := preload("res://world/architecture/terrace.gd")
+const Rooms := preload("res://world/architecture/rooms.gd")
 const FINISH := preload("res://world/architecture/weather.gdshader")
 
 var sites: Array[Dictionary] = []
+var _rooms := Rooms.new()
 var _frame := Vector3.ZERO
 var _normal := 1.0
 var _seed := 0.0
+var _profile := 1
 var _boxes: Array[Transform3D] = []
 var _paint: PackedColorArray = []
 var _terraces: Array[Transform3D] = []
 var _cement: PackedColorArray = []
 var _weathered := ShaderMaterial.new()
-var _flower_shader := ShaderMaterial.new()
+var _windows := ShaderMaterial.new()
+var _trim: Array[Transform3D] = []
+var _varnish: PackedColorArray = []
+var _fittings: Array[Transform3D] = []
+var _brass: PackedColorArray = []
 var _glazing: Array[Transform3D] = []
 var _glass_color: PackedColorArray = []
 
@@ -45,24 +52,46 @@ func setup() -> void:
 	var marks := noise.get_seamless_image(384, 384)
 	marks.generate_mipmaps()
 	_weathered.shader = FINISH
-	_weathered.set_shader_parameter("weather", ImageTexture.create_from_image(marks))
+	var paper := ImageTexture.create_from_image(marks)
+	_weathered.set_shader_parameter("weather", paper)
+	_weathered.set_shader_parameter("plaster_color", preload("res://materials/white_plaster_rough_01_diff_1k.jpg"))
+	_weathered.set_shader_parameter("plaster_bump", preload("res://materials/white_plaster_rough_01_nor_gl_1k.jpg"))
+	_weathered.set_shader_parameter("plaster_rough", preload("res://materials/white_plaster_rough_01_rough_1k.jpg"))
 	_batch(_boxes, _paint, BoxMesh.new(), _weathered)
 	_batch(_terraces, _cement, Terrace.new().bake(), _weathered)
-	var windows := ShaderMaterial.new()
-	windows.shader = preload("res://world/architecture/glass.gdshader")
-	_batch(_glazing, _glass_color, BoxMesh.new(), windows, true)
+	_batch(_trim, _varnish, Terrace.new().joinery(), _weathered)
+	_trim.clear()
+	_varnish.clear()
+	var lathe := CylinderMesh.new()
+	lathe.radial_segments = 10
+	lathe.rings = 0
+	lathe.height = 1.0
+	lathe.top_radius = 0.5
+	lathe.bottom_radius = 0.5
+	_batch(_fittings, _brass, lathe, _weathered)
+	_fittings.clear()
+	_brass.clear()
+
+	_windows.shader = preload("res://world/architecture/glass.gdshader")
+	_windows.set_shader_parameter("weather", paper)
+	_windows.render_priority = 4
+	_batch(_glazing, _glass_color, BoxMesh.new(), _windows, true)
 	_terraces.clear()
 	_cement.clear()
 	_boxes.clear()
 	_paint.clear()
 	_glazing.clear()
 	_glass_color.clear()
+	_rooms.build(sites)
+	add_child(_rooms)
 	_curtain()
 	var chime := preload("res://world/architecture/chime.gd").new()
 	chime.position = Vector3(-4.48, 11.69, -2.31)
 	chime.build()
 	add_child(chime)
-	_planters()
+	var kettle := preload("res://world/architecture/kettle.gd").new()
+	kettle.build()
+	add_child(kettle)
 
 
 func _site(side: int, bay: int, level: int) -> Dictionary:
@@ -87,7 +116,7 @@ func _site(side: int, bay: int, level: int) -> Dictionary:
 		width = 2.94 if bay == 0 else 3.18
 		extension = 0.93 if bay == 0 else 1.19
 	elif kind == "cage":
-		rail_height = 0.72
+		rail_height = 0.78
 		width = 2.55
 		extension = 0.61
 	var sill := wall + Vector3(-side * 0.28, 0.78, 0)
@@ -124,10 +153,14 @@ func _part(x: float, y: float, z: float, dx: float, dy: float, dz: float,
 	var origin := _frame + Vector3(_normal * x, y, z)
 	var basis := Basis.from_euler(Vector3(0.0, yaw * _normal, slope * _normal))
 	basis = basis * Basis.from_scale(Vector3(dx, dy, dz))
-	var pigment := Color(float(finish) / 255.0, tone, _seed, 1.0)
-	if finish == GLASS and yaw != 0.0:
+	var pigment := Color(float(finish) / 255.0, tone, absf(_frame.x) * 0.125, float(_profile) / 255.0)
+	if finish == GLASS:
 		_glazing.append(Transform3D(basis, origin))
 		_glass_color.append(pigment)
+	elif finish in [STONE,IVORY,GREEN,ZINC,TARNISH] and minf(dx,minf(dy,dz)) >= 0.032:
+		pigment.a = 1.0
+		_trim.append(Transform3D(basis, origin))
+		_varnish.append(pigment)
 	else:
 		_boxes.append(Transform3D(basis, origin))
 		_paint.append(pigment)
@@ -137,10 +170,13 @@ func _build(site: Dictionary, roof: bool) -> void:
 	var bay: int = site.bay
 	var level: int = site.floor
 	var kind: String = site.kind
-	var close := bay <= 5 or (bay <= 12 and level in [2, 3, 4])
+	var close := bay <= 5 or level in [2, 3, 4]
 	var w := 1.84 + (0.16 if bay % 3 == 2 else 0.0)
 	var offset := 0.30 if site.side == -1 and bay == 0 else 0.0
-	var wall_style: int = [TILE, RENDER, COOL, TILE, RENDER, PLASTER][(bay / 2 + int(site.side > 0)) % 6]
+	var canopy := (kind == "cage" or (kind != "balcony" and _seed > 0.52)) and bay > 0
+	_profile = 2 if kind == "balcony" else (3 if kind == "cage" else (4 if canopy else 1))
+	if not roof and _site(site.side, bay, level + 1).kind == "balcony":
+		_profile += 4
 	var tone := 0.91 + 0.082 * fposmod(0.936 * floorf(bay * 0.5), 1.0)
 	if bay < 2:
 		tone = 0.99
@@ -148,10 +184,15 @@ func _build(site: Dictionary, roof: bool) -> void:
 	# Full-depth piers, lintel and apron leave a genuine recess for the room.
 	for s in [-1.0, 1.0]:
 		var span: float = PITCH * 0.5 + s * offset - w * 0.5
-		_part(-2.5, 1.6, s * (w + span) * 0.5, 5.0, STOREY, span, wall_style, tone)
-	_part(-2.5, 0.35, 0, 5.0, 0.7, w, wall_style, tone)
-	_part(-2.5, 2.94, 0, 5.0, 0.52, w, wall_style, tone)
+		_part(-2.5, 1.6, s * (w + span) * 0.5, 5.0, STOREY, span, TILE, tone)
+	_part(-2.5, 0.35, 0, 5.0, 0.7, w, TILE, tone)
+	_part(-2.5, 2.94, 0, 5.0, 0.52, w, TILE, tone)
 	_part(-2.91, 1.69, 0, 4.18, 1.98, w, INTERIOR, 0.76 + 0.22 * _seed)
+	# Interior linings stop short of the glazed exterior reveals.
+	for end in [-1.0,1.0]:
+		_part(-0.464,1.69,end*(w*0.5-0.006),0.716,1.98,0.015,INTERIOR)
+	_part(-0.464,2.676,0.0,0.716,0.014,w-0.011,INTERIOR)
+	_part(-0.464,0.703,0.0,0.716,0.013,w-0.011,WOOD,0.72)
 	_part(0.024, 3.09, offset, 0.091, 0.12, PITCH, IVORY, 0.93)
 	if bay % 2 == 0:
 		_part(0.024, 1.6, PITCH * 0.5 + offset - 0.15, 0.063, 3.2, 0.11, STONE)
@@ -161,7 +202,7 @@ func _build(site: Dictionary, roof: bool) -> void:
 	elif kind == "cage":
 		_cage(site.width, close)
 
-	if (kind == "cage" or (kind != "balcony" and _seed > 0.52)) and bay > 0:
+	if canopy:
 		_canopy(2.80 if kind == "cage" else w + 0.46, close)
 	if roof:
 		_roof(bay, offset)
@@ -177,7 +218,14 @@ func _window(site: Dictionary, width: float, close: bool) -> void:
 	opening = opening or hero or louvers
 	var paint := GREEN if _seed > 0.14 or hero or louvers else IVORY
 	var h := width * 0.5
-	_part(0.079, 0.716, 0, 0.41, 0.128, width + 0.27, STONE)
+	var sill_length: float = site.width if site.kind in ["window","open"] else width + 0.18
+	var fitted: bool = site.floor >= 2 and (site.bay < 3 or site.bay in [5, 8, 9, 10] or site.bay >= 13)
+	var nosing: bool = close and site.kind != "cage"
+	_part(0.063 if nosing else 0.078, 0.719, 0, 0.374 if nosing else 0.404, 0.122, sill_length, STONE)
+	if nosing:
+		_part(0.144, 0.650, 0, 0.214, 0.021, sill_length - 0.079, PLASTER, 0.76)
+		_part(0.265, 0.754, 0, 0.03, 0.052, sill_length, IVORY, 0.94)
+		_part(0.258, 0.705, 0, 0.016, 0.046, sill_length, STONE, 0.85)
 	_part(0.072, 2.712, 0, 0.24, 0.084, width + 0.26, IVORY)
 	for s in [-1.0, 1.0]:
 		_part(0, 1.729, s * (h - 0.039), 0.15, 1.92, 0.094, paint)
@@ -203,10 +251,13 @@ func _window(site: Dictionary, width: float, close: bool) -> void:
 		if opening:
 			angle = (0.73 + 0.61 * _seed) if s > 0.0 else (0.27 + 0.92 * _seed)
 			if hero:
-				angle = 1.03 if s > 0.0 else 1.29
+				angle = 0.61 if s > 0.0 else 0.80
 			if louvers:
 				angle = (0.82 if site.bay == 9 else 1.25) if s > 0.0 else 0.67
 		var leaf := h - 0.093
+		if site.kind == "balcony":
+			var reach := 0.60 if site.bay == 0 else 0.78
+			angle = minf(angle, asin(minf(1.0, reach / leaf)))
 		var x := 0.058 + sin(angle) * leaf * 0.5
 		var z: float = s * leaf * (1.0 - 0.5 * cos(angle))
 		var yaw: float = -s * angle
@@ -220,16 +271,18 @@ func _window(site: Dictionary, width: float, close: bool) -> void:
 			var dz: float = edge * (leaf - 0.067) * 0.5
 			_part(x + sin(yaw)*dz, 1.537, z + cos(yaw)*dz, 0.083, 1.318, 0.065, paint, 1.0, yaw)
 			_part(x, 1.537 + edge * 0.629, z, 0.082, 0.064, leaf, paint, 1.0, yaw)
+			if fitted:
+				var dz_stop: float = edge * (leaf * 0.5 - 0.073)
+				var stop_x := x + sin(yaw) * dz_stop + cos(yaw) * 0.017
+				var stop_z: float = z + cos(yaw) * dz_stop - sin(yaw) * 0.017
+				_part(stop_x, 1.537, stop_z, 0.028, 1.198, 0.019, paint, 0.70, yaw)
+				_part(x + cos(yaw) * 0.017, 1.537 + edge * 0.588, z - sin(yaw) * 0.017,
+					0.027, 0.018, leaf - 0.13, paint, 0.77, yaw)
 		if close:
 			_part(x, 1.76, z, 0.081, 0.043, leaf, paint, 0.98, yaw)
 			if opening:
-				_part(x - s * sin(yaw) * leaf * 0.45 + 0.036, 1.51,
-					z - s * cos(yaw) * leaf * 0.45, 0.055, 0.134, 0.034, COPPER, 1.0, yaw)
-	if opening and close:
-		if site.side == 1 and site.bay == 8 and site.floor == 3:
-			_part(-0.38, 2.03, 0.04, 0.24, 0.043, 0.31, WOOD)
-			_part(-0.36, 2.07, 0.04, 0.22, 0.038, 0.27, IVORY)
-			_part(-0.40, 2.11, 0.04, 0.22, 0.042, 0.29, GREEN)
+				_hardware(x, z, yaw, leaf, s, fitted)
+	if opening and close and not Rooms.furnished(site.bay,site.floor):
 		for j in range(10 if hero else 5):
 			var gather := 0.064 * j
 			_part(-0.22 + 0.037 * sin(j * 2.4), 1.55, -h + gather + 0.071, 0.086,
@@ -238,13 +291,49 @@ func _window(site: Dictionary, width: float, close: bool) -> void:
 		_part(-0.405, 2.07, h * 0.54, 0.16, 0.18, 0.16, IVORY, 0.72)
 
 
+func _hardware(x: float, z: float, yaw: float, leaf: float, hand: float, fitted: bool) -> void:
+	var cs := cos(yaw)
+	var sn := sin(yaw)
+	var grip := -hand * (leaf * 0.5 - 0.031)
+	var latch := Vector2(x, z) + Vector2(sn, cs) * grip
+	_part(latch.x + cs * 0.047, 1.51, latch.y - sn * 0.047, 0.024, 0.137, 0.045, COPPER, 0.96, yaw)
+	if not fitted:
+		_part(latch.x + cs * 0.077, 1.558, latch.y - sn * 0.077, 0.053, 0.027, 0.027, TARNISH, 0.99, yaw)
+		_part(latch.x + cs * 0.106, 1.509, latch.y - sn * 0.106, 0.021, 0.115, 0.024, COPPER, 1.0, yaw)
+		return
+
+	var axis := Vector3(cs, 0.0, -sn)
+	var mount := Vector3(latch.x, 1.51, latch.y) + axis * 0.059
+	var stem := mount + Vector3.UP * 0.027
+	var bend := stem + axis * 0.059
+	_pin(stem, stem + axis * 0.009, 0.019, COPPER)
+	_pin(stem + axis * 0.007, bend, 0.009, TARNISH)
+	_pin(bend - Vector3.UP * 0.096, bend + Vector3.UP * 0.01, 0.011, COPPER)
+	for y in [-0.052, 0.052]:
+		var screw: Vector3 = mount + Vector3.UP * y
+		_pin(screw, screw + axis * 0.005, 0.0056, TARNISH)
+	for y in [1.054, 2.013]:
+		var hinge := Vector3(0.078, y, hand * leaf)
+		_pin(hinge - Vector3.UP * 0.081, hinge + Vector3.UP * 0.081, 0.018, COPPER)
+		_pin(hinge - Vector3.UP * 0.029, hinge + Vector3.UP * 0.029, 0.020, TARNISH)
+
+
+func _pin(a: Vector3, b: Vector3, radius: float, finish: int) -> void:
+	var flip := Vector3(_normal, 1.0, 1.0)
+	var delta := (b - a) * flip
+	var rotation := Basis(Quaternion(Vector3.UP, delta.normalized()))
+	var scale3d := Basis.from_scale(Vector3(radius*2.0, delta.length(), radius*2.0))
+	_fittings.append(Transform3D(rotation * scale3d, _frame + (a+b)*flip*0.5))
+	_brass.append(Color(float(finish) / 255.0, 1.0, absf(_frame.x)*0.125, 0.0))
+
+
 func _balcony(width: float, depth: float, close: bool) -> void:
 	var h := width * 0.5
 	var stone := STONE if _seed > 0.17 else IVORY
 	var stretch := Vector3(depth / Terrace.DEPTH, 1, h / Terrace.HALF)
 	var turn := Basis(Vector3.UP, PI) if _normal < 0 else Basis.IDENTITY
 	_terraces.append(Transform3D(turn * Basis.from_scale(stretch), _frame))
-	_cement.append(Color(float(stone) / 255.0, 1.0, _seed, 0.0))
+	_cement.append(Color(float(stone) / 255.0, 1.0, absf(_frame.x) * 0.125, 0.0))
 
 	var count := 10 if close else 6
 	var straight := (Terrace.HALF - Terrace.TURN) * stretch.z
@@ -263,18 +352,33 @@ func _balcony(width: float, depth: float, close: bool) -> void:
 			_part(depth * 0.32, -0.29, s * (h - 0.32), depth * 0.58, 0.084, 0.11, STONE, 0.93, 0, 0.48)
 
 func _cage(width: float, close: bool) -> void:
-	_part(0.315, 0.674, 0, 0.658, 0.092, width + 0.071, TARNISH)
-	_part(0.317, 2.57, 0, 0.654, 0.072, width + 0.071, TARNISH)
-	for y in [0.84, 1.91, 2.26]:
-		_part(0.583, y, 0, 0.032, 0.034, width, IRON)
-	var n := 16 if close else 8
+	# The sill is the inner part of the shelf. The steel angles meet its front edge.
+	_part(0.458, 0.722, 0, 0.356, 0.116, width + 0.071, TARNISH)
+	_part(0.624, 0.747, 0, 0.041, 0.067, width + 0.084, IRON)
+	_part(0.313, 2.713, 0, 0.649, 0.067, width + 0.071, TARNISH)
+	for y in [0.857, 1.838, 2.25]:
+		_part(0.582, y, 0, 0.034, 0.04, width, IRON)
+	var n := 16 if close else 10
 	for j in n + 1:
 		var z := width * (float(j) / n - 0.5)
-		_part(0.602, 1.65, z, 0.029, 1.96, 0.024, IRON)
+		_part(0.602, 1.73, z, 0.029, 1.915, 0.024, IRON)
 	for s in [-1.0, 1.0]:
+		var end: float = s * width * 0.5
+		_part(0.14, 0.719, end, 0.28, 0.122, 0.084, IRON)
+		_part(0.022, 1.723, end, 0.052, 2.04, 0.047, TARNISH)
 		for j in (4 if close else 2):
-			_part(0.075 + j * 0.141, 1.65, s * width * 0.5, 0.027, 1.96, 0.026, IRON)
-		_part(0.25, 0.49, s * width * 0.38, 0.59, 0.052, 0.046, TARNISH, 0.93, 0, 0.55)
+			_part(0.124 + j * 0.122, 1.73, end, 0.027, 1.915, 0.027, IRON)
+		for y in [0.857, 1.838, 2.25]:
+			_part(0.302, y, end, 0.60, 0.038, 0.032, IRON)
+		_strut(Vector2(0.01, 0.332), Vector2(0.561, 0.661), s * width * 0.38)
+		if close:
+			_part(0.023, 0.487, s * width * 0.38, 0.047, 0.407, 0.074, TARNISH)
+
+
+func _strut(a: Vector2, b: Vector2, z: float) -> void:
+	var midpoint := (a + b) * 0.5
+	_part(midpoint.x, midpoint.y, z, a.distance_to(b) + 0.024, 0.043, 0.043,
+			TARNISH, 0.94, 0, (b - a).angle())
 
 
 func _canopy(width: float, close: bool) -> void:
@@ -282,7 +386,10 @@ func _canopy(width: float, close: bool) -> void:
 	_part(0.493, 2.766, 0, 1.052, 0.058, width, green, 1.0, 0, -0.29)
 	_part(0.991, 2.574, 0, 0.043, 0.104, width + 0.041, green)
 	for s in [-1.0, 1.0]:
-		_part(0.372, 2.426, s * (width * 0.5 - 0.089), 0.806, 0.044, 0.046, IRON, 0.62, 0, 0.493)
+		var rail_z: float = s * (width * 0.5 - 0.081)
+		_strut(Vector2(0.018, 2.27), Vector2(0.786, 2.648), rail_z)
+		_part(0.028, 2.56, rail_z, 0.065, 0.68, 0.072, TARNISH, 0.90)
+		_part(0.438, 2.729, rail_z, 0.90, 0.056, 0.064, TARNISH, 0.84, 0, -0.29)
 	if close:
 		for j in 10:
 			_part(0.51, 2.795, width * (float(j) / 9.0 - 0.5), 1.06, 0.038, 0.032, ZINC, 1.0, 0, -0.29)
@@ -290,10 +397,10 @@ func _canopy(width: float, close: bool) -> void:
 
 func _roof(bay: int, offset: float) -> void:
 	_part(-2.33, 3.204, offset, 5.23, 0.149, PITCH, STONE)
-	_part(-0.092, 3.42, offset, 0.24, 0.40, PITCH, PLASTER)
+	_part(-0.092, 3.42, offset, 0.24, 0.40, PITCH, TILE)
 	_part(-0.096, 3.618, offset, 0.31, 0.079, PITCH, IVORY)
 	if bay % 3 == 0:
-		_part(-1.71, 3.93, offset, 2.15, 1.45, 1.89, PLASTER)
+		_part(-1.71, 3.93, offset, 2.15, 1.45, 1.89, TILE)
 		_part(-1.71, 4.706, offset, 2.27, 0.113, 2.02, STONE)
 	if bay % 4 == 1:
 		_part(-0.72, 4.36, 0.75, 0.046, 2.47, 0.042, TARNISH)
@@ -308,7 +415,7 @@ func _curtain() -> void:
 	cloth.subdivide_width = 36
 	cloth.subdivide_depth = 24
 	sheer.mesh = cloth
-	sheer.position = Vector3(-5.31, 10.85, -2.04)
+	sheer.position = Vector3(-5.31, 10.85, -2.185)
 	sheer.extra_cull_margin = 1.5
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://world/architecture/voile.gdshader")
@@ -317,72 +424,5 @@ func _curtain() -> void:
 
 
 func pose(t: float, swell: float) -> void:
-	_flower_shader.set_shader_parameter("weather", Vector2(t, swell))
-
-
-func _planters() -> void:
-	# Window boxes on the walk to the harbour, indexed by side, bay and floor.
-	var boxes := {
-		Vector3i(-1, 5, 3): [-0.45, 0.03],
-		Vector3i(1, 6, 3): [0.54],
-		Vector3i(-1, 8, 4): [-0.18, 0.28],
-		Vector3i(-1, 9, 3): [0.32, -0.12, -0.80],
-		Vector3i(-1, 10, 4): [-0.42],
-		Vector3i(1, 8, 3): [-0.41],
-		Vector3i(1, 9, 4): [-0.7, -0.23],
-		Vector3i(1, 10, 3): [-0.54, 0.32],
-		Vector3i(1, 12, 2): [-0.23],
-		Vector3i(-1, 13, 3): [0.0],
-	}
-	var stems := preload("res://world/details/surface.gd").new()
-	var plant := preload("res://world/details/bougainvillea.gd").new(stems)
-	plant.rng.seed = 52605
-	for site in sites:
-		var key := Vector3i(site.side, site.bay, site.floor)
-		if key == Vector3i(1, 3, 2):
-			_thermos(stems, site.wall + Vector3(-0.38, 0.72, -0.68))
-		elif key == Vector3i(1, 8, 3):
-			_thermos(stems, site.wall + Vector3(0.34, 0.703, 0.01))
-		if not boxes.has(key):
-			continue
-		var hanging: bool = site.kind in ["cage", "balcony"]
-		var offsets: Array = boxes[key]
-		for j in offsets.size():
-			var anchor: Vector3 = site.rail + Vector3.BACK * offsets[j]
-			var vigorous: bool = j == 0 and site.bay < 12
-			plant.pot(anchor, Vector3.LEFT * site.side, j != 1, hanging, vigorous)
-			if site.bay == 9 and j == 0:
-				var pivot := anchor - Vector3.BACK * (0.78 if site.side < 0 else 0.0)
-				plant.trailing_vines(pivot, site.side < 0)
-	var group := MeshInstance3D.new()
-	group.mesh = stems.bake()
-	_flower_shader.shader = preload("res://world/details/balcony.gdshader")
-	group.material_override = _flower_shader
-	add_child(group)
-
-
-func _thermos(mesh: RefCounted, p: Vector3) -> void:
-	# A five-petal enamel stamp faces the alley.
-	var steel := Color("ceae84")
-	var red := Color("dc3520")
-	var cream := Color("ffefc3")
-	var up := Vector3.UP
-	var front := Vector3(-0.71, 0, 0.704)
-	var side := front.cross(up)
-	mesh.rod(p,p + 0.04 * up,0.105,steel,16,0.11,true)
-	mesh.rod(p + 0.04 * up,p + 0.451 * up,0.105,red,16,0.101,true)
-	mesh.rod(p + 0.451 * up,p + 0.482 * up,0.102,cream,16,0.079,true)
-	mesh.rod(p + 0.482 * up,p + 0.52 * up,0.08,steel,16,0.062,true)
-	mesh.rod(p + 0.52 * up,p + 0.55 * up,0.063,red,16,0.056,true)
-	var last := p + 0.403 * up + 0.09 * side
-	for i in 8:
-		var a := PI * i / 7.0
-		var elbow := p + up * (0.28 + 0.129 * cos(a)) + side * (0.096 + 0.085 * sin(a))
-		mesh.rod(last,elbow,0.016,Color("873b22"),7)
-		last = elbow
-	var heart := p + up * 0.27 + front * 0.102
-	for i in 5:
-		var angle := TAU * i / 5.0
-		var center := heart + (side * sin(angle) + up * cos(angle)) * 0.022
-		mesh.rod(center,center + front * 0.003,0.014,cream,7,-1.0,true)
-	mesh.rod(heart,heart + front * 0.005,0.009,steel,8,-1.0,true)
+	_windows.set_shader_parameter("breeze", Vector2(t, swell))
+	_rooms.shade.set_shader_parameter("breeze", Vector2(t,swell))

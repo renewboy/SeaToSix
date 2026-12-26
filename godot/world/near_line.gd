@@ -1,71 +1,258 @@
 extends Node3D
-## Clothes closest to the lens are built in the alley world at graded depths.
+## The cut of each pattern is measured in metres along the clothesline.
+## The shader bends only perpendicular to this axis. Adjacent garments keep
+## their clearance even at the crest of a gust.
+const IRON := Color("364c53")
+const Houses := preload("res://world/architecture/houses.gd")
 const Batch := preload("res://world/details/surface.gd")
+const UP := Vector3.UP
+const OAK := Color("c68e54")
+const WOOD := Color("dfa661")
+const STEEL := Color("54403a")
+const STRAW := Color("d7ad79")
+const CREAM := Color("f9eee3")
+const WIRE := Color("544638")
+const CUT := preload("res://world/jersey.gdshader")
+enum { SINGLET, SHIRT, LINEN, STRIPE, CHECK, PANTS }
+
 var _material := ShaderMaterial.new()
-var _camera: Camera3D
+var _fittings := Batch.new()
+var _fabric := Batch.new()
+var _start: Vector3
+var _span: Vector3
+var _width: float
+var _sag: float
+var _out: Vector3
+var _last_end: float
+var _close: bool
+var clearance := INF
+var garments := 0
 
 
-func _loom(x: float) -> Vector3:
-	var depth := 2.78 + 0.0025*x
-	var pos := Vector2(x, 536 + 0.359*x + 38.0*sin(x*0.002))
-	return _camera.project_position(pos,depth)
+func setup() -> void:
+	# A steel eyebolt anchored to the balcony and a masonry fixing opposite it.
+	var post := Vector3(-4.285,9.561,-1.49)
+	var first := Vector3(-4.13,9.31,-1.26)
+	var last := Vector3(4.16,6.545,-4.06)
+	_fittings.box(post,Vector3(0.052,0.14,0.13),WIRE)
+	_fittings.rod(post,first,0.024,STEEL,10)
+	_bolt(last,1.0)
+	_line(first,last,0.21,true)
+	_garment(0.29,0.96,1.08,SINGLET,Color("f8eedf"))
+	_garment(1.405,0.66,0.825,SINGLET,Color("fff7ed"))
+	_garment(2.25,0.52,0.414,SHIRT,Color("c2402a"))
+
+	# Each distant line has its own wall lugs. Endpoints are on masonry piers,
+	# clear of window leaves, planters, the moving camera and the roofline.
+	_cross(-30.41,10.73,-23.70,9.88,0.58,[
+		[0.10,0.47,0.53,SHIRT,"d58b43"],[0.18,0.59,0.95,STRIPE,"a1bdcc"],
+		[0.26,0.74,0.64,SHIRT,"f6f0db"],[0.37,0.69,0.91,LINEN,"e3edf0"],
+		[0.47,0.54,0.46,SHIRT,"c9583f"],[0.56,0.84,0.71,STRIPE,"f4ead4"],
+		[0.68,0.58,0.89,PANTS,"446686"],[0.77,0.60,0.60,CHECK,"f6ebdc"],
+		[0.86,0.65,0.68,SHIRT,"b4c8db"]])
+	_cross(-44.6,8.18,-40.16,7.76,0.68,[
+		[0.10,0.89,0.61,STRIPE,"fff2e0"],[0.22,0.57,0.49,SHIRT,"edb574"],
+		[0.31,0.84,0.91,LINEN,"ece5d7"],[0.43,0.55,0.61,PANTS,"62778e"],
+		[0.76,0.84,0.69,SHIRT,"efebdf"]])
+	# The west-side bamboo spar has a diagonal stay and two wall shoes.
+	var tip := Vector3(-2.49,7.83,-18.04)
+	var pivot := Vector3(-4.87,7.83,-18.04)
+	_fittings.rod(pivot,tip+Vector3.RIGHT*0.12,0.044,Color("bf8751"),12,-1.0,true)
+	_fittings.rod(pivot-UP*0.82,tip-Vector3.RIGHT*0.30,0.024,IRON,8)
+	for x in [0.0,0.43,0.93,1.42,1.92,2.36]:
+		var pos: Vector3 = pivot+Vector3.RIGHT*x
+		_fittings.rod(pos,pos+Vector3.RIGHT*0.027,0.049,OAK,12)
+	_bolt(pivot,-1)
+	_bolt(pivot-UP*0.82,-1)
+	var origin := Vector3(-4.96,7.04,-13.52)
+	_bolt(origin,-1)
+	_line(origin,tip,0.33,false)
+	_garment(0.57,0.63,0.76,LINEN,Color("c0d4db"))
+	_garment(1.42,0.92,0.82,SHIRT,CREAM)
+	_garment(2.57,0.71,1.07,CHECK,CREAM)
+	_garment(3.50,0.49,0.51,SHIRT,Color("a34231"))
+	_garment(4.22,0.53,0.67,PANTS,Color("435779"))
+	var electric_a := Vector3(-4.77,12.56,-53.13)
+	var electric_b := Vector3(3.41,12.4,-48.77)
+	_bolt(electric_a,-1)
+	_bolt(electric_b,1)
+	_line(electric_a,electric_b,0.71,false,WIRE)
+	for batch in [_fabric,_fittings]:
+		var group := MeshInstance3D.new()
+		group.mesh = batch.bake()
+		if batch == _fabric:
+			_material.shader = CUT
+			_material.set_shader_parameter("loops",preload("res://materials/cotton_jersey_diff_1k.jpg"))
+			_material.set_shader_parameter("weave",preload("res://materials/cotton_jersey_nor_gl_1k.jpg"))
+			# Thin backlit cotton transmits light through both layers. Prevent
+			# the reverse side from shadowing the front at sub-centimetre folds.
+			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			group.material_override = _material
+		else:
+			var coat := ShaderMaterial.new()
+			coat.shader = preload("res://world/clothespin.gdshader")
+			coat.set_shader_parameter("oak",preload("res://materials/wood_table_001_diff_1k.jpg"))
+			coat.set_shader_parameter("wood_normal",preload("res://materials/wood_table_001_nor_gl_1k.jpg"))
+			group.material_override = coat
+		add_child(group)
+	_fittings = null
+	_fabric = null
 
 
-func _pin(b: Batch, x: float) -> void:
-	var loc := _loom(x)
-	var v := Vector3(-0.038,0.11,-0.023)
-	var oak := Color("d6945c")
-	b.rod(loc-v*0.43,loc+v*0.54,0.025,oak,5,0.02,true)
-	b.rod(loc-v*0.41+Vector3(.016,0,.018),loc+v*0.6+Vector3(.027,0,.019),0.014,Color("ffc77e"),5,0.017,true)
-	b.rod(loc+0.11*v,loc+0.17*v,0.036,Color("473c35"))
+func _bolt(location: Vector3, sign_x: float) -> void:
+	var bay := floori(-location.z / Houses.PITCH)
+	var wall: float = -5.2 + Houses.WEST[bay] if sign_x < 0 else 3.8 - Houses.EAST[bay]
+	var length := absf(wall-location.x)
+	var to_wall := Vector3.RIGHT * sign_x
+	var foot := location+to_wall*length
+	_fittings.box(foot,Vector3(0.081,0.18,0.095),IRON)
+	_fittings.rod(foot,location,0.021,IRON,7)
+	if length>0.25:
+		_fittings.rod(foot-0.28*UP,location,0.014,IRON,6)
+		_fittings.box(foot-0.28*UP,Vector3(0.072,0.1,0.1),IRON)
 
 
-func _jersey(batch: Batch, x: float, size: float, color: Color, shirt: bool) -> void:
-	var nx := 42
-	var ny := 36
-	for u in [0.17,0.83]:
-		_pin(batch, x+u*size)
-	var a := _loom(x+0.17*size)
-	var b := _loom(x+0.83*size)
-	var start := batch.vertices.size()
-	for iy in ny+1:
-		var v := float(iy)/ny
-		for ix in nx+1:
-			var u := float(ix)/nx
-			var h := absf(u-0.5)*2.0
-			var center := (a+b)*0.5
-			var flare := 0.28*smoothstep(0.35,0.54,v)
-			var sleeve := (0.74+0.24*smoothstep(0.0,0.19,v)+0.19*(1.0-smoothstep(0.35,0.39,v))) if shirt else 0.74+0.19*smoothstep(0.28,0.53,v)
-			var width := sleeve-flare if shirt else sleeve
-			var pos := center.lerp(b,(u-0.5)/0.33*width)
-			var neckline := exp(-pow(h/0.41,3.0))
-			var k := (0.135 if shirt else 0.28)*neckline
-			var arm := (0.17 if shirt else 0.44)*smoothstep(0.72,1.0,h)
-			pos.y -= size*0.0044*(v*(0.91 if shirt else 1.15)+(1.0-v)*(k+arm))
-			pos.z += size*0.00015*sin(u*PI*6+v*2.2)*sin(v*3.04)
-			batch.vertex(pos,Vector3.BACK,color,Vector2(u,v),Vector2(v,1.0))
-	for iy in ny:
-		for ix in nx:
-			var i := start+iy*(nx+1)+ix
-			batch.quad(i,i+1,i+nx+2,i+nx+1)
+func _cross(z0: float, y0: float, z1: float, y1: float, sag: float, items: Array) -> void:
+	var west := Vector3(-4.17,y0,z0)
+	var east := Vector3(2.85,y1,z1)
+	_bolt(west,-1)
+	_bolt(east,1)
+	_line(west,east,sag,false)
+	for item in items:
+		_garment(item[0]*_width,item[1],item[2],item[3],Color(item[4]))
 
 
-func setup(camera: Camera3D) -> void:
-	_camera = camera
-	var rope := Batch.new()
-	for x in range(-160,960,10):
-		rope.rod(_loom(x),_loom(x+10),0.011,Color("d9a171"),6)
-	var cloth := Batch.new()
-	_jersey(cloth,-148,323,Color("fff0d6"),false)
-	_jersey(cloth,128,200,Color("eee7db"),false)
-	_jersey(cloth,304,121,Color("ec6746"),true)
-	for bundle in [rope,cloth]:
-		var prop := MeshInstance3D.new()
-		prop.mesh = bundle.bake()
-		prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_material.shader = preload("res://world/jersey.gdshader")
-		prop.material_override = _material
-		add_child(prop)
+func _along(q: float) -> Vector3:
+	var f := q/_width
+	return _start+f*_span-UP*(4.0*_sag*f*(1.0-f))
+
+
+func _line(a: Vector3,b: Vector3,sag: float,hero: bool,cord := STRAW) -> void:
+	_start = a
+	_span = b-a
+	_width = (_span*Vector3(1,0,1)).length()
+	_out = UP.cross(_span).normalized()
+	if _out.z < 0:
+		_out = -_out
+	_sag = sag
+	_last_end = 0.0
+	_close = hero
+	var steps := 96 if hero else 60
+	for i in steps:
+		var q1 := i*_width/steps
+		var q2 := (i+1)*_width/steps
+		_fittings.rod(_along(q1),_along(q2),0.011 if hero else 0.012,cord,8)
+	if hero:
+		# Braided flax is most visible against the window shadows.
+		for j in 3:
+			var previous := _along(0)
+			for k in range(1,581):
+				var travel := k*3.94/580.0
+				var twist := travel*93.0 + j*TAU/3
+				var strand := _along(travel) + (UP*cos(twist)+_out*sin(twist))*.009
+				_fittings.rod(previous,strand,.00345,Color("d39c5d") if j==0 else Color("ffda97"),6)
+				previous = strand
+
+
+func _pin(q: float) -> void:
+	var p := _along(q)
+	var across := (_span * Vector3(1,0,1)).normalized()
+	var shaft := (UP+0.21*across).normalized()
+	if not _close:
+		_fittings.rod(p-shaft*0.04,p+shaft*0.067,0.018,WOOD,5,0.014,true)
+		return
+	# Two carved jaws clasp either face of the cloth. A coil joins the jaws.
+	for side: float in [1,-1]:
+		var normal := side*_out
+		var joint := p+0.016*normal + 0.013*shaft
+		var handle := joint+shaft*0.063+normal*0.007
+		_fittings.rod(p-shaft*0.040+0.009*normal,joint,0.013,WOOD,4,0.014,true)
+		_fittings.rod(joint,handle,0.014,OAK,4,0.012,true)
+		_fittings.rod(joint+0.011*normal,handle+0.008*normal,0.0022,Color("ffd59e"),5)
+		_fittings.rod(joint+0.015*normal,joint+0.036*shaft+0.017*normal,0.002,STEEL,5)
+	var axle := p + shaft*0.022
+	for w in range(-2,3):
+		var node := axle+across*w*0.0045
+		_fittings.rod(node,node+0.004*across,0.011,STEEL,8,-1.0,true)
+
+
+func _garment(q: float, width: float, length_m: float, cut: int, dye: Color) -> void:
+	# Every vertex stays inside [q,q+width] when projected on the line's horizontal axis.
+	clearance = minf(clearance,minf(q-_last_end,_width-q-width))
+	_last_end = q+width
+	garments += 1
+	var shirt := cut == SHIRT
+	var tank := cut == SINGLET
+	var trousers := cut == PANTS
+	var peg := 0.226 if shirt else (0.171 if tank else 0.063)
+	for f in [peg,1.0-peg]:
+		_pin(q+width*f)
+	var slices := 98 if _close else 46
+	var steps := 100 if _close else 48
+	var layers := 2 if shirt or tank else 1
+	var phase := sin(_start.z*3.2+q*2.71)
+	for layer in layers:
+		var front := 1.0 if layer==0 else -1.0
+		var first := _fabric.vertices.size()
+		for row in steps+1:
+			var v := float(row)/steps
+			var span := 1.0
+			var underarm := 0.0
+			if shirt:
+				span = 0.55+0.445*sin(clampf(v/0.173,0,1)*PI*0.5)-0.08*smoothstep(.174,.295,v)-0.259*smoothstep(0.29,0.351,v)
+				underarm = smoothstep(0.145,0.32,v)*(1.0-smoothstep(0.32,0.53,v))
+				span += 0.037*smoothstep(0.34,1.0,v)
+			elif tank:
+				span = 0.78+0.176*smoothstep(0.16,0.44,v)
+			for j in slices+1:
+				var u := float(j)/slices
+				var h := absf(2*u-1)
+				var along := q+width*(0.5+(u-0.5)*span)
+				var drop := v
+				if shirt:
+					var neck := sqrt(maxf(0,1-pow(h/0.51,2.0)))
+					drop += (1-v)*(0.036+0.057*front+0.043)*neck
+					drop += 0.022*h*underarm
+				elif tank:
+					var neck := pow(maxf(0,1-pow(h/0.69,2.0)),0.56)
+					var arm := pow(maxf(0,(h-0.863)/0.137),0.61)
+					drop += (1.0-v)*(neck*(0.167+0.071*front)+arm*0.37)
+				else:
+					drop += (1.0-v)*(0.023*sin(PI*u)-0.004)
+				drop += v*v*0.023*sin(6.2*u+phase)
+				if trousers:
+					along += signf(u-0.5)*0.023*width*v*(1.0-h)
+				var root := _along(along)
+				var tension := minf(1.0,drop*3.5)
+				var ripple := sin(u*18.5+3.1*v+phase)+0.22*sin(38*u-4.0*v+2.9*phase)
+				var at_pin := absf(along-q-0.5*width)-width*(0.5-peg)
+				var gathered := sin(21*atan2(at_pin,0.058+drop*length_m))*exp(-4.5*drop)
+				var belly := 0.061*sin(PI*u) + 0.004
+				var neck_face := exp(-37.0*v)
+				var depth := tension*(0.020*ripple+0.017*gathered+front*belly)
+				depth += front*(0.0032*neck_face + .0035*exp(-180.0*absf(v-.032)))
+				var pos := root-UP*drop*length_m+_out*width*depth
+				# Real double-folded hems and a ribbed trim at the neck.
+				if shirt or tank:
+					var lip := exp(-pow((v-.030)*99.0,2.0))+0.69*exp(-pow((v-.969)*112.0,2.0))
+					pos += front*_out*tension*.0032*lip
+				var movement := maxf(0.0,drop)*minf(length_m,1.0)
+				var response := Vector2(movement,cut+front*0.12+1.0)
+				var pigment := Color(dye,0.5+0.5*_out.x)
+				_fabric.vertex(pos,_out,pigment,Vector2(u,v),response)
+				if j>0 and row>0 and not (trousers and row>6 and j in [slices/2,slices/2+1]):
+					var k := _fabric.vertices.size()-1
+					_fabric.quad(k-slices-2,k-1,k,k-slices-1)
+		# A continuous normal for the gathered folds. The axes are evaluated
+		# on each layer separately, so the two lips of the collar stay distinct.
+		var row_size := slices + 1
+		for j in range(0,steps+1):
+			for i in range(0,slices+1):
+				var index := first + j*row_size+i
+				var du := _fabric.vertices[index+int(i<slices)]-_fabric.vertices[index-int(i>0)]
+				var dv := _fabric.vertices[index+row_size*int(j<steps)]-_fabric.vertices[index-row_size*int(j>0)]
+				var normal: Vector3 = dv.cross(du).normalized()
+				_fabric.normals[index] = normal if normal.dot(_out) > 0.0 else -normal
 
 
 func pose(t: float, strength: float) -> void:

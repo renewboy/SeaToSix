@@ -1,8 +1,11 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
+uniform sampler2D timber : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 varying float sun;
+varying vec3 rest;
 void vertex() {
+	rest = VERTEX;
 	float t = TIME;
 	float swing = sin(t * 2.5) * 0.053 + sin(t * 1.63) * 0.046;
 	float tassel = max(-VERTEX.y - 0.35, 0.0);
@@ -17,5 +20,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb * (0.86 + 0.36 * sun) + vec3(0.21, 0.17, 0.12) * pow(sun, 5.0);
+	float wood = texture(timber,vec2(rest.x+rest.z,rest.y*.45)*3.71).r;
+	ALBEDO = COLOR.rgb * (.67 + .43*sun + wood*.56) + vec3(.22,.17,.12)*pow(sun,5.);
 }

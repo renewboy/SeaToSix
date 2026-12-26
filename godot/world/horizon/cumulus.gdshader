@@ -1,51 +1,77 @@
 shader_type spatial;
-render_mode unshaded, cull_back, fog_disabled;
+render_mode unshaded, cull_back, blend_mix, depth_draw_never, fog_disabled;
 
-uniform sampler2D field : repeat_enable, filter_linear_mipmap;
+uniform sampler3D turbulence : repeat_enable, filter_linear;
 uniform float clock;
 uniform float wind;
-varying vec3 world;
-varying vec3 n0;
-varying float column;
-varying float scale;
+varying vec3 entry;
+varying vec3 direction;
+varying vec3 ratio;
+varying float altitude;
+varying flat float seed;
+varying flat float detail_lod;
 
 void vertex() {
-	vec3 param = INSTANCE_CUSTOM.xyz;
-	float t = clock * .027;
-	vec3 p = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
-	float big = textureLod(field, p.xy * .0068 + p.z * .0017 + .001 * clock, 0.).r - .5;
-	float small = textureLod(field, p.xy * .0215 + p.z * .0047, 0.).r - .5;
-	VERTEX.y *= .43 + .57*smoothstep(-1.,.0,VERTEX.y);
-	VERTEX *= 1. + big * .43 + small * .36;
-	world = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
-	world.x += 8. * sin(t + 6.28 * param.z) + 1.5 * wind * cos(t * 2. + param.z);
-	world.y += .43 * sin(world.x * .13 + t * 1.63);
-	column = (world.y - param.x) / param.y;
-	scale = param.y;
-	n0 = normalize(MODEL_NORMAL_MATRIX * NORMAL);
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.);
+	seed = INSTANCE_CUSTOM.x;
+	vec3 span = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	entry = 2.*VERTEX;
+	VERTEX.x += (.06 + .012*wind) * sin(6.28*seed + clock*.031);
+	vec3 ray = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz-CAMERA_POSITION_WORLD;
+	direction = ray / span;
+	ratio = span / span.y;
+	// Keep the remote shapes stable as the camera moves. Spectral detail
+	// smaller than a pixel in the most distant view is filtered out here.
+	float apparent_height = span.y / max(1.,length(MODEL_MATRIX[3].xyz));
+	detail_lod = smoothstep(.048,.253,apparent_height);
+	altitude = normalize(ray).y;
+}
+
+float density(vec3 p, vec3 uv) {
+	float n = textureLod(turbulence,uv,0.).r;
+	float detail = textureLod(turbulence,uv*mix(1.61,3.25,detail_lod) + clock*.0017,0.).r;
+	vec3 q = p;
+	q.y += .167 + .298*(2.*seed-1.)*p.x + .125*sin(6.53*p.x-seed*11.1);
+	q.z += .219*(seed-.51)*p.x;
+	q.y *= mix(2.08,1.16,smoothstep(-.22,.05,q.y));
+	q.xz *= vec2(1.19,1.52);
+	float cover = 1.-dot(q,q) + 1.089*(n-.582) + mix(.157,.352,detail_lod)*(detail-.554);
+	return smoothstep(.067,.467,cover) * (1.-smoothstep(.82,.99,max(abs(p.x),max(abs(p.y),abs(p.z)))));
 }
 
 void fragment() {
-	float altitude = normalize(world-CAMERA_POSITION_WORLD).y;
-	vec2 g = world.xy - vec2(0.,.21)*world.z;
-	vec2 uv = g / (scale * 2.8);
-	float big = texture(field,uv * vec2(.72,1.) + vec2(.00092,0.)*clock).r - .5;
-	float fine = texture(field,uv * vec2(1.76,3.58)).r - .5;
-	float stroke = texture(field,world.xy * vec2(.07,.12)).r - .5;
-	vec3 n = normalize(n0 + vec3(big * .42,stroke * .29,fine * .19));
-	float key = dot(n, normalize(vec3(.68, .72, .14)));
-	float x = column * .56 + .31 * key + big * .36 + fine * .277 + stroke * .088;
-	float high = smoothstep(.04,.32,altitude);
-	vec3 base = mix(vec3(.932,.642,.677), vec3(.564,.687,.914),high);
-	vec3 middle = mix(vec3(1.,.759,.641), vec3(.967,.819,.812),high);
-	vec3 rim = mix(vec3(1.,.926,.766),vec3(1.,.965,.886),high);
-	vec3 air = mix(base, middle, smoothstep(-.04,.52,x));
-	air = mix(air,rim,smoothstep(.422,.717,x));
-	float silver = smoothstep(.41,.75,key)*smoothstep(.56,.86,column);
-	air += vec3(.087,.049,.018) * silver;
-	float frost = (1. - smoothstep(.01,.51,column + big*.21));
-	air = mix(air, mix(vec3(1.,.768,.721),vec3(.511,.683,.923),high),frost*.43);
-	air += fine * .065 + stroke * .046;
+	vec3 ray = normalize(direction);
+	vec3 face = 2.*step(vec3(0.),ray) - 1.;
+	vec3 exit_t = (1.-face*entry) / max(abs(ray),vec3(.000001));
+	float extent = max(0.,min(min(exit_t.x,exit_t.y),exit_t.z));
+	float step_length = extent / 14.;
+	vec3 step_vector = ray * step_length;
+	vec3 p = entry + step_vector*.5;
+	vec3 sun = vec3(.93,.86,-.24);
+	vec3 cycle = vec3(seed*3.1-.00055*clock,seed*6.5+.00087*clock,seed*7.);
+	vec3 scale = min(ratio,vec3(3.3))*mix(.381,.58,detail_lod);
+	float depth = 0.;
+	float lit = 0.;
+	for (int sample_id=0;sample_id<14;sample_id++) {
+		vec3 uv = scale*p + cycle;
+		float den = density(p,uv);
+		if (den > .003) {
+			vec3 sunward = .216*sun/ratio;
+			float upstream = density(p + sunward, uv + scale*sunward);
+			float luminosity = .394 + .53*den - .608*upstream + .274*p.y + .097*p.x;
+			float transmitted = (1.-depth)*(1.-exp(-step_length*den*6.64));
+			lit += clamp(luminosity,.0,1.)*transmitted;
+			depth += transmitted;
+		}
+		if (depth>.984) {break;}
+		p += step_vector;
+	}
+	float luminosity = lit/max(depth,.002);
+	float blue = smoothstep(.037,.36,altitude);
+	vec3 base = mix(vec3(.791,.615,.671),vec3(.543,.626,.822),blue);
+	vec3 rose = mix(vec3(1.,.782,.681),vec3(.919,.818,.861),blue);
+	vec3 rim = mix(vec3(1.,.913,.767),vec3(.994,.964,.931),blue);
+	vec3 air = mix(base,rose,smoothstep(.098,.53,luminosity));
+	air = mix(air,rim,smoothstep(.51,.89,luminosity));
 	ALBEDO = OUTPUT_IS_SRGB ? air : pow(air,vec3(2.2));
+	ALPHA = smoothstep(.022,.991,depth) * mix(.578,.921,smoothstep(.01,.178,altitude));
 }

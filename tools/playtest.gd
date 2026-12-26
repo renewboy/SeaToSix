@@ -75,11 +75,27 @@ func run() -> void:
 		await capture("11_alley")
 		advance(4.15)
 		await capture("12_glide")
-		advance(6.0)
-		await capture("13_sea")
+		advance(4.0)
+		await capture("13_harbour")
+		advance(7.0)
+		await capture("14_sea")
+		var wheel := InputEventMouseButton.new()
+		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel.factor = 1.0
+		wheel.pressed = true
+		root.push_input(wheel,true)
+		var at := game.dolly
+		advance(0.5)
+		verify(game.paused_camera and at < 1 and is_equal_approx(at,game.dolly),"camera scrub and hold")
+		var toggle := InputEventKey.new()
+		toggle.keycode = KEY_SPACE
+		toggle.pressed = true
+		root.push_input(toggle,true)
+		advance(0.35)
+		verify(not game.paused_camera and game.dolly > at and game.looking,"resume drift")
 		touch(Vector2(800,450),true)
 		touch(Vector2(800,450),false)
-		advance(3.2)
+		advance(4.2)
 		verify(is_zero_approx(game.dolly) and is_zero_approx(game.lift),"return from sea")
 	touch(game.Breeze.MUTE,true)
 	touch(game.Breeze.MUTE,false)

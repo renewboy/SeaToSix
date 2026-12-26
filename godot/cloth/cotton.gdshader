@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 
+uniform sampler2D fabric : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D fabric_bump : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec2 span;
 uniform vec2 pins;
 uniform float seed_phase;
@@ -93,6 +95,8 @@ vec3 drape(vec2 uv) {
 	float taut = smoothstep(0.024, 0.16, hoist / span.y) * smoothstep(0.60, 0.90, v);
 	z = mix(z, 0.043 + 0.007 * sin(19.0 * u + phase) + 0.322 * (v - 0.70), 0.83 * taut);
 	float depth = span.x * z + 0.28 * swell + 0.25 * length(tug) * grip + 0.27 * hoist * v2;
+	float at_peg = length(vec2(min(abs(uv.x-.04),abs(uv.x-.96)),v)*span);
+	depth *= smoothstep(6.0,23.0,at_peg);
 	float limit = depth > 0.0 ? (kerchief ? 76.0 : 145.0) : (kerchief ? 36.0 : 93.0);
 	return vec3(xy, limit * tanh(depth / limit));
 }
@@ -164,8 +168,11 @@ vec3 embroidery(vec2 uv, vec3 cotton, float light, float fleck) {
 }
 
 void fragment() {
-	vec3 n = normalize(surface_normal);
 	vec2 tex = UV * span;
+	vec2 grain_uv = tex*0.00284;
+	vec2 slope_tex = texture(fabric_bump,grain_uv).xy - 0.5;
+	vec3 n = normalize(surface_normal + vec3(slope_tex,0.)*.76);
+	float fibre_tint = texture(fabric,grain_uv).r - 0.697;
 	vec2 edge = min(UV, vec2(1.0) - UV) * span;
 	vec2 cloth = tex + seed_phase * 293.0;
 	float fibers = wash(cloth * vec2(0.91, 0.11)) + wash(cloth * vec2(0.13, 1.13)) - 1.0;
@@ -177,7 +184,7 @@ void fragment() {
 	float slope = 0.59 * n.x + 0.48 * n.y;
 	float raking = 0.66 * UV.x + 0.34 * UV.y;
 	float spill = smoothstep(0.21, 0.91, raking - 0.17 * sin(UV.y * 3.5 + seed_phase));
-	float paper = 0.127 * impasto + 0.038 * nap + 0.092 * fleck;
+	float paper = 0.083 * impasto + 0.016 * nap + 0.052 * fleck;
 	float grain = UV.x * 0.81 + UV.y * 0.52 + seed_phase * 0.042 - 0.14 * n.y;
 	float ray = smoothstep(0.34, 0.79, sin(grain * 19.2 + 0.22 * air.x) + 0.31 * impasto);
 	float light = clamp(0.429 + 0.210 * spill + slope + paper + 0.061 * ray, 0.0, 1.0);
@@ -189,6 +196,8 @@ void fragment() {
 	cotton += vec3(0.018, 0.031, 0.056) * (1.0 - spill);
 	cotton += 0.026 * impasto + 0.021 * nap + ray * vec3(0.037, 0.026, 0.013);
 	// Light catches the turned edge and is muted through the two overlapping layers.
+	float catch_dist = length(vec2(min(abs(UV.x-.04),abs(UV.x-.96))*span.x+1.65,UV.y*span.y-5.0));
+	cotton *= 1.0-.37*(1.-smoothstep(3.2,12.,catch_dist));
 	float reverse = 1.0 - smoothstep(-0.19, 0.12, n.z);
 	cotton = mix(cotton, vec3(0.804, 0.702, 0.679) + vec3(0.131, 0.110, 0.083) * slope + paper * 0.69, reverse);
 	float glint = smoothstep(0.43, 0.76, abs(slope) + paper) * smoothstep(0.0, 0.53, n.z);
@@ -244,9 +253,10 @@ void fragment() {
 	// A little of the sunlit wall is visible through a single thickness of cotton.
 	vec2 yard_uv = (on_stage - vec2(800.0,450.0) + 2.3 * n.xy) / (vec2(1600.0,900.0));
 	vec4 wall = texture(courtyard, yard_uv + vec2(0.5));
-	vec3 transmitted = wall.rgb * vec3(1.13,1.025,0.99) - vec3(0.56,0.529,0.512);
+	float transmission = dot(wall.rgb,vec3(0.25,0.64,0.11)) - 0.51;
+	vec3 transmitted = vec3(1.01,1.0,0.955) * transmission;
 	float thin = (0.086 + 0.037 * lit) * (1.0 - 0.72 * reverse) * (0.4 + 0.6 * smoothstep(0.0, 3.0, selvedge));
 	dye += thin * (wall.a * transmitted);
-	dye += fibers * 0.035 + (hash(floor(cloth * 1.1)) - 0.5) * 0.026;
+	dye += fibers * 0.017 + fibre_tint*1.29 + (hash(floor(cloth * 1.1)) - 0.5) * 0.009;
 	ALBEDO = clamp(dye, vec3(0.0), vec3(1.0));
 }

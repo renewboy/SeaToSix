@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
+render_mode cull_disabled;
 
 uniform vec2 weather;
 varying vec3 room;
@@ -14,10 +14,6 @@ void vertex() {
 	float shake = cos(4.49*t - 4.0*room.x + 4.2*room.z);
 	float sway = UV2.x * (0.44 + weather.y * 0.72);
 	vec3 breeze = vec3(-0.78 + 0.71 * gust, 0.19 * shake, 0.42 * gust + 0.13 * shake);
-	if (abs(kind - 3.0) < 0.1 || kind > 4.5) {
-		breeze.z += 0.52 * sin(UV.x * 5.3 + room.y + 2.71 * t);
-		breeze.y += 0.12 * sin(14.0 * UV.x + 3.1 * t + UV.y);
-	}
 	VERTEX += sway * breeze;
 }
 
@@ -31,6 +27,7 @@ void fragment() {
 	vec3 base = COLOR.rgb;
 	float grit = grain(floor(room * 92.0)) - 0.5;
 	float highlight = 0.0;
+	float glaze = 0.0;
 	if (abs(kind-1.0) < 0.1 || abs(kind-2.0) < 0.1) {
 		float petal = step(1.5,kind);
 		float across = abs(UV.x - 0.5)*2.0;
@@ -43,37 +40,29 @@ void fragment() {
 		base += vec3(0.15,0.10,0.036) * (rib + 0.33 * veins + rim * 0.88) * (1.0 - petal * 0.63);
 		highlight = 0.056 + 0.108 * sun + 0.236 * petal + rim * 0.093;
 		base += vec3(0.043, 0.034, 0.038) * petal;
-	} else if (abs(kind-3.0) < 0.1 || kind > 4.5) {
-		float seam = 1.0 - smoothstep(0.0,0.053,min(UV.x,1.0-UV.x));
-		float edge = smoothstep(0.70,0.72,UV.y) - smoothstep(0.89,0.91,UV.y);
-		if (abs(kind-5.0) < 0.1) {
-			float navy = smoothstep(-0.2,0.75,sin(34.0*UV.y)) * smoothstep(0.14,0.19,UV.y);
-			base = mix(base,vec3(0.24,0.42,0.53),navy * 0.83);
-		} else if (abs(kind-6.0) < 0.1) {
-			base = mix(base,vec3(0.34,0.53,0.62),edge * 0.49);
-			base -= 0.19 * smoothstep(0.92,0.945,UV.y);
-		} else if (abs(kind-7.0) < 0.1) {
-			float threads = step(0.0,sin(UV.y * 29.0)) + step(0.0,sin(UV.x * 31.0));
-			base = mix(base,vec3(0.75,0.28,0.21),threads * 0.29);
-		}
-		base *= 0.878 + 0.065 * sin(UV.x * 21.3 + UV.y) - 0.089 * seam;
-		base += vec3(0.043, 0.006, -0.063);
-		highlight = 0.222;
-	} else if (abs(kind-4.0) < 0.1) {
-		vec2 pos = UV*2.0-1.0;
-		float r = length(pos);
-		float aa = clamp(fwidth(r),0.017,0.25);
-		float ring = 1.0-smoothstep(0.012,0.016+aa,abs(mod(r,0.132)-0.066));
-		float spoke = 1.0 - smoothstep(0.01,0.024+aa,min(abs(pos.x),abs(pos.y)));
-		float blade = smoothstep(0.13,0.61,cos(4.0*atan(pos.y,pos.x)+4.2*r));
-		vec3 motor = vec3(0.142,0.178,0.209) + blade * vec3(0.116,0.122,0.114);
-		float grate = max(max(0.60*ring,spoke),1.0-smoothstep(0.16,0.19,r));
-		motor = mix(motor,base*0.88,grate);
-		base = mix(motor,base,smoothstep(0.86,0.86+aa,r));
+	} else if (abs(kind-8.0) < 0.1) {
+		float band = smoothstep(0.74,0.78,UV.y) - smoothstep(1.01,1.05,UV.y);
+		float slip = 0.89 + 0.11 * sin(34.0 * UV.y + 0.18 * sin(UV.x*TAU));
+		float petals = 0.94 + 0.047*sin(UV.x*TAU*10.0);
+		float inlay = 1.0-smoothstep(0.014,0.031,abs(UV.y-petals));
+		base *= 0.93 + 0.064 * slip + 0.085 * grit;
+		base = mix(base, vec3(0.91,0.85,0.69), (0.22 + 0.58*inlay) * band);
+		float rim = smoothstep(1.16,1.25,UV.y);
+		float marks = 0.5 + 0.5*sin(UV.y*101.0 + sin(UV.x*TAU*3.0));
+		float kiln = grain(floor(room*365.0)) - 0.5;
+		glaze = 0.44 + 0.35*rim + 0.22*marks + 0.12*kiln;
+		base *= 0.965 + 0.045*marks + 0.094*kiln;
+		vec2 stamp = vec2(fract(UV.x*10.0+0.49)-0.5,(UV.y-0.842)*2.7);
+		float dotwork = 1.0-smoothstep(0.065,0.113,length(stamp));
+		float stripe = 1.0-smoothstep(0.005,0.016,abs(UV.y-0.762));
+		base = mix(base, vec3(0.39,0.19,0.125),0.42*(dotwork+stripe));
+		base *= 0.86+0.14*smoothstep(0.19,0.49,UV.y);
+		highlight = 0.05 + 0.07*rim + 0.13*pow(1.0-clamp(abs(dot(VIEW,NORMAL)),0.0,1.0),3.0);
 	} else {
 		base *= 0.991 + 0.062 * grit;
 	}
 	ALBEDO = base;
 	EMISSION = base * highlight;
-	ROUGHNESS = 0.86;
+	ROUGHNESS = 0.86 - 0.45*glaze;
+	SPECULAR = 0.066 + 0.25*glaze;
 }

@@ -30,8 +30,8 @@ func setup(area: Rect2, variant_id: int, ocean: Texture2D) -> void:
 	grid.size = area.size / 100.0
 	grid.orientation = PlaneMesh.FACE_Z
 	# Pins land on vertices. The bottom grip has an exact sample too.
-	grid.subdivide_width = 149
-	grid.subdivide_depth = 79 if kerchief else 123
+	grid.subdivide_width = 149 if kerchief else 199
+	grid.subdivide_depth = 103 if kerchief else 179
 	_cloth.mesh = grid
 	_cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cloth.custom_aabb = AABB(Vector3(-4.0, -area.size.y / 100.0 - 4.0, -1.5),
@@ -43,6 +43,8 @@ func setup(area: Rect2, variant_id: int, ocean: Texture2D) -> void:
 	_dye.set_shader_parameter("seed_phase", SEEDS[_kind])
 	_dye.set_shader_parameter("kerchief", kerchief)
 	_dye.set_shader_parameter("ocean", ocean)
+	_dye.set_shader_parameter("fabric", preload("res://materials/cotton_jersey_diff_1k.jpg"))
+	_dye.set_shader_parameter("fabric_bump", preload("res://materials/cotton_jersey_nor_gl_1k.jpg"))
 	_cloth.material_override = _dye
 	add_child(_cloth)
 	pose(0.0, Vector2.ZERO, Vector2.ZERO, Vector3.ZERO, 0.0)

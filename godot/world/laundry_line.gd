@@ -1,64 +1,129 @@
-extends Node2D
-
-## Lines run through the pin positions returned by the same mesh the player touches.
+extends Node3D
+## Pin models and sagging ropes share the cloth camera. Short runs are stretched
+## between the actual pin positions, even when a sheet slides along the line.
+const Geometry := preload("res://world/details/surface.gd")
+const WOOD := Color("d7934b")
+const IRON := Color("4e4641")
 var sheets := []
 var kerchief_loose := 0.0
 var top_left := Vector2.ZERO
 var top_right := Vector2.ZERO
+var clips: Array[MeshInstance3D] = []
+var cords: Array[MeshInstance3D] = []
 
 
 func setup(panels: Array) -> void:
 	sheets = panels
 	top_left = panels[3].peg(false)
 	top_right = panels[3].peg(true)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://world/reed.gdshader")
+	material.set_shader_parameter("oak",preload("res://materials/wood_table_001_diff_1k.jpg"))
+	var pin := _make_pin()
+	for i in 8:
+		clips.append(_piece(pin,material))
+	var rope := _make_rope()
+	for i in 7:
+		cords.append(_piece(rope,material))
+	refresh()
 
 
-func _draw() -> void:
-	if sheets.is_empty():
-		return
-	var p0: Vector2 = sheets[0].peg(false)
-	var p1: Vector2 = sheets[2].peg(true)
-	_rope(Vector2(-10, p0.y - 72), p0, 3)
+func _piece(shape: Mesh, finish: Material) -> MeshInstance3D:
+	var prop := MeshInstance3D.new()
+	prop.mesh = shape
+	prop.material_override = finish
+	prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(prop)
+	return prop
+
+
+func _make_pin() -> ArrayMesh:
+	var geo := Geometry.new()
+	# Two bevelled beech jaws narrow around the line and open beyond the spring.
+	for side: int in [-1, 1]:
+		var first := geo.vertices.size()
+		var ring := 12
+		for cross: Vector4 in [
+			Vector4(-13.4,3.9,3.6,1.5), Vector4(-12.6,4.7,3.4,2.0),
+			Vector4(-5.7,4.7,3.0,2.3), Vector4(-2.7,4.7,3.4,2.6),
+			Vector4(-1.2,4.7,4.5,2.2), Vector4(1.4,4.7,4.5,2.2),
+			Vector4(3.5,4.7,3.4,2.7), Vector4(7.3,4.7,3.9,2.0),
+			Vector4(18.3,4.7,5.1,1.9), Vector4(19.0,4.1,5.1,1.6)]:
+			for k in ring:
+				var angle := TAU*(k+0.5)/ring
+				var unit := Vector2(cos(angle),sin(angle))
+				var edge := Vector2(signf(unit.x)*pow(absf(unit.x),0.33),signf(unit.y)*pow(absf(unit.y),0.33))
+				var n := Vector3(pow(absf(unit.x),1.6)*signf(unit.x),0.0,pow(absf(unit.y),1.6)*signf(unit.y)).normalized()
+				var p := Vector3(edge.x*cross.y,cross.x,side*cross.z+cross.w*edge.y)
+				geo.vertex(p,n,WOOD,Vector2(p.x/14.,p.y/41.)+Vector2(0.65,0.18))
+			var base := geo.vertices.size()-ring
+			if base > first:
+				for j in ring:
+					var i := base+j
+					var k := base+(j+1)%ring
+					geo.quad(i-ring,i,k,k-ring)
+		for cap in [first,geo.vertices.size()-ring]:
+			for j in range(1,ring-1):
+				geo.triangle(cap,cap+j,cap+j+1)
+	# Torsion spring, with its projecting loops on both halves.
+	var last := Vector3(-5.2,5.85,2.5)
+	for i in range(1,73):
+		var phi := i*PI/9
+		var point := Vector3(-5.2+i*(10.4/72.0),5.85+2.5*sin(phi),2.5*cos(phi))
+		geo.rod(last,point,.57,IRON,7)
+		last = point
+	for side: int in [-1,1]:
+		var front := Vector3(4.9*side,4.1,6.0*side)
+		geo.rod(Vector3(5.1*side,4.5,1.75*side),front,.54,IRON,8)
+		geo.rod(front,Vector3(-2.8*side,4.1,6.0*side),.61,IRON,8)
+	return geo.bake()
+
+
+func _make_rope() -> ArrayMesh:
+	var geo := Geometry.new()
+	const SIDES := 12
+	for i in 33:
+		var f := i/32.0
+		for j in SIDES:
+			var theta := j * TAU/SIDES
+			var n := Vector3(0,sin(theta),cos(theta))
+			geo.vertex(Vector3(f,-5.5*f*(1.-f),0)+1.93*n,n,Color("bd8b53"),
+				Vector2(f,sin(theta)),Vector2(1,0))
+			if i>0:
+				var a := i*SIDES+j
+				var b := i*SIDES+(j+1)%SIDES
+				geo.quad(a-SIDES,b-SIDES,b,a)
+	return geo.bake()
+
+
+func refresh() -> void:
+	var first: Vector2 = sheets[0].peg(false)
+	var last: Vector2 = sheets[2].peg(true)
+	_rope(0,Vector2(-10,first.y-72),first)
 	for i in 2:
-		_rope(sheets[i].peg(true), sheets[i+1].peg(false), 2)
-	_rope(p1, Vector2(1608, p1.y - 31), 1)
-	var lift := Vector2(0, -12.0 * kerchief_loose)
-	_rope(Vector2(790, -9), top_left + lift, 5.0)
-	_rope(top_right + lift, Vector2(1608, -14), 2.0)
-	if kerchief_loose > 0.01:
-		_rope(top_left + lift, top_right + lift, 3.0)
-
+		_rope(i+1,sheets[i].peg(true),sheets[i+1].peg(false))
+	_rope(3,last,Vector2(maxf(last.x+8,1620),last.y-31))
+	var shift := Vector2(0,-8.0*kerchief_loose)
+	_rope(4,Vector2(790,-9),top_left+shift)
+	_rope(5,top_right+shift,Vector2(1608,-14))
+	cords[6].visible = kerchief_loose > 0.01
+	if cords[6].visible:
+		_rope(6,top_left+shift,top_right+shift)
 	for i in 3:
-		for right in [false, true]:
-			_clip(sheets[i].peg(right), 0.20 * sin(2.4 * i + (2.9 if right else 1.0)), 1.05)
-	for right in [false, true]:
-		_clip((top_right if right else top_left) + lift, 0.12 if right else -0.21, 0.76)
+		for end in 2:
+			var peg: Vector2 = sheets[i].peg(end==1)
+			_pin(2*i+end,peg,-0.21*sin(i*2.4+end*1.9+1.),1.09)
+	_pin(6,top_left+shift,0.14,0.83)
+	_pin(7,top_right+shift,-0.17,0.83)
 
 
-func _rope(a: Vector2, b: Vector2, dip: float) -> void:
-	var pts := PackedVector2Array()
-	var count := maxi(3, int(a.distance_to(b) / 12.0))
-	for j in count + 1:
-		var f := float(j) / count
-		pts.append(a.lerp(b, f) + Vector2(0, 4.0 * f * (1.0 - f) * dip))
-	for i in 3:
-		draw_polyline(pts, [Color("663c3066"), Color("b57848"), Color("ffe5ae")][i], [5.7, 3.4, 1.75][i], true)
-		if i == 1:
-			for k in pts.size():
-				pts[k].y -= 0.87
+func _pin(index: int, position_px: Vector2, turn: float, zoom: float) -> void:
+	var r := Basis(Vector3.BACK,turn) * Basis(Vector3.UP,-.28)
+	var z := 1.99 if index>=6 else 0.016
+	clips[index].transform = Transform3D(r.scaled(Vector3.ONE*(zoom*.01)),Vector3(position_px.x*.01,-position_px.y*.01,z))
 
 
-func _clip(p: Vector2, angle: float, amount: float) -> void:
-	draw_set_transform(p, angle, Vector2.ONE * amount)
-	draw_line(Vector2(-4, 0), Vector2(-7, 19), Color("562c243c"), 8.0, true)
-	draw_colored_polygon(PackedVector2Array([Vector2(-5,-19), Vector2(5,-18), Vector2(5,14),
-		Vector2(2,17), Vector2(-5,16)]), Color("88512d"))
-	draw_rect(Rect2(-4.5,-18.0,7.7,33.0), Color("df9d61"))
-	draw_line(Vector2(3,-18), Vector2(3,14), Color("ffdf9f"), 2.4, true)
-	draw_line(Vector2(-4,-19), Vector2(3,-19), Color("fff2be"), 1.9, true)
-	draw_line(Vector2(-2.3,-17), Vector2(-2,11), Color("b772418c"), 0.92, true)
-	draw_line(Vector2(-4.7,-5), Vector2(4.4,-5.1), Color("533e38"), 2.4, true)
-	draw_line(Vector2(-5,-6), Vector2(4.4,-6), Color("e5d4af"), 1.0, true)
-	draw_circle(Vector2(-4, -1), 2.7, Color("614839"), true, -1.0, true)
-	draw_circle(Vector2(-4, -1), 1.8, Color("a9a299"), false, 1.2, true)
-	draw_set_transform(Vector2.ZERO)
+func _rope(index: int, a: Vector2, b: Vector2) -> void:
+	var span := b-a
+	var r := Basis(Vector3.BACK,-span.angle())*Basis.from_scale(Vector3(maxf(0.1,span.length()),1.,1.)*.01)
+	cords[index].transform = Transform3D(r,Vector3(a.x*.01,-a.y*.01,1.98 if index>3 else -0.005))

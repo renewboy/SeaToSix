@@ -39,8 +39,11 @@ var pulse_speed := 0.0
 var blink_time := -2.0
 var last_rescue := Vector2.ZERO
 var looking := false
+var paused_camera := false
 var lift := 0.0
 var dolly := 0.0
+var ink := SubViewport.new()
+var laundry := SubViewport.new()
 var projection := Sprite2D.new()
 var navigation := Label.new()
 var voyage_time := 0.0
@@ -61,7 +64,6 @@ func _ready() -> void:
 	sky.add_child(scenery)
 	scenery.setup()
 
-	var ink := SubViewport.new()
 	ink.size = Vector2i(1600, 900)
 	ink.transparent_bg = true
 	ink.disable_3d = true
@@ -70,7 +72,6 @@ func _ready() -> void:
 	ink.add_child(ocean)
 	ocean.setup()
 
-	var laundry := SubViewport.new()
 	laundry.size = ink.size
 	laundry.own_world_3d = true
 	laundry.msaa_3d = Viewport.MSAA_2X
@@ -103,7 +104,7 @@ func _ready() -> void:
 	var front := CanvasLayer.new()
 	front.layer = 4
 	add_child(front)
-	front.add_child(rig)
+	laundry.add_child(rig)
 	rig.setup(sheets)
 	front.add_child(hud)
 	navigation.text = "轻触返回晾衣巷"
@@ -117,7 +118,29 @@ func _ready() -> void:
 	navigation.hide()
 	front.add_child(navigation)
 	add_child(sound)
+	get_window().size_changed.connect(_resize_views)
+	_resize_views()
 	_frame(0.0)
+
+
+func _resize_views() -> void:
+	# The world, the moving linen, and the projected swimmers have independent
+	# render targets. Fit all three to the actual drawable, including HiDPI.
+	var px := get_window().size
+	var short_side := mini(px.y, floori(px.x * 9.0 / 16.0))
+	var cap := 2160 if not OS.has_feature("web") else 1620
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		cap = 1080
+	var units := clampi(ceili(short_side / 9.0), 100, cap / 9)
+	var extent := Vector2i(16,9) * units
+	var density := units / 100.0
+	scenery.resize(extent)
+	ink.size = extent
+	ink.canvas_transform = Transform2D.IDENTITY.scaled(Vector2.ONE*density)
+	laundry.size = extent
+	projection.scale = Vector2.ONE / density
+	ocean.resize(density)
+
 
 
 func _next(value: Phase) -> void:
@@ -131,6 +154,7 @@ func _next(value: Phase) -> void:
 
 func _restart() -> void:
 	looking = false
+	paused_camera = false
 	dolly = 0.0
 	lift = 0.0
 	_next(Phase.BREEZE)
@@ -161,11 +185,11 @@ func _frame(dt: float) -> void:
 		voyage_time = 0.0
 	navigation.visible = looking and voyage_time < 5.0
 	navigation.modulate.a = smoothstep(1.25,1.85,voyage_time) * (1.0-smoothstep(3.4,4.9,voyage_time))
-	dolly = move_toward(dolly, 1.0 if looking else 0.0, dt * (0.096 if looking else 0.42))
+	if not looking or not paused_camera:
+		dolly = move_toward(dolly, 1.0 if looking else 0.0, dt * (0.064 if looking else 0.30))
 	lift = move_toward(lift, 1.0 if looking or dolly > 0.17 else 0.0, dt * 1.12)
 	if lift>0.0 or dolly>0.0:
 		projection.position.y = -786.0*smoothstep(0,1,lift)
-		rig.position = projection.position
 		hud.modulate.a = 1.0 - smoothstep(0,0.51,lift)
 		if lift > 0.0:
 			var aim := (pointer-Vector2(800,450)).clamp(Vector2(-800,-450),Vector2(800,450))
@@ -174,10 +198,9 @@ func _frame(dt: float) -> void:
 			if lift < 1.0:
 				_update_cloth(dt)
 				_swim()
-				rig.queue_redraw()
+				rig.refresh()
 			return
 	projection.position = Vector2.ZERO
-	rig.position = Vector2.ZERO
 	hud.modulate.a = 1.0
 	elapsed += dt
 	if hold < 0:
@@ -191,7 +214,7 @@ func _frame(dt: float) -> void:
 	_update_cloth(dt)
 	_swim()
 	scenery.pose(clock, drift, splash)
-	rig.queue_redraw()
+	rig.refresh()
 	_overlay()
 
 
@@ -397,6 +420,7 @@ func press(at: Vector2) -> void:
 	pointer = at
 	if looking or dolly>0.0:
 		looking = false
+		paused_camera = false
 		return
 	if phase in [Phase.PLAY, Phase.COVER] and at.distance_to(Breeze.SHORE) < 95:
 		looking = true
@@ -566,15 +590,23 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_V or (looking and event.keycode == KEY_ESCAPE):
 			_cancel()
 			looking = not looking
+			paused_camera = false
 			if looking and not sound.surf.playing:
 				sound.begin()
 			pointer = Vector2(800,450)
+		elif looking and event.keycode == KEY_SPACE:
+			paused_camera = not paused_camera
 		elif event.keycode == KEY_M:
 			sound.set_muted(not sound.muted)
 		elif event.keycode == KEY_R or (phase==Phase.COVER and event.keycode==KEY_SPACE):
 			_restart()
 		elif event.keycode == KEY_ESCAPE:
 			_cancel()
+	elif looking and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		# Scrub the dolly without freezing waves, laundry or the propellers.
+		paused_camera = true
+		var sign_z := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+		dolly = clampf(dolly + sign_z*minf(absf(event.factor),2.0)*0.015, 0.0, 1.0)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and finger == -1:
 		if event.pressed:
 			press(event.position)

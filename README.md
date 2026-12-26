@@ -5,7 +5,7 @@ Godot 4.8 可玩章节。横屏，支持鼠标和单指操作。
 ## 游玩
 
 - **起风**　向上抖起左边的床单，再把中间一张往左拉。用绣鱼的手帕接起缺口。抬高或压低手帕，决定鲸的游姿。等一下，看看最后一条鱼。
-- **看海**　镜头穿过晾衣巷。移动指针可以看向街道两侧，轻触画面返回原处。
+- **看海**　镜头穿过晾衣巷。移动指针看向两侧。滚动鼠标滚轮可前后移动并停在当前位置，空格键暂停或继续推镜。风、衣物与海面会继续运动。轻触画面返回原处。
 - **快捷键**　V 看海或返回，M 静音，R 从头开始，Esc 松开手中的布。游完仍可继续抖动床单。
 
 ## 启动与导出
@@ -40,14 +40,21 @@ python3 -m http.server 18476 --bind 127.0.0.1 --directory export/web
 
 ## 验证
 
-在完成首次导入后从 `godot/` 目录执行。检查日志中是否有脚本或着色器编译错误。第三条使用实际渲染器并保存各个关键状态的画面。
+在完成首次导入后从 `godot/` 目录执行。检查日志中是否有脚本或着色器编译错误。最后两条使用实际渲染器，分别保存交互关键帧和环境特写。
 
 ```sh
 godot --headless --script ../tools/check_shaders.gd
+godot --headless --script ../tools/inspect_garden.gd
+godot --headless --script ../tools/inspect_street.gd
 godot --headless --script ../tools/playtest.gd
 godot --resolution 1600x900 --audio-driver Dummy --script ../tools/playtest.gd -- --frames="$PWD/../.local/preview"
+godot --resolution 2560x1440 --audio-driver Dummy --script ../tools/inspect_views.gd -- "$PWD/../.local/streets"
 ```
+
+花盆和外机检查覆盖承托面、根部、支架、地脚和路边设施。街道检查核对衣物的运动范围、夹点、晾衣绳固定、外机避让和落水管两端。实机特写使用与游戏相同的场景和光源，通过相机位置、朝向和视场角选取细节。
+
+海面微波法线保存在 `godot/world/horizon/ripples.res`。在 `godot/` 中执行 `godot --headless --script res://world/horizon/bake_ripples.gd` 可按 96 个波动分量重建。
 
 ## 许可
 
-[Godot 引擎](godot/GodotLicense.txt) · [Noto Sans SC](godot/ui/LetterLicense.txt)
+[Godot 引擎](godot/GodotLicense.txt) · [Noto Sans SC](godot/ui/LetterLicense.txt) · [Poly Haven 材质与作者](godot/materials/Credits.txt)

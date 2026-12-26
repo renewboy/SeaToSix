@@ -63,3 +63,30 @@ func body(material: Material) -> MeshInstance3D:
 	model.material_override = material
 	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return model
+
+## A closed, irregular stack of stone cross-sections, with normals shared by
+## neighbouring faces. The first ring is below low tide, the last caps the crown.
+func stone(points: PackedVector3Array, columns: int, rows: int, paint: Color) -> void:
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	for j in rows:
+		for i in columns:
+			var next := j * columns + (i + 1) % columns
+			var prior := j * columns + (i + columns - 1) % columns
+			var above := mini(j + 1, rows - 1) * columns + i
+			var below := maxi(j - 1, 0) * columns + i
+			var a := points[above] - points[below]
+			var b := points[next] - points[prior]
+			normals[j * columns + i] = a.cross(b).normalized()
+	_surface.set_color(paint)
+	_surface.set_uv(Vector2(zone, 0))
+	for j in range(1, rows):
+		for i in columns:
+			var a := (j - 1) * columns + i
+			var b := (j - 1) * columns + (i + 1) % columns
+			for index in [a, b, b + columns, a, b + columns, a + columns]:
+				_surface.set_normal(normals[index])
+				_surface.add_vertex(points[index])
+	var top := (rows - 1) * columns
+	for i in range(2, columns):
+		tri(points[top], points[top + i - 1], points[top + i], paint)

@@ -12,7 +12,7 @@ vec3 pleats(vec2 uv) {
 	float crest = sin(wave) + 0.23 * sin(1.87 * wave);
 	float hem = smoothstep(0.81, 1.0, v);
 	float lift = v * v * (0.73 + 0.2 * sin(t) + 0.09 * sin(2.74 * t - 0.48));
-	float x = 0.58 * lift + 0.04 * crest + 0.28 * hem - sin(v * 5.7) * 0.041;
+	float x = 0.38 * lift + 0.04 * crest + 0.133 * hem - sin(v * 5.7) * 0.041;
 	float y = -v * 1.18 + 0.23 * lift + (0.035 * crest + 0.082 * twist) * v;
 	float z = -u * (0.37 + 0.14 * v) + 0.06 * twist * v - 0.11 * v;
 	return vec3(x, y, z);

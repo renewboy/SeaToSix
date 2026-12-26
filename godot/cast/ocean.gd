@@ -10,6 +10,7 @@ const SHOAL := preload("res://cast/shoal.gd")
 
 var _stage: SubViewport
 var _whale: Sprite2D
+var _density := 1.0
 var _skin: ShaderMaterial
 var _fish: Node2D
 
@@ -55,6 +56,12 @@ func setup() -> void:
 	add_child(_fish)
 
 
+func resize(density: float) -> void:
+	_density = clampf(density,1.0,1.82)
+	_stage.size = Vector2i(Vector2(STAGE) * _density)
+	_whale.offset = Vector2(-1050, -350) * (SCALE*_density)
+
+
 func pose(t: float, nose: Vector2, length_px: float, rise: float,
 		presence: float, fish: Array, blink: float) -> void:
 	var active := presence > 0.001 and length_px > 0.0
@@ -62,7 +69,7 @@ func pose(t: float, nose: Vector2, length_px: float, rise: float,
 	_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
 	if active:
 		_whale.position = nose
-		_whale.scale = Vector2.ONE * (length_px / (1000.0 * SCALE))
+		_whale.scale = Vector2.ONE * (length_px / (1000.0 * SCALE * _density))
 		# A viewport texture stores premultiplied colour, including MSAA edges.
 		var alpha := clampf(presence, 0.0, 1.0)
 		_whale.self_modulate = Color(alpha, alpha, alpha, alpha)

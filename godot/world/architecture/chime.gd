@@ -27,7 +27,7 @@ func build() -> void:
 		pivot -= Y * 0.044
 		_tube(pivot, 0.0102, 0.0117, length, Color("d79146").lightened(0.08 * i))
 		_tube(pivot - Y * 0.022, 0.0112, 0.0112, 0.007, WOOD)
-	_tube(-Y * 0.173, 0.0021, 0.0021, 0.258, THREAD)
+	_tube(-Y * 0.169, 0.0021, 0.0021, 0.258, THREAD)
 	_tube(-Y * 0.352, 0.008, 0.028, 0.018, THREAD)
 	_tube(-Y * 0.37, 0.028, 0.012, 0.021, THREAD)
 	_tube(-Y * 0.401, 0.009, 0.022, 0.081, THREAD)
@@ -36,6 +36,7 @@ func build() -> void:
 	mesh = _tool.commit()
 	var lacquer := ShaderMaterial.new()
 	lacquer.shader = preload("res://world/architecture/chime.gdshader")
+	lacquer.set_shader_parameter("timber",preload("res://materials/wood_table_001_diff_1k.jpg"))
 	material_override = lacquer
 	extra_cull_margin = 0.16
 	_tool = null
@@ -43,18 +44,24 @@ func build() -> void:
 
 func _tube(p: Vector3, top: float, bottom: float, length: float, tint: Color) -> void:
 	var q := p - Y * length
-	for i in 10:
-		var a := TAU * i / 10.0
-		var b := TAU * (i + 1) / 10.0
+	var sides := 36 if maxf(top,bottom) > 0.017 else 20
+	for i in sides:
+		var a := TAU * i / sides
+		var b := TAU * (i + 1) / sides
 		var u := Vector3(cos(a), 0.0, sin(a))
 		var v := Vector3(cos(b), 0.0, sin(b))
-		var n := ((u + v) * 0.5 + Y * (bottom - top) / length).normalized()
-		_tool.set_normal(n)
+		var slope := Y * (bottom - top) / length
+		var first := (u + slope).normalized()
+		var second := (v + slope).normalized()
+		_tool.set_normal(first)
 		_tool.set_color(tint)
 		_tool.add_vertex(p + u * top)
 		_tool.add_vertex(q + u * bottom)
+		_tool.set_normal(second)
 		_tool.add_vertex(q + v * bottom)
+		_tool.set_normal(first)
 		_tool.add_vertex(p + u * top)
+		_tool.set_normal(second)
 		_tool.add_vertex(q + v * bottom)
 		_tool.add_vertex(p + v * top)
 		_tool.set_color(HOLLOW)

@@ -1,25 +1,107 @@
 shader_type spatial;
-render_mode cull_disabled, unshaded;
-uniform vec2 air;
-varying vec3 loc;
-varying float cloth;
+render_mode cull_disabled, specular_disabled;
 
-void vertex(){
-	cloth = UV2.y;
-	float wind = sin(1.73*air.x+2.8*VERTEX.x+3.4*UV.y);
-	float hang = UV2.x;
-	VERTEX.x += hang * (-.24+0.15*wind - air.y*0.19);
-	VERTEX.z += hang * (0.065*sin(UV.x*26.+wind*3.+UV.y*6.)+0.16*wind);
-	VERTEX.y += hang * (0.04*cos(11.4*UV.x+wind*2.)+0.08*air.y);
-	loc = VERTEX;
+uniform vec2 air;
+uniform sampler2D loops : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D weave : repeat_enable, filter_linear_mipmap_anisotropic;
+varying float cut;
+varying float inside;
+varying float depth;
+varying vec3 world_n;
+varying vec3 spot;
+
+vec2 pressure(float s, float v, float t) {
+	float phase = 1.63*t + 1.21*s + 2.11*v + 0.36*sin(2.13*t+s*3.);
+	float main = sin(phase);
+	float fold = sin(25.*s+4.2*v+main*1.7)+.24*cos(47.*s-2.*v+t);
+	return vec2(v*(.118*main+.117*air.y+.018*fold)+.032*sin(3.14*v),v*(.056*main*main+.064*air.y));
 }
 
-void fragment(){
-	vec3 n = normalize(cross(dFdx(loc),dFdy(loc)));
-	float sun = abs(dot(n,vec3(.28,.2,.91)));
-	float folds = sin(34.*UV.x+sin(2.25*air.x+5.7*UV.y));
-	float seam = 1.-smoothstep(0.003,0.012,abs(UV.y-0.025));
-	vec3 albedo = COLOR.rgb * mix(vec3(0.54,0.54,0.63),vec3(1.15,1.065,1.0),sun);
-	albedo += vec3(0.092,0.05,0.023) + cloth*(0.043*folds+0.073*seam);
-	ALBEDO = albedo;
+void vertex() {
+	cut = floor(UV2.y + 0.5) - 1.;
+	inside = step(UV2.y,cut+1.);
+	float x = COLOR.a*2.-1.;
+	vec3 axis = vec3(x,0.,sqrt(max(.0,1.-x*x)));
+	vec3 tangent = vec3(axis.z,0.,-axis.x);
+	float along = dot(tangent,VERTEX);
+	float d = UV2.x;
+	vec2 p = pressure(along,d,air.x);
+	vec2 dx = (pressure(along+.0005,d,air.x)-p)*2000.;
+	vec2 dy = (pressure(along,d+.0005,air.x)-p)*2000.;
+	// Normal transport from the derivatives of the wind field. Only the
+	// hanging length moves. No displacement along the rope axis is possible.
+	float normal_out = dot(axis,NORMAL);
+	float up = (NORMAL.y + dy.x*normal_out) / max(.5,1.-dy.y);
+	world_n = normalize(axis*normal_out + tangent*(dot(NORMAL,tangent)-dx.x*normal_out-dx.y*up) + vec3(0,up,0));
+	VERTEX += axis * p.x + vec3(0.,p.y,0.);
+	NORMAL = normalize((VIEW_MATRIX*vec4(world_n,0.)).xyz);
+	spot = VERTEX;
+	depth = -(MODELVIEW_MATRIX * vec4(VERTEX,1.)).z;
+}
+
+float strand(float dist, float radius) {
+	return 1.-smoothstep(0.,max(radius,fwidth(dist)),abs(dist));
+}
+
+float stitch_line(vec2 uv) {
+	float running = step(.24,fract(uv.x*115.));
+	float visible = 1.-smoothstep(.23,.78,fwidth(uv.x)*115.);
+	return strand(uv.y-.037,.0019)*mix(.45,running,visible);
+}
+
+void fragment() {
+	float u = UV.x;
+	float v = UV.y;
+	vec2 st = UV * (cut==1. ? vec2(1.9,1.75) : vec2(2.88,3.4)) + vec2(.033*sin(v*4.),.1);
+	float grain = clamp((texture(loops,st).r-.697)*3.2,-.099,.069);
+	vec2 twist = texture(weave,st).rg-.5;
+	vec3 n = normalize(normalize(world_n) + vec3(twist*1.69,0.0));
+	NORMAL = normalize((VIEW_MATRIX*vec4(n,0.)).xyz);
+	float silk = abs(dot(n,normalize(vec3(.72,.67,-.39))));
+	float sky = .60+.4*n.y;
+	float drape = max(0.,dot(n,normalize(vec3(.96,.2,.34))));
+	float backlit = pow(1.-abs(dot(NORMAL,VIEW)),2.5);
+	float side = min(u,1.-u);
+	float waist = min(v,1.-v);
+	float bias = .021+.011*(1.-smoothstep(.0,.4,v));
+	float rib = min(waist / bias,side/.022);
+	float lip = strand(rib-1.,.16) + strand(rib-1.47,.11)*.64;
+	vec3 pigment = COLOR.rgb;
+	if (cut==3.) {
+		float band = abs(fract(v*7.7)-.5);
+		pigment = mix(pigment,vec3(.166,.379,.535),.69*(1.-smoothstep(.145,.163,band)));
+	} else if (cut==4.) {
+		float warp = step(.54,fract(u*6.8))+step(.5,fract(v*5.4));
+		pigment = mix(pigment,vec3(.72,.27,.19),.31*warp);
+	} else if (cut==1.) {
+		float collar = (1.-smoothstep(.027,.035,v))*(1.-smoothstep(.25,.29,abs(u-.5)));
+		pigment *= 1.0-.33*collar;
+		float cuff = strand(side-.029,.007)*smoothstep(.072,.16,v)*(1.-smoothstep(.27,.31,v));
+		pigment = mix(pigment,vec3(1.,.847,.6),.68*cuff);
+		// A little stitched sail on the child's shirt.
+		vec2 sail = (UV-vec2(.69,.465))*vec2(.76,.81);
+		float fabric = max(step(abs(sail.x-.011-.19*sail.y),.024+.39*sail.y)*step(-.061,sail.y)*step(sail.y,.0),
+			step(abs(sail.x+.036+.27*sail.y),.018+.43*sail.y)*step(-.04,sail.y)*step(sail.y,.0));
+		float hull = step(abs(sail.x),.071-1.04*sail.y)*step(.009,sail.y)*step(sail.y,.03);
+		float embroidery = .92+.054*sin(u*590.);
+		pigment = mix(pigment,vec3(1.,.933,.736),fabric*embroidery);
+		pigment = mix(pigment,vec3(.13,.31,.42),hull);
+	}
+	float rib_light = .057*lip-.184*strand(rib-.79,.20)+.162*stitch_line(UV);
+	float seam = .79+.21*smoothstep(.0,.066,side);
+	float fold = 1.-.13*inside-.14*(1.-smoothstep(.0,1.,rib));
+	float occlusion = 1.-.16*exp(-abs(v-.01)*15.);
+	float weave_shadow = 1.-.184*smoothstep(.53,.90,pigment.g);
+	vec3 cotton = pigment*fold*seam*(occlusion+grain+rib_light)*weave_shadow;
+	float tension = sin(23.1*u+4.21*v+sin(spot.y*2.5));
+	cotton *= .98+.052*tension;
+	ALBEDO = cotton*vec3(.97,.966,.94);
+	float sun = .61*silk+.24*drape;
+	EMISSION = cotton * (vec3(.04,.048,.076)*sky+vec3(.29,.175,.09)*sun) +
+		vec3(.084,.046,.022)*backlit + vec3(.042,.036,.033)*smoothstep(8.,32.,depth);
+}
+
+void light() {
+	float wrap = .26+.74*abs(dot(NORMAL,LIGHT));
+	DIFFUSE_LIGHT += ALBEDO*LIGHT_COLOR*wrap*(.75+.25*ATTENUATION)*.29/PI;
 }

@@ -1,0 +1,21 @@
+Sea to Six · Material credits
+
+The following texture maps come from Poly Haven and are released under CC0 1.0.
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Cotton Jersey — colormass and Rico Cilliers
+https://polyhaven.com/a/cotton_jersey
+cotton_jersey_diff_1k.jpg, cotton_jersey_nor_gl_1k.jpg
+
+White Plaster Rough 01 — Rob Tuytel
+https://polyhaven.com/a/white_plaster_rough_01
+white_plaster_rough_01_diff_1k.jpg, white_plaster_rough_01_nor_gl_1k.jpg, white_plaster_rough_01_rough_1k.jpg
+
+Wood Table 001 — Dimitrios Savva and Rico Cilliers
+https://polyhaven.com/a/wood_table_001
+wood_table_001_diff_1k.jpg, wood_table_001_nor_gl_1k.jpg
+
+Rock Face 03 — Dario Barresi and Rico Cilliers
+https://polyhaven.com/a/rock_face_03
+rock_face_03_diff_1k.jpg, rock_face_03_nor_gl_1k.jpg, rock_face_03_rough_1k.jpg
