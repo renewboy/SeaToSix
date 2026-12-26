@@ -3,6 +3,7 @@ render_mode cull_disabled,unshaded,depth_draw_never;
 uniform sampler2D salt : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float clock;
 uniform float sun;
+uniform float dusk;
 varying vec3 p;
 varying vec3 eye;
 void vertex(){
@@ -22,5 +23,6 @@ void fragment(){
 	float caustic=pow(max(0.,sin(92.*r-5.*clock+2.4*film)),4.)*exp(-r*8.);
 	float streak=exp(-abs(p.x+.31*p.y+.179)*37.);
 	ALBEDO=mix(vec3(.41,.571,.638),vec3(1.,.92,.611),max(streak,sun));
-	ALPHA=.044+.049*bead+.218*sweep+.186*streak+.104*jamb+sun*(.43*flare+.4*ring+.29*caustic);
+	ALBEDO=mix(ALBEDO,vec3(.039,.089,.193),dusk);
+	ALPHA=.044+.489*dusk+.049*bead+.218*sweep+.186*streak+.104*jamb+sun*(.43*flare+.4*ring+.29*caustic);
 }

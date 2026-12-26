@@ -15,5 +15,9 @@ void fragment(){
 	float beams=exp(-length(ray)*4.) + .55*exp(-length(p*vec2(17.,1.))*4.);
 	float glow=exp(-r*6.8)*.75 + .35*(1.-smoothstep(.0,1.,r));
 	ALBEDO = vec3(1.,.624,.216)*glow + vec3(1.,.84,.53)*(beams*(.88+.15*sin(3.3*clock))+core*(1.-smoothstep(.29,.305,r)));
+	if(core>.9) {
+		float halo = 1.-smoothstep(.07,.57,r);
+		ALBEDO = vec3(.856,.413,.138)*halo+vec3(.42,.34,.18)*glow;
+	}
 	ALPHA = opacity;
 }

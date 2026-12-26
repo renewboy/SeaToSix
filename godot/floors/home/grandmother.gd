@@ -17,6 +17,12 @@ var smile := .49
 var inclination := Vector3.ZERO
 var grips: Array[Vector3] = [Vector3.ZERO,Vector3.ZERO]
 var elbows: Array[Vector3] = [Vector3.ZERO,Vector3.ZERO]
+var glance := 0.
+var beckon := 0.
+var wave := 0.
+var voice := 0.
+var cover := 0.
+var resting_wrist := Vector3.ZERO
 
 
 func build() -> void:
@@ -101,6 +107,27 @@ func _hand(index: int, intended: Vector3, chest: Transform3D, lift: float, fold:
 	var wrist := grip-h*forward
 	var hand_frame := _palm(pad-joints[2],Vector3(s,.36,.02))
 	var hand := _palm(forward,Vector3((.42+.53*fold)*s,1.,-.2))*hand_frame.inverse()
+	var reach := cover if index==0 else 0.
+	if reach>0.:
+		# Open the pinch and pass ABOVE the knuckles before lowering four pads.
+		# The forearm triangle pivots at the shoulder, keeping both bones rigid.
+		var open := smoothstep(.0,.65,reach)
+		var sweep := sin(PI*reach)
+		var rest := _palm(Vector3(-.042,-.091,.026),Vector3(-1.,.37,.02))
+		var palm := Basis.from_euler(Vector3(.27074,-.16529,.51781),EULER_ORDER_ZYX)*rest.inverse()
+		hand = hand.slerp(palm,smoothstep(.0,.94,reach))
+		close = close.slerp(Basis(Z,.568-.28*sweep),open)
+		oppose = oppose.slerp(Basis(Vector3(-.38534,0.,-.477).normalized(),.6132),open)
+		distal = distal.slerp(Basis(Z,.3234-.21*sweep),open)
+		tip = hinge+distal*(fore-hinge)
+		pad = (joints[4]+oppose*(thumb-joints[4])).lerp(joints[3]+close*(tip-joints[3]),.49)
+		wrist = wrist.lerp((resting_wrist-figure.position)/HEIGHT,reach)+Vector3(-.009,.051,.002)*sweep
+		axis = (wrist-root).normalized()
+		d = clampf(wrist.distance_to(root),absf(a-b)+.002,a+b-.002)
+		wrist = root+axis*d
+		along = (a*a+d*d-b*b)/(2.*d)
+		direction = (elbow-root).slide(axis).normalized()
+		elbow = root+axis*along+direction*sqrt(maxf(.0,a*a-along*along))
 	var upper := Basis(Quaternion(u.normalized(),(elbow-root).normalized()))
 	var forearm := Basis(Quaternion((upper*v).normalized(),(wrist-elbow).normalized()))*upper
 	# Distribute pronation through the elbow so the wrist keeps its volume.
@@ -126,6 +153,13 @@ func _hand(index: int, intended: Vector3, chest: Transform3D, lift: float, fold:
 		var bone := 17+6*index+j*2
 		var inward := (.46+.068*j+.128*squeeze+.151*fold)*(1.-.33*lift)
 		var bend := (.455+.112*j+.162*squeeze+.184*fold)*(1.-.17*lift)
+		if index==0:
+			inward += wave*(.16+.046*j)
+			bend += wave*.148
+		if reach>0.:
+			var open := smoothstep(.0,.68,reach)
+			inward = lerpf(inward,[.44592,.21894,.51871][j]-.31*sin(PI*reach),open)
+			bend = lerpf(bend,[.33805,.25555,.3379][j]-.26*sin(PI*reach),open)
 		rig.set_bone_pose_rotation(bone,Quaternion(Z,-s*inward))
 		rig.set_bone_pose_rotation(bone+1,Quaternion(Z,-s*bend))
 	grips[index] = figure.position+(wrist+hand*(pad-joints[2]))*HEIGHT
@@ -142,24 +176,28 @@ func pose(t: float, dt: float, left: Vector3, right: Vector3, beat: float, youth
 	var down := clampf(.12+pull*.76+fold*.64+beat*.24+return_wave*.61,0.,1.)
 	var sway := .021*sin(t*.81)+.011*cos(t*1.7)
 	var attention := Vector2(-.042+sway+.38*(right.y-left.y),-.038+.192*down)
+	attention = attention.lerp(Vector2(-.53,.28),glance)
+	attention = attention.lerp(Vector2(-.07,-.06),beckon)
+	attention = attention.lerp(Vector2(-.192,.143),cover*(1.-beckon))
 	focus = focus.lerp(attention,1.-exp(-dt*14.))
 	var goal := Vector3(focus.y+.057*beat-.058*youth,focus.x-.037,-.019+.035*breath+.033*fold-.054*return_wave)
 	inclination = inclination.lerp(goal,1.-exp(-dt*5.1))
-	var joy := clampf(.57-.28*down+.35*return_wave+.465*youth+.39*fold+.088*breath,.0,1.)
+	var joy := clampf(.57-.28*down+.35*return_wave+.465*youth+.39*fold+.088*breath+.51*beckon,.0,1.)
 	smile = lerpf(smile,joy,1.-exp(-dt*4.))
 	var period := fposmod(t,11.67)
 	for i in 2:
 		var u := period-.012*i
 		eyes[i] = _blink(u-2.04)+_blink(u-5.87)+_blink(u-6.22)*.56+_blink(u-10.17)
-	var trunk := Basis.from_euler(Vector3(.027+.042*down+.091*fold+.011*breath,-.022,.012*breath))
+	var trunk := Basis.from_euler(Vector3(.027+.042*down+.091*fold+.11*cover+.011*breath,-.022-.092*glance,.012*breath))
 	var chest := Transform3D(trunk,Anatomy.SPINE-trunk*Anatomy.SPINE)
 	var nod := Basis.from_euler(inclination)
 	rig.set_bone_pose_rotation(Anatomy.CHEST,trunk.get_rotation_quaternion())
 	rig.set_bone_pose_rotation(Anatomy.NECK,nod.get_rotation_quaternion())
-	var emotion := Vector4(eyes.x,eyes.y,smile,focus.x*7.)
+	var emotion := Vector4(eyes.x,eyes.y,smile,clampf(focus.x*7.,-1.,1.))
 	for paint in paints:
 		paint.set_shader_parameter("turn",trunk*nod)
 		paint.set_shader_parameter("face",emotion)
 		paint.set_shader_parameter("youth",youth)
+		paint.set_shader_parameter("voice",voice)
 	for i in 2:
 		_hand(i,left if i==0 else right,chest,youth,fold,.53+.13*sin(t*2.+i)+.27*beat)

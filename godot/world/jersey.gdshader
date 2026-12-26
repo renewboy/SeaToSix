@@ -2,6 +2,9 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 
 uniform vec2 air;
+uniform vec2 pinch;
+uniform vec2 frame = vec2(1600.,900.);
+uniform sampler2D swimmers : source_color, filter_linear, repeat_disable;
 uniform vec2 undertow;
 uniform sampler2D loops : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D weave : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -35,6 +38,11 @@ void vertex() {
 	float up = (NORMAL.y + dy.x*normal_out) / max(.5,1.-dy.y);
 	world_n = normalize(axis*normal_out + tangent*(dot(NORMAL,tangent)-dx.x*normal_out-dx.y*up) + vec3(0,up,0));
 	VERTEX += axis * p.x + vec3(0.,p.y,0.);
+	if (VERTEX.z > -6. && cut==0.) {
+		float tug=pinch.x*d*d*(.7+.23*cos(8.*UV.x));
+		VERTEX+=axis*tug*.32+vec3(0.,.39*tug,0.);
+		world_n=normalize(world_n+vec3(0.,.31*tug,0.));
+	}
 	NORMAL = normalize((VIEW_MATRIX*vec4(world_n,0.)).xyz);
 	spot = VERTEX;
 	depth = -(MODELVIEW_MATRIX * vec4(VERTEX,1.)).z;
@@ -100,6 +108,16 @@ void fragment() {
 	float sun = .61*silk+.24*drape;
 	EMISSION = cotton * (vec3(.04,.048,.076)*sky+vec3(.29,.175,.09)*sun) +
 		vec3(.084,.046,.022)*backlit + vec3(.042,.036,.033)*smoothstep(8.,32.,depth);
+	if (pinch.y>.01 && spot.z > -6. && cut==0.) {
+		vec2 stage=.5+(SCREEN_UV-.5)*frame/vec2(1600.,900.);
+		vec4 image=texture(swimmers,stage);
+		float caustic=sin(22.*spot.y+5.*spot.x-air.x*3.+sin(u*15.+air.x));
+		float wave=smoothstep(.13,.41,v+.13*pinch.x+.049*caustic);
+		ALBEDO=mix(ALBEDO,vec3(.035,.48,.57),.61*wave);
+		EMISSION+=vec3(.2,.59,.64)*wave*(.41+.39*exp(-abs(caustic)*6.));
+		ALBEDO*=1.-image.a;
+		EMISSION=EMISSION*(1.-image.a)+image.rgb;
+	}
 	// Travelling light from the whale reaches only the near clothesline.
 	if (undertow.y > 0.0 && spot.z > -6.) {
 		float ahead = spot.x - undertow.x;

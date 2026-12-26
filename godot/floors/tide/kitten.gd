@@ -19,6 +19,9 @@ var flanks := Node3D.new()
 var fur := ShaderMaterial.new()
 var gaze := ShaderMaterial.new()
 var interest := 0.0
+var petted := 0.
+var stroke := 0.
+var follow_fruit := 0.
 
 
 func _bind(parent: Node3D, batch: Batch, finish: Material) -> void:
@@ -227,6 +230,8 @@ func pose(t: float, paw: float, focus: Vector3, glint: float) -> void:
 	var following := lerpf(lift,-.178,glint)
 	head.position=Vector3(.172+.019*paw,.316+.007*sin(2.77*t)-.019*glint+.031*paw,.066)
 	head.rotation=Vector3(-following,turn,-.054+.074*sin(t*1.25)+.12*paw)
+	head.position += Vector3(.023*stroke,.021*petted,.013*petted)
+	head.rotation += Vector3(-.194*petted,.48*follow_fruit-.313*petted,.142*stroke+.115*petted)
 	flanks.scale=Vector3(1.,1.+.023*sin(2.77*t),1.+.014*sin(2.77*t))
 	shoulder.rotation=Vector3(0,-.37-.13*paw,-.182+.481*paw+.204*glint)
 	wrist.rotation=Vector3(-.48*paw-1.13*glint,-.21,.033+.422*glint-.078*paw)
@@ -234,8 +239,10 @@ func pose(t: float, paw: float, focus: Vector3, glint: float) -> void:
 	var sleepy := .07+.115*(1.-attention)
 	var squint := clampf(sleepy+pulse+.17*paw+.133*glint,.0,1.)
 	var gaze_dir := Vector2(lerpf(.176+.128*attention,.231,glint),following*1.19)
+	squint = lerpf(squint,.944+.037*sin(7.*t),petted)
+	gaze_dir += Vector2(.41*follow_fruit,-.32*absf(follow_fruit))
 	gaze.set_shader_parameter("aim",Vector4(gaze_dir.x,gaze_dir.y,squint,glint))
 	fur.set_shader_parameter("motion",Vector3(t,paw,glint))
 	for i in 2:
 		var twitch := exp(-pow((fposmod(t+2.87*i,4.9)-.64)*5.1,2.))
-		ears[i].rotation.z=(1.-2.*i)*(.134*twitch+.11*paw+.029*sin(1.54*t+float(i)))
+		ears[i].rotation.z=(1.-2.*i)*(.134*twitch+.11*paw+.24*petted+.029*sin(1.54*t+float(i)))

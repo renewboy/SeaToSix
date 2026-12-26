@@ -2,6 +2,7 @@ extends "res://ui/breeze.gd"
 ## Diegetic hints and navigation for the active camera.
 const NAMES := ["回到封面","铁皮涨潮","晾衣巷","有人把落日夹走了","整栋楼是一枚海螺","把墙往回翻二十年","你拉好那头"]
 const NUM := ["","一","二","三","四","五","六"]
+var on_call := false
 var epilogue := false
 var current := 0
 var edges := Vector2.ZERO
@@ -24,6 +25,7 @@ func _ready() -> void:
 
 func sync(actor: Node, idle: float, street: bool) -> void:
 	title = false
+	on_call = current==1 and actor.phone_call.active
 	muted = actor.sound.muted
 	done = actor.phase==actor.Phase.PLAY if street else actor.completed
 	hide_controls = street and (actor.looking or actor.lift>.01 or actor.dolly>.01)
@@ -36,9 +38,6 @@ func sync(actor: Node, idle: float, street: bool) -> void:
 			text_alpha = smoothstep(4.13,4.81,idle)
 		else:
 			text_alpha = 1.
-		if current==1 and actor.clock<4.6 and actor.step==0 and idle>.05:
-			message = "“到哪儿啦？”" if actor.clock<2.13 else "“楼下。今天浪可大了。”"
-			text_alpha = smoothstep(.16,.56,actor.clock)*(1.-smoothstep(4.12,4.57,actor.clock))
 		if actor.clock < 0.12 and idle <= 0.05:
 			text_alpha = 0.0
 		guide = actor.marker
@@ -72,6 +71,8 @@ func _draw() -> void:
 				_centered(LETTER,message,Vector2(742,824),29,WHITE)
 				_action(REPLAY,"上"+NUM[current+1]+"楼" if current<6 else ("回到封面" if epilogue else "送浪下楼"))
 			else:
+				if on_call:
+					_action(Vector2(1448,808),"跳过")
 				if glow>0.:
 					_hint()
 				_centered(LETTER,message,Vector2(800,824),30,Color(WHITE,text_alpha))

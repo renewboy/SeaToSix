@@ -7,6 +7,10 @@ uniform sampler2D salt : filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D rust : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform int material_id;
 uniform float power;
+uniform vec4 wave;
+uniform vec4 previous;
+uniform vec3 timbre;
+uniform float door;
 varying vec3 site;
 varying vec3 n0;
 
@@ -20,6 +24,16 @@ float aggregate(vec2 p) {
 	float stone = texture(salt,p*.72).r;
 	float gravel = texture(salt,p*2.72+.68).r;
 	return smoothstep(.605,.73,stone) + .47*smoothstep(.54,.69,gravel)-.23;
+}
+
+float sounding(vec4 hit) {
+	float t = hit.w;
+	float d = distance(site,hit.xyz);
+	float signed_distance = d-3.79*t;
+	float crest = exp(-abs(signed_distance)*20.);
+	float after = exp(-abs(signed_distance+.114)*29.);
+	float body = exp(-abs(signed_distance+.57)*1.72);
+	return (.94*crest+.48*after+.51*body)*exp(-t*1.19);
 }
 
 void fragment() {
@@ -84,11 +98,16 @@ void fragment() {
 	}
 	vec3 tangent = bevel - n*dot(bevel,n);
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX)*tangent*strength);
-	ALBEDO = dye;
+	float signal = sounding(wave)+.68*sounding(previous);
+	float broadside = smoothstep(1.46,1.72,site.x);
+	float aperture = (material_id==1 ? broadside*door : 0.);
+	ALBEDO = dye*(.73+.27*power+.42*signal);
 	ROUGHNESS = wet;
 	METALLIC = conductor;
 	float edge = pow(clamp(1.-abs(dot(NORMAL,VIEW)),0.,1.),3.);
 	float halo = exp(-length(site-vec3(-.354,1.643,-3.12))*1.3);
 	EMISSION = dye*vec3(.042,.075,.116) + vec3(.081,.169,.24)*edge*(1.-wet)
-		+ vec3(.035,.127,.169)*halo*power;
+		+ vec3(.035,.127,.169)*halo*power
+		+ timbre*(.31+.54*edge+.22*rim)*signal
+		+ vec3(.279,.114,.031)*aperture*(.21+1.7*rim+.22*value);
 }

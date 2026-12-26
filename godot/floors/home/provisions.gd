@@ -45,12 +45,23 @@ func furniture() -> void:
 		timber(Vector3(-1.603,y,1.511),Vector3(.321,.072,.032))
 	timber(Vector3(.05,.50,1.873),Vector3(2.126,.367,1.48),DARK)
 	var trim := Clay.new()
+	# A short rail at the pillow end. Its top is level with the underside
+	# of the curled fingers at each impact, clear of the sheet to its right.
+	for x in [-.737,-.293]:
+		timber(Vector3(x,.785,1.096),Vector3(.054,.368,.06),DARK)
+		timber(Vector3(x,.94,1.163),Vector3(.055,.046,.178),OAK)
+		trim.disk(Vector3(x,.97,1.269),Z,.011,.005,BRASS,22)
+	for i in 5:
+		timber(Vector3(-.663+i*.074,.828,1.096),Vector3(.033,.27,.033),OAK)
+	timber(Vector3(-.515,.964,1.151),Vector3(.54,.043,.154),DARK)
+	timber(Vector3(-.515,.977,1.231),Vector3(.586,.046,.076),OAK)
+	timber(Vector3(-.515,.969,1.27),Vector3(.545,.008,.006),DARK)
 	for sign_x in [-1.,1.]:
 		for side in [-1.,1.]:
 			var foot := Vector3(.05+1.001*sign_x,0,1.873+.671*side)
 			timber(foot+Y*.207,Vector3(.111,.414,.114),DARK)
 			trim.disk(foot,Y,.079,.039,BRASS)
-	h.block(room,Vector3(.05,.718,1.88),Vector3(2.12,.146,1.51),Color("90afa8"),"cloth",.045)
+	h.block(room,Vector3(.05,.718,1.88),Vector3(2.12,.146,1.51),Color("64837e"),"cloth",.045)
 	for y in [.677,.754]:
 		for x in [-1.008,1.108]:
 			trim.rod(Vector3(x,y,1.157),Vector3(x,y,2.598),.0054,TEAL,10)
@@ -220,3 +231,41 @@ func _melon() -> void:
 	var flesh := ShaderMaterial.new()
 	flesh.shader=preload("res://floors/home/melon.gdshader")
 	h.piece(room,cut.bake(),Vector3.ZERO,flesh)
+
+
+func bring_melon() -> Node3D:
+	return preload("res://shared/melon.gd").build(h,room)
+
+
+func summer_flags() -> Node3D:
+	# Cotton pennants strung between the two ends of the curtain pole.
+	var strand := Node3D.new()
+	room.add_child(strand)
+	strand.position = Vector3(-1.29,2.463,.213)
+	var sewing := Clay.new()
+	var end := Vector3(-.972,0,0)
+	for i in 81:
+		var u := i/80.
+		var next := Vector3(1.944*(u-.5),-.239*sin(PI*u),.073*sin(PI*u))
+		if i>0:
+			sewing.rod(end,next,.0039,MILK,10)
+		end = next
+	h.piece(strand,sewing.bake(),Vector3.ZERO,h.style("cloth",Color.WHITE))
+	for i in 7:
+		var u := (i+1.)/8.
+		var root := Vector3(1.944*(u-.5),-.239*sin(PI*u),.073*sin(PI*u))
+		var cloth := Clay.new()
+		var dye: Color = [TEAL,BRASS,Color("b94833"),MILK,Color("5795ab"),Color("d9855b"),TEAL][i]
+		for k in 13:
+			var t := k/12.
+			for j in 11:
+				var s := j/5.-1.
+				var p := Vector3(s*(1.-t)*.087,-t*(.159+.048*absf(sin(i*3.7))),.013*sin(5.*s+1.73*i+t)*(1.-t)+.032*t*t)
+				cloth.vertex(p,Z,MILK if k==2 or k==4 else dye)
+				var n := cloth.vertices.size()-1
+				if k*j>0:
+					cloth.quad(n-12,n-1,n,n-11)
+					cloth.quad(n-11,n,n-1,n-12)
+		var flag: MeshInstance3D = h.piece(strand,cloth.bake(),root,h.style("cloth",Color.WHITE,float(i)))
+		flag.rotation.z = atan(-.239*PI/1.944*cos(u*PI))
+	return strand

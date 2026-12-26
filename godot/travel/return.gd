@@ -4,6 +4,8 @@ const SHADER := preload("res://travel/return.gdshader")
 const SECONDS := 4.08
 const EXIT := .536
 const WINDOW := Vector3(-1.223,1.471,-.304)
+var progress := 0.
+var tide := preload("res://travel/undertow.gd").new()
 var _source: Transform3D
 var _street: Transform3D
 var _from_angle: float
@@ -20,14 +22,17 @@ func begin(a: Node, b: Node, mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("stitch",a.thread_point())
 	mat.set_shader_parameter("handover",EXIT)
 	_light = b.sparkle.light_energy
-	_ember = a.fill_at(Vector3(.18,1.19,1.61),Color("ffcc72"),0.,.4)
+	_ember = a.fill_at(a.cloth_at(a.THREAD)+Vector3.UP*.035,Color("ffcc72"),0.,.4)
 
 
 func sample(a: Node, b: Node, mat: ShaderMaterial, u: float) -> void:
+	u = tide.sample(mat,u,a.get_viewport())
+	progress = u
+	mat.set_shader_parameter("progress",u)
 	a.departure = smoothstep(0.,.144,u)
 	var flicker := smoothstep(0.,.05,u)*(1.-smoothstep(.1,.18,u))
 	var lift := smoothstep(.062,.178,u)
-	_ember.position = Vector3(.18,1.196,1.61).lerp(Vector3(-.39,1.486,1.37),lift)
+	_ember.position = (a.cloth_at(a.THREAD)+Vector3.UP*.035).lerp(Vector3(-.39,1.486,1.37),lift)
 	_ember.light_energy = .47*flicker
 	var lean := smoothstep(.06,.441,u)
 	var reach := smoothstep(.114,.615,u)
@@ -72,6 +77,7 @@ func sample(a: Node, b: Node, mat: ShaderMaterial, u: float) -> void:
 
 
 func finish(a: Node, b: Node) -> void:
+	tide.finish()
 	a.lens.transform = _source
 	a.lens.fov = _from_angle
 	a.departure = 0.

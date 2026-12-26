@@ -45,6 +45,7 @@ var _settling := 0.
 var _handoff := false
 var _sounded := false
 var _story_move := false
+var wave := preload("res://shared/wave.gd").new()
 
 
 func _ready() -> void:
@@ -58,6 +59,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
+	layer.add_child(wave)
 	layer.add_child(screen)
 	_preview.size = Vector2i(8,8)
 	_preview.disable_3d = true
@@ -92,6 +94,7 @@ func _ready() -> void:
 func _fit() -> void:
 	var frame := get_viewport().get_visible_rect().size
 	margin = (frame-Vector2(1600,900))*.5
+	wave.offset_frame = margin
 	screen.position = margin
 	screen.edges = margin
 	screen.shade.position = -margin
@@ -154,6 +157,11 @@ func _prime(label: String) -> void:
 func _release_except(key: int) -> void:
 	# The harbour and alley are also the ending and the cover.
 	for slot in rooms.keys():
+		# Dormant visited sets retain their mesh resources for the return trip.
+		if slot in [3,4,5] and memory.get("passages",{}).has(slot):
+			if rooms[slot]!=_active and slot!=key:
+				rooms[slot].store_set()
+			continue
 		if slot in [1,2,key] or rooms[slot]==_active or rooms[slot]==_building:
 			continue
 		rooms[slot].scene.queue_free()
@@ -216,6 +224,11 @@ func _arrive(room: Room, index: int) -> void:
 		chapter.hud.show()
 		chapter._frame(0.)
 	room.present(true)
+	wave.land(index,chapter,memory)
+	if index==6:
+		chapter.invite()
+	if index==1:
+		chapter.open_call()
 	chapter.set_process(true)
 	_fit()
 	_release_except(_key_for(index))
@@ -246,6 +259,10 @@ func _abort() -> void:
 		chapter._cancel()
 	else:
 		chapter.cancel()
+	wave.cancel()
+	if number in [1,3,4,5]:
+		chapter.lens.h_offset = 0.
+		chapter.lens.v_offset = 0.
 	held = false
 	contact_id = -1
 
@@ -279,6 +296,8 @@ func go(index: int) -> void:
 	_sounded = false
 	_handoff = false
 	var complete: bool = chapter.phase==chapter.Phase.PLAY if _street() else chapter.completed
+	if complete and number in range(1,7) and not epilogue:
+		wave.remember(chapter,memory)
 	_story_move = index==number+1 and not epilogue and (number==0 or complete)
 	if epilogue and index==0:
 		_story_move = true
@@ -322,7 +341,12 @@ func _start_move() -> void:
 		label = "shore" if epilogue else CAMERAS[number]
 	_shot = Shot.new()
 	_transit.add_child(_shot)
-	_shot.prepare(load("res://travel/%s.gd"%label).new(),chapter,_next.actor,get_viewport().get_visible_rect().size)
+	var path = load("res://travel/%s.gd"%label).new()
+	if label=="return":
+		path.tide.gather(rooms,memory)
+	_shot.prepare(path,chapter,_next.actor,get_viewport().get_visible_rect().size)
+	if label=="return":
+		_shot.seconds = path.tide.duration
 	_age = 0.
 	_shot.paint.set_shader_parameter("dissolve_in",0.)
 
@@ -343,6 +367,8 @@ func _travel(dt: float) -> void:
 	_shot.paint.set_shader_parameter("dissolve_in",fade)
 	screen.modulate.a = 1.-fade
 	_shot.sample(u,dt)
+	if _requested==RETURN and _story_move:
+		u = _shot.lens.progress
 	if not _sounded and _story_move and u>=PASS_AT[_requested]:
 		chapter.sound.passing(_requested)
 		_sounded = true
@@ -351,7 +377,7 @@ func _travel(dt: float) -> void:
 		if not _next.street:
 			_next.actor.sound.enter(mini(_requested,6),_requested==RETURN,true)
 		_handoff = true
-	if u<1.:
+	if _age<seconds:
 		return
 	_shot.finish()
 	_shot.queue_free()
@@ -386,6 +412,8 @@ func _process(dt: float) -> void:
 			idle = .01
 		else:
 			idle += dt
+	if not screen.menu:
+		wave.flow(chapter,idle,dt)
 	_settling = maxf(0.,_settling-dt)
 	var ink := smoothstep(0.,.36,.36-_settling)
 	screen.modulate.a = smoothstep(6.46,7.24,chapter.clock) if epilogue and not screen.menu else ink
@@ -421,11 +449,15 @@ func _key(event: InputEventKey) -> void:
 		chapter.sound.set_muted(not chapter.sound.muted)
 	elif key == KEY_R:
 		go(maxi(number,1))
+	elif screen.on_call and key in [KEY_SPACE,KEY_ENTER]:
+		chapter.skip_call()
 	elif key in [KEY_SPACE,KEY_ENTER] and screen.done and not screen.hide_controls:
 		next_floor()
 	elif number==0 and key in [KEY_SPACE,KEY_ENTER] and not screen.hide_controls:
 		go(1)
 	elif _street():
+		if key in [KEY_ESCAPE,KEY_V]:
+			_abort()
 		chapter._input(event)
 	elif key == KEY_ESCAPE:
 		_abort()
@@ -457,7 +489,9 @@ func _down(p: Vector2) -> void:
 			return
 	held = true
 	idle = 0.
+	chapter.sound.point(p)
 	chapter.press(p)
+	wave.catch_at(chapter,p)
 
 
 func _input(event: InputEvent) -> void:
@@ -486,7 +520,9 @@ func _input(event: InputEvent) -> void:
 				_down(event.position)
 			elif held:
 				held = false
+				chapter.sound.point(event.position)
 				chapter.release(event.position)
+				wave.send(event.position)
 				idle = 0.
 		elif _street() and not screen.menu:
 			chapter._input(event)
@@ -497,7 +533,9 @@ func _input(event: InputEvent) -> void:
 			if row>=0:
 				screen.selected = row
 		elif held or _street():
+			chapter.sound.point(event.position)
 			chapter.drag(event.position)
+			wave.follow(event.position)
 	elif event is InputEventScreenTouch:
 		if event.pressed and contact_id == -1 and not held:
 			contact_id = event.index
@@ -508,10 +546,14 @@ func _input(event: InputEvent) -> void:
 				_abort()
 			elif held:
 				held = false
+				chapter.sound.point(event.position)
 				chapter.release(event.position)
+				wave.send(event.position)
 				idle = 0.
 	elif event is InputEventScreenDrag and event.index == contact_id and held:
+		chapter.sound.point(event.position)
 		chapter.drag(event.position)
+		wave.follow(event.position)
 
 
 func _notification(what: int) -> void:

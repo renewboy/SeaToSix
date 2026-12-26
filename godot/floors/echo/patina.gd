@@ -43,3 +43,11 @@ func material(index: int) -> ShaderMaterial:
 func light(strength: float) -> void:
 	for brush in _coat:
 		brush.set_shader_parameter("power",strength)
+
+
+func reveal(hit: Vector4, previous: Vector4, color: Vector3, door: float) -> void:
+	for brush in _coat:
+		brush.set_shader_parameter("wave",hit)
+		brush.set_shader_parameter("previous",previous)
+		brush.set_shader_parameter("timbre",color)
+		brush.set_shader_parameter("door",door)

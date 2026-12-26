@@ -1,72 +1,72 @@
 extends Node
-## Short, inharmonic impact responses of the hollow pipe, solid rail and steps.
+## Stereo impacts with their early reflections baked in. The bedroom has a short, dry tail.
 
-const RATE := 22050
+enum { RAIL, PIPE, IRON, FOOT, PANE, DOOR, CHIME, KNUCKLE, PIPE_RETURN, IRON_RETURN }
+const IMPACTS := [
+	preload("res://floors/echo/rail.res"),
+	preload("res://floors/echo/pipe.res"),
+	preload("res://floors/echo/iron.res"),
+	preload("res://floors/echo/foot.res"),
+	preload("res://floors/echo/pane.res"),
+	preload("res://floors/echo/door.res"),
+	preload("res://floors/echo/chime.res"),
+	preload("res://floors/echo/knuckle.res"),
+	preload("res://floors/echo/pipe_answer.res"),
+	preload("res://floors/echo/iron_answer.res")
+]
+
 var _voices: Array[AudioStreamPlayer] = []
+var _next := 0
 
 
-func prepare() -> void:
-	if DisplayServer.get_name() == "headless":
+func prepare(bedroom := false) -> void:
+	if DisplayServer.get_name() == "headless" or not _voices.is_empty():
 		return
-	for kind in 4:
+	for i in (4 if bedroom else 9):
 		var player := AudioStreamPlayer.new()
-		player.max_polyphony = 6
-		player.stream = _impact(kind)
 		add_child(player)
 		_voices.append(player)
+	if OS.has_feature("web"):
+		for i in IMPACTS.size():
+			if (i == KNUCKLE) == bedroom and not AudioServer.is_stream_registered_as_sample(IMPACTS[i]):
+				AudioServer.register_stream_as_sample(IMPACTS[i])
 
 
-func _impact(kind: int) -> AudioStreamWAV:
-	var random := RandomNumberGenerator.new()
-	random.seed = 448 + kind
-	var pcm := PackedByteArray()
-	var samples := int(RATE * [.69, .91, .58, .28][kind])
-	var hz := Vector3(272,831,1723)
-	match kind:
-		1: hz = Vector3(421,1367,2871)
-		2: hz = Vector3(319,927,1408)
-		3: hz = Vector3(84,156,338)
-	pcm.resize(samples * 2)
-	var rumble := 0.
-	for i in samples:
-		var t := float(i) / RATE
-		var noise := random.randf_range(-1.,1.)
-		rumble = .63*rumble + .37*noise
-		var phi := hz * (TAU*t)
-		var k: float = t * [1.,.67,1.38,4.84][kind]
-		var v := .39*sin(phi.x)*exp(-k*9.4)+.22*sin(phi.y)*exp(-k*14.)+.13*sin(phi.z)*exp(-k*31.)
-		if kind == 3:
-			v = v*.55 + rumble*(.45*exp(-t*24.)+.15*exp(-absf(t-.071)*41.))
-		else:
-			v += rumble*.64*exp(-t*160.) + .069*sin(phi.y*1.015)*exp(-k*8.)
-		pcm.encode_s16(i*2,clampi(int(v*30100.*smoothstep(0.,.0018,t)),-32760,32760))
-	var wav := AudioStreamWAV.new()
-	wav.mix_rate = RATE
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.data = pcm
-	return wav
+func silence() -> void:
+	for voice in _voices:
+		voice.stop()
+	_next = 0
 
 
-func hit(which: int, echo: bool, power: float) -> void:
-	if _voices.is_empty():
+func _exit_tree() -> void:
+	silence()
+
+
+func _play(index: int, level: float, pitch: float, power: float) -> void:
+	if _voices.is_empty() or power <= 0.:
 		return
-	var voice := _voices[which]
-	voice.volume_db = (-12. if echo else -8.) + linear_to_db(power)
-	voice.pitch_scale = .925 if echo else 1.
+	var voice := _voices[_next]
+	_next = (_next+1)%_voices.size()
+	voice.stream = IMPACTS[index]
+	voice.volume_db = level+linear_to_db(power)
+	voice.pitch_scale = pitch
 	voice.play()
 
 
+func hit(which: int, echo: bool, power: float, position := .5) -> void:
+	if echo:
+		_play(PIPE_RETURN if which == PIPE else IRON_RETURN,-12.,.937,power)
+	else:
+		_play(which,-8.,.965+.07*position,power)
+
+
+func knuckle(extra: bool, power := 1.) -> void:
+	_play(KNUCKLE,-6.,.946 if extra else 1.,power*(.54 if extra else 1.))
+
+
 func step(index: int) -> void:
-	if _voices.is_empty():
-		return
-	_voices[3].volume_db = -14.
-	_voices[3].pitch_scale = 1.09 if index else .94
-	_voices[3].play()
+	_play(FOOT,-15.,1.09 if index else .94,1.)
 
 
 func ring(power: float) -> void:
-	if _voices.is_empty():
-		return
-	_voices[0].pitch_scale = .74
-	_voices[0].volume_db = -9. + linear_to_db(power)
-	_voices[0].play()
+	_play(RAIL,-9.,.74,power)

@@ -312,5 +312,17 @@ func pose(t: float, strength: float) -> void:
 
 
 
+func print_water(shoal: Texture2D) -> void:
+	_material.set_shader_parameter("swimmers",shoal)
+
+
+func frame(size: Vector2) -> void:
+	_material.set_shader_parameter("frame",size)
+
+
+func take(force: float, full: bool) -> void:
+	_material.set_shader_parameter("pinch",Vector2(force,float(full)))
+
+
 func light_from_below(sweep: float, force: float) -> void:
 	_material.set_shader_parameter("undertow",Vector2(sweep,force))

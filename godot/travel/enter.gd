@@ -16,6 +16,7 @@ var _clock: float
 var _near: float
 var _arrival: Transform3D
 var _fov: float
+var _struck := false
 
 
 func begin(a: Node, b: Node, _mat: ShaderMaterial) -> void:
@@ -60,6 +61,16 @@ func sample(a: Node, b: Node, mat: ShaderMaterial, u: float) -> void:
 	var lens: Camera3D = a.scenery.lens
 	b.clock = _clock+SECONDS*u
 	b.tick(0.)
+	# The last sweep through the curtain tips the ladle around its bowl.
+	if u>.69 and not _struck:
+		b.sound.point(b._grip())
+		b.sound.cue(&"spoon")
+		_struck = true
+	if u>.69 and u<1.:
+		var j := (u-.69)/.31
+		var spring := sin(PI*j*3.)*exp(-4.4*j)
+		b._spoon.rotation.x += .65*spring
+		b._spoon.position.y += .028*absf(spring)
 	var slide := smoothstep(0.,.36,u)
 	var scale := 1.+.64*slide
 	mat.set_shader_parameter("linen_motion",Vector4(893.*slide,(1240.+a.margin.y*2.71)*slide,scale,1.))

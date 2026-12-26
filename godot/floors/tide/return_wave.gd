@@ -52,6 +52,7 @@ func tick(_dt: float) -> void:
 		sparkle.light_energy = 0.
 		super.tick(_dt)
 		return
+	street.pose(clock,_dt)
 	var descent := smoothstep(.4,2.01,clock)
 	var relay := smoothstep(2.02,4.13,clock)
 	var reach := smoothstep(4.07,5.93,clock)
@@ -108,3 +109,5 @@ func tick(_dt: float) -> void:
 func press(p: Vector2) -> void:
 	if not returning:
 		super.press(p)
+	elif completed:
+		street.pet(p)

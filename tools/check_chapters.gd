@@ -59,6 +59,7 @@ func complete_room() -> void:
 	var f: Node = book.chapter
 	if book.number==2:
 		# Full two-branch cloth inputs are covered by playtest.gd.
+		f.course = -1.
 		f._next(f.Phase.PLAY)
 		for i in 120:
 			f._frame(1./60.)
@@ -90,6 +91,8 @@ func travel(index: int) -> void:
 	var fov := shot.focal
 	check(not dest.is_processing(),"Destination advanced before handoff")
 	check(not dest.sound.piano.playing,"Music started early")
+	if index==7:
+		check(shot.lens.tide.sequence==[5,4,3,2],"Missing visited stop in return")
 	var time := 0.
 	var seconds := shot.seconds
 	for u: float in [0.,.1,.25,.375,.48,.55,.66,.78,.9,.985]:
@@ -101,7 +104,7 @@ func travel(index: int) -> void:
 			check(book.changing,"Camera ended early")
 			check(lens.transform.is_finite(),"Invalid camera transform")
 		await capture(label+"_%03d"%roundi(u*100))
-	advance(.16)
+	advance(maxf(0.,seconds-time)+1./30.)
 	check(not book.changing and book._shot==null,"Travel stuck")
 	check(book.number==mini(index,6) and book.epilogue==(index==7),"Wrong destination")
 	check(book.chapter==dest and book.chapter.is_processing(),"Destination not active")
@@ -112,10 +115,37 @@ func travel(index: int) -> void:
 		check(absf(lens.fov-fov)<.05,"Focal length not restored "+label)
 	else:
 		check(is_equal_approx(dest.laundry.get_camera_3d().size,.01*(900.+2.*book.margin.y)),"Cloth camera not restored")
-	check(book.rooms.size()<=3,"A departed room was retained")
+	if index==0:
+		check(book.rooms.size()==2,"Replay sets still resident after the descent")
+	for room in book.rooms.values():
+		if room!=book._active and room.view:
+			check(room.view.render_target_update_mode==SubViewport.UPDATE_DISABLED,"Inactive view is drawing")
+			if room.stored:
+				check(room.view.size==Vector2i(16,9),"Inactive multisample target was retained")
 	book.chapter.set_process(false)
 	await capture(label+"_100")
 	print("Travel ",start," -> ",index," | ",seconds," s | input handler ",response," us")
+
+
+func replay_ending() -> void:
+	# R on the street returns to the bedroom. A quick second descent must
+	# preserve the real port, the player drawing and every visited set.
+	var record: Dictionary = book.memory.duplicate(true)
+	book.go(6)
+	await await_camera()
+	advance(1.)
+	check(book.number==6 and not book.epilogue,"R did not return to bedroom")
+	book.chapter.set_process(false)
+	complete_room()
+	book.next_floor()
+	await await_camera()
+	check(book._shot.lens.tide.sequence==[5,4,3,2],"Replay lost a visited floor")
+	book._skip = true
+	advance(3.2)
+	check(book.epilogue and not book.changing,"Accelerated descent stuck")
+	check(book.memory.summer==record.summer and book.memory.supper==record.supper,"Reprise changed a memory")
+	check(book.memory.rhythm==record.rhythm and book.chapter.route==record.route,"Replay changed the beat or the shop")
+	book.chapter.set_process(false)
 
 
 func run() -> void:
@@ -141,7 +171,10 @@ func run() -> void:
 		if index==6:
 			check(book.chapter.beats.size()==4,"Lost fourth-floor rhythm")
 		if index==7:
+			for i in [3,4,5]:
+				check(book.rooms.has(i) and book.rooms[i].stored,"Replaying the ending would lose floor "+str(i))
 			check(book.chapter.get_instance_id()==shop and book.chapter.route=="wheels","Return lost original route")
+			await replay_ending()
 		await process_frame
 	check(book.memory.is_empty(),"Memory survived a return to the cover")
 	book.go(5)

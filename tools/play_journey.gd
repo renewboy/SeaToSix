@@ -92,6 +92,19 @@ func run() -> void:
 			advance_street(3.)
 			check(level.hud.text_alpha>.95,"Hint text timed out")
 			await snapshot("text")
+			var finger := InputEventScreenTouch.new()
+			finger.pressed = true
+			finger.position = offset+Vector2(179,735)
+			finger.index = 8
+			root.push_input(finger,true)
+			check(book.held and book.wave._held and level.vest_held,"Vest never caught the wave")
+			var escape := InputEventKey.new()
+			escape.keycode = KEY_ESCAPE
+			escape.pressed = true
+			root.push_input(escape,true)
+			check(not book.held and book.contact_id==-1 and not book.wave._held and not level.vest_held,"Cancel left water or a touch attached")
+			finger.pressed = false
+			root.push_input(finger,true)
 			continue
 		level.advance(1.62)
 		var label: String = book.CHAPTERS[index]

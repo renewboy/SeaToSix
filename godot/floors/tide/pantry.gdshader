@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://world/architecture/reflection.gdshaderinc"
+uniform bool citrus = false;
 varying vec3 point;
 varying vec3 world_n;
 varying flat float item;
@@ -100,6 +101,7 @@ void fragment() {
 		light+=sky*(.176+.23*edge);
 	} else if(item==9.) {
 		float warmth=max(0.,dot(n,normalize(vec3(.72,.65,.29))));
+		if (citrus) color = mix(vec3(.904,.241,.025),vec3(1.,.435,.027),height);
 		color*=.67+.35*smoothstep(.09,.61,height)+dust*.13;
 		light+=color*(.11+.17*warmth)+.19*gloss;
 		rough=.51;

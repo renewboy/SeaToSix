@@ -5,7 +5,7 @@ const Shop := preload("res://floors/tide/shop.gd")
 const Menagerie := preload("res://floors/tide/animals.gd")
 const Breaker := preload("res://floors/tide/breaker.gd")
 const Shore := preload("res://world/horizon/coast.gd")
-enum Step { LIFT, PAW, CHOOSE, LAND, RELAY, RISE, HOIST, ARRIVE }
+enum Step { CALL, LIFT, PAW, CHOOSE, LAND, WIND, RELAY, RISE, HOIST, ARRIVE }
 const LIP := Vector3(-0.57,0.236,0.43)
 const WATERLINE := Vector3(-0.25,1.356,0.41)
 const SOURCE := Vector3(1.18,1.502,0.44)
@@ -18,7 +18,10 @@ var shop := Shop.new()
 var creatures := Menagerie.new()
 var current := Breaker.new()
 var coast := Shore.new()
-var step := Step.LIFT
+var street := preload("res://floors/tide/byshop.gd").new()
+var step := Step.CALL
+var phone_call := preload("res://floors/tide/telephone.gd").new()
+var flood := preload("res://floors/tide/shorebreak.gd").new()
 var age := 0.0
 var holding := false
 var origin := Vector2.ZERO
@@ -29,6 +32,10 @@ var crest := LIP
 var recoil := Vector3.ZERO
 var missed := false
 var _note := 0
+var midstream := false
+var aligned := false
+var _retreat := .0
+var _offset := Vector3.ZERO
 var _end := Vector3.ZERO
 var _catch := 0.0
 var harbour_clock := 0.
@@ -66,6 +73,14 @@ func build() -> void:
 	await next_frame()
 	add_child(current)
 	current.build()
+	await next_frame()
+	add_child(street)
+	street.build(self)
+	await next_frame()
+	add_child(flood)
+	flood.build(LIP)
+	lens.add_child(phone_call)
+	phone_call.build(self)
 	_guide_light.light_color = Color("67dfff")
 	_guide_light.omni_range = .86
 	_guide_light.light_energy = 0.0
@@ -74,7 +89,12 @@ func build() -> void:
 
 
 func rewind() -> void:
-	step = Step.LIFT
+	step = Step.CALL
+	street.reset()
+	phone_call.reset()
+	flood.hide()
+	current.wave.rotation = Vector3.ZERO
+	shop.wash.set_shader_parameter("landed",1.)
 	harbour_clock = 0.
 	memory.erase("route")
 	holding = false
@@ -86,10 +106,66 @@ func rewind() -> void:
 	recoil = Vector3.ZERO
 	missed = false
 	_note = 0
+	midstream = false
+	aligned = false
+	_retreat = .0
+	_offset = Vector3.ZERO
 	_end = Vector3.ZERO
 	_catch = 0.
 	current.visible = true
 	creatures.kitten.interest = 0.
+
+
+func open_call() -> void:
+	if step!=Step.CALL or phone_call.active:
+		return
+	memory["watermelon"] = true
+	phone_call.active = true
+	phone_call.show()
+	tick(0.)
+
+
+func skip_call() -> void:
+	if not phone_call.active:
+		return
+	sound.cue(&"skip_call")
+	_land_wave()
+	tick(0.)
+
+
+func _land_wave() -> void:
+	street.cancel()
+	phone_call.reset()
+	flood.hide()
+	current.show()
+	current.wave.rotation = Vector3.ZERO
+	shop.wash.set_shader_parameter("landed",1.)
+	_transition(Step.LIFT)
+
+
+func _opening(dt: float) -> void:
+	_view()
+	if phone_call.active:
+		phone_call.advance(dt)
+	var stamp := phone_call.time-phone_call.SWELL if phone_call.answered else -1.
+	var arrival := smoothstep(2.17,2.87,stamp)
+	crest = flood.pose(stamp)
+	if phone_call.active:
+		phone_call.frame(dt,crest)
+	if stamp>=.32 and _note==0:
+		_note = 1
+		sound.point(at(crest))
+		sound.cue(&"wake")
+	shop.wash.set_shader_parameter("landed",arrival)
+	shop.pose(clock,crest,.0,"",.0,.0,.0)
+	creatures.pose(clock,.0,"",.0,.0,.0)
+	current.visible = stamp>.05
+	if current.visible:
+		current.pose(clock,crest,0.,true,false,false)
+		current.wave.rotation.y = PI*(1.-smoothstep(2.24,2.88,stamp))
+		current.wave.scale *= (1.1-.1*arrival)*smoothstep(.0,.74,stamp)
+	coast.pose(clock+harbour_clock,.21+.34*sin(PI*clampf(stamp/2.9,0.,1.)))
+	_guide_light.light_energy = 0.
 
 
 func _transition(next: Step) -> void:
@@ -98,12 +174,15 @@ func _transition(next: Step) -> void:
 	progress = 0.0
 	holding = false
 	_note = 0
+	aligned = false
+	_retreat = .0
+	_offset = Vector3.ZERO
 	missed = false
 	recoil = Vector3.ZERO
 
 
 func _view() -> void:
-	var wide := 0.0 if step == Step.LIFT else 1.0
+	var wide := 0.0 if step <= Step.LIFT else 1.0
 	if step == Step.PAW:
 		wide = smoothstep(1.15,3.7,age)
 	var follow := 0.0
@@ -114,12 +193,12 @@ func _view() -> void:
 	var rise := smoothstep(0.0,2.17,age) if step == Step.RISE else float(step > Step.RISE)
 	var travel := smoothstep(0.0,1.7,age) if step == Step.ARRIVE else 0.0
 	var position_a := Vector3(-0.82,1.71,5.88).lerp(Vector3(0.39,1.76,6.03),wide)
-	var focus := Vector3(-0.107,1.66,0).lerp(Vector3(2.57,1.88,0),wide)
+	var focus := Vector3(-0.107,1.592,0).lerp(Vector3(2.57,1.88,0),wide)
 	position_a = position_a.lerp(Vector3(1.60,2.13,5.78),follow)
 	focus = focus.lerp(Vector3(3.54,1.78,0.37),follow)
 	position_a += Vector3(0.83,0.76,0.32)*rise + Vector3(0.42,0.45,-0.40)*travel
 	focus += Vector3(0.52,0.46,0.09)*rise + Vector3(0.51,0.85,0.07)*travel
-	lens.fov = 39.9+3.9*wide-3.2*follow+2.2*rise
+	lens.fov = 42.13+1.67*wide-3.2*follow+2.2*rise
 	lens.look_at_from_position(position_a,focus,Vector3.UP)
 	lens.force_update_transform()
 
@@ -129,9 +208,20 @@ func _anchor() -> Vector3:
 		return LIP
 	if step == Step.CHOOSE:
 		return SOURCE
+	if step == Step.WIND:
+		return _target_at_shop()
 	if step == Step.RELAY:
-		return BELL if route == "wheels" else EAVE
+		return _relay_point(1 if midstream else 0)
 	return _ready_point()
+
+
+# The first turn catches in the front spokes, or in the raised lip of the
+# first awning. A resting crest stays at the last object which accepted it.
+func _relay_point(i: int) -> Vector3:
+	if route=="wheels":
+		var offsets := [Vector3(.334,.205,.173),Vector3(.051,.417,.208),Vector3(.04,.186,.626)]
+		return WHEELS[i]+offsets[i]
+	return SHADE[i]+Vector3(.02,.47,.314)
 
 
 func _ready_point() -> Vector3:
@@ -144,8 +234,10 @@ func _target() -> Vector3:
 			return WATERLINE
 		Step.CHOOSE:
 			return EAVE if choice == "awning" or (choice.is_empty() and fmod(age,6.)>3.) else BELL
+		Step.WIND:
+			return _relay_point(0)
 		Step.RELAY:
-			return Vector3(4.68,0.81,1.11) if route == "wheels" else Vector3(4.81,2.52,1.23)
+			return _relay_point(2)
 	return BINDING
 
 
@@ -163,8 +255,13 @@ func _guide() -> void:
 			words = "把浪送到车铃或雨棚，松手"
 			if not choice.is_empty():
 				words = "松手，让车铃响起来" if choice == "wheels" else "松手，让雨棚翻个身"
+		Step.WIND:
+			words = "从车铃往下拨，让前轮转起来" if route == "wheels" else "托起第一片篷布，兜住风"
 		Step.RELAY:
-			words = "从车铃向右划过三个车轮" if route == "wheels" else "沿雨棚向右拉起三片篷布"
+			if midstream:
+				words = "从这里接着往右，送给最后一只车轮" if route=="wheels" else "接着往右，拉起最后一片篷布"
+			else:
+				words = "让车轮接力，把浪拨到最右边" if route=="wheels" else "顺着风向右，掀起另外两片篷布"
 		Step.HOIST:
 			words = "托起水母，把浪送到竹竿" if route == "wheels" else "跟着魟鱼，把浪送到竹竿"
 		_:
@@ -172,26 +269,43 @@ func _guide() -> void:
 			return
 	if missed and age < 1.16:
 		words = "浪回来了，再试一次"
-	if progress >= 0.91 and holding and (step != Step.CHOOSE or not choice.is_empty()):
+	if progress >= .85 and holding and aligned:
 		words = "松手，把浪送出去"
 	var start := at(_anchor())
 	hint(words,start,at(_target())-start)
 
 
+func carrying_water() -> bool:
+	return holding
+
+
 func press(p: Vector2) -> void:
-	if completed or step not in [Step.LIFT,Step.CHOOSE,Step.RELAY,Step.HOIST]:
+	if phone_call.active:
+		if p.distance_to(phone_call.SKIP)<110.:
+			skip_call()
+		else:
+			phone_call.press(p)
+			if not phone_call.picking_up and not phone_call.answered:
+				street.press(p)
+		return
+	if step in [Step.LIFT,Step.CHOOSE] and street.press(p):
+		hint("")
+		return
+	if completed or step not in [Step.LIFT,Step.CHOOSE,Step.WIND,Step.RELAY,Step.HOIST]:
 		return
 	var grip := at(_anchor())
 	var margin := 148.0 if step == Step.LIFT else 120.0
 	var handle := p.distance_to(grip) <= margin or p.distance_to(at(crest)) < 115.0
 	if step == Step.LIFT:
 		handle = handle or (absf(p.y-grip.y)<74.0 and absf(p.x-grip.x)<270.0)
-	if step == Step.RELAY:
-		handle = handle or p.distance_to(at(WHEELS[0] if route=="wheels" else SHADE[0]))<127.0
+	if step in [Step.WIND,Step.RELAY]:
+		var i := 1 if midstream else 0
+		handle = handle or p.distance_to(at(WHEELS[i] if route=="wheels" else SHADE[i]))<129.
 	if not handle:
 		missed = false
 		return
 	holding = true
+	_retreat = 0.
 	recoil = Vector3.ZERO
 	origin = p
 	missed = false
@@ -200,13 +314,27 @@ func press(p: Vector2) -> void:
 
 
 func drag(p: Vector2) -> void:
+	if street.rolling or street.petting:
+		street.drag(p)
+		return
+	if phone_call.active:
+		phone_call.drag(p)
+		return
 	if not holding:
 		return
 	var shift := p-origin
 	var span := at(_target())-at(_anchor())
+	var direction := span.normalized()
+	var cross := direction.cross(shift)
+	var along := shift.dot(direction)
+	var tolerance := 146. if step==Step.RELAY else 128.
+	aligned = absf(cross)<tolerance
+	_offset = Vector3(-direction.y,-direction.x,.0)*clampf(cross*.003,-.54,.54)*smoothstep(48.,tolerance,absf(cross))
 	match step:
 		Step.LIFT:
 			progress = clampf(-shift.y/(-span.y*0.73),0.0,1.0)
+			aligned = true
+			_offset = Vector3.ZERO
 		Step.CHOOSE:
 			var previous := choice
 			choice = ""
@@ -219,8 +347,8 @@ func drag(p: Vector2) -> void:
 			if shift.length() > 57.0:
 				if minf(up,down) < reach:
 					choice = "awning" if up < down else "wheels"
-				elif shift.x > 104.0 and absf(shift.y) > 44.0 and shift.x < 460.0 and absf(shift.y)<259.0:
-					choice = "awning" if shift.y < 0.0 else "wheels"
+			aligned = not choice.is_empty()
+			_offset = Vector3.ZERO
 			var travel_to := high if up < down else low
 			progress = clampf(shift.length()/maxf(70.0,travel_to.distance_to(at(SOURCE))),0.0,1.0)
 			if previous != choice and not choice.is_empty():
@@ -233,19 +361,29 @@ func drag(p: Vector2) -> void:
 			_end = aim.clamp(Vector3(-.94,.39,SOURCE.z),Vector3(3.81,3.09,1.32))
 			if not choice.is_empty():
 				_end = _end.lerp(_target(),.44+.56*(1.-smoothstep(28.,reach,minf(up,down))))
-		Step.RELAY:
-			progress = clampf(shift.x/maxf(125.0,span.x*0.86),0.0,1.0)
-			var n := int(floor(progress*3.0+0.12))
-			if n > _note:
-				sound.sing(0.89+0.14*n)
-				sound.flap(0.45+0.13*n)
-			_note = n
-		Step.HOIST:
-			progress = clampf(-shift.y/maxf(85.0,-span.y*0.85),0.0,1.0)
+		Step.WIND, Step.RELAY, Step.HOIST:
+			progress = clampf(along/maxf(76.,span.length()*.91),0.,1.)
+			var n := int(progress>=.84)
+			if step==Step.RELAY and not midstream and progress>=.39:
+				n += 1
+			if n>_note and aligned:
+				if step==Step.HOIST:
+					sound.ripple(1.19)
+				else:
+					var rung := 1 if step==Step.WIND else 1+int(midstream)+n
+					sound.sing(.89+.14*rung)
+					sound.flap(.45+.13*rung)
+				_note = n
 	_move_wave()
 
 
 func release(p: Vector2) -> void:
+	if street.rolling or street.petting:
+		street.release(p)
+		return
+	if phone_call.active:
+		phone_call.release(p)
+		return
 	if not holding:
 		return
 	drag(p)
@@ -256,12 +394,20 @@ func release(p: Vector2) -> void:
 		_transition(Step.LAND)
 		recoil = start - _target_at_shop()
 		sound.cue(&"bell" if route=="wheels" else &"awning")
-	elif step != Step.CHOOSE and progress >= 0.85:
+	elif step==Step.RELAY and aligned and not midstream and progress>=.39 and progress<.85:
+		var rest := crest
+		midstream = true
+		_transition(Step.RELAY)
+		recoil = rest - _anchor()
+		sound.ripple(.98)
+	elif step != Step.CHOOSE and aligned and progress >= .85:
 		sound.flap(0.91)
 		sound.ripple(1.13)
 		if step == Step.LIFT:
 			_transition(Step.PAW)
 			sound.cue(&"gate")
+		elif step == Step.WIND:
+			_transition(Step.RELAY)
 		elif step == Step.RELAY:
 			_transition(Step.RISE)
 		elif step == Step.HOIST:
@@ -273,8 +419,15 @@ func release(p: Vector2) -> void:
 
 
 func cancel() -> void:
-	if step in [Step.LIFT,Step.CHOOSE,Step.RELAY,Step.HOIST]:
+	street.cancel()
+	if phone_call.active:
+		phone_call.cancel()
+		return
+	if step in [Step.LIFT,Step.CHOOSE,Step.WIND,Step.RELAY,Step.HOIST]:
 		recoil = crest-_anchor()
+		_offset = Vector3.ZERO
+		_retreat = progress
+		aligned = false
 		progress = 0.0
 		choice = ""
 		_note = 0
@@ -299,27 +452,37 @@ func _move_wave() -> void:
 			crest.y += 0.39*sin(smoothstep(1.3,2.8,age)*PI)
 		Step.CHOOSE:
 			crest = _end if holding else SOURCE
-		Step.LAND, Step.RELAY:
-			var position_a := _target_at_shop()
-			if step == Step.LAND:
-				crest = position_a + Vector3(0,0.20*sin(PI*age/1.04),0.12)
-			else:
-				crest = position_a.lerp(_target(),p)
-				crest.y += 0.169*sin(PI*p*3.)
-				crest.z += 0.26*p
+		Step.LAND:
+			crest = _target_at_shop()+Vector3(0,.20,.12)*sin(PI*clampf(age/1.04,.0,1.))
+		Step.WIND:
+			crest = _anchor().lerp(_target(),p)
+			crest.x += .129*sin(PI*p) if route=="wheels" else .017*sin(PI*p)
+			crest.z += .079*sin(PI*p)
+		Step.RELAY:
+			var q := 1.+p if midstream else 2.*p
+			var index := mini(1,int(q))
+			crest = _relay_point(index).lerp(_relay_point(index+1),q-index)
+			crest.y += .137*sin(PI*(q-index))
 		Step.RISE:
-			var start := Vector3(4.68,0.81,1.37) if route == "wheels" else Vector3(4.81,2.52,1.49)
-			crest = start.lerp(_ready_point(),smoothstep(0.0,2.23,age))
+			crest = _relay_point(2).lerp(_ready_point(),smoothstep(0.0,2.23,age))
 		Step.HOIST:
 			crest = _ready_point().lerp(BINDING+Vector3.BACK*0.21,p)
 		Step.ARRIVE:
 			crest = BINDING + Vector3(0.28*smoothstep(0.0,1.40,age),0.04,0.21)
-	if not holding:
+	if holding:
+		crest += _offset
+	else:
 		crest += recoil*exp(-6.1*age)*cos(11.0*age)
 		crest.y += 0.027*sin(clock*2.15)
 
 
 func tick(dt: float) -> void:
+	street.pose(clock,dt)
+	if step==Step.CALL:
+		_opening(dt)
+		if not phone_call.answered or phone_call.time<phone_call.END:
+			return
+		_land_wave()
 	age += dt
 	if step == Step.PAW:
 		if age >= 1.19 and _note == 0:
@@ -328,7 +491,7 @@ func tick(dt: float) -> void:
 		if age >= 3.74:
 			_transition(Step.CHOOSE)
 	elif step == Step.LAND and age >= 1.04:
-		_transition(Step.RELAY)
+		_transition(Step.WIND)
 	elif step == Step.RISE and age >= 2.24:
 		_transition(Step.HOIST)
 	elif step == Step.ARRIVE and age >= 1.67 and not completed:
@@ -337,16 +500,19 @@ func tick(dt: float) -> void:
 		finish()
 	_view()
 	_move_wave()
-	var lift := progress if step == Step.LIFT else 1.0
+	var motion := progress+_retreat*exp(-6.1*age)*maxf(0.,cos(11.*age))
+	var lift := motion if step == Step.LIFT else 1.0
 	var charge := 0.0
 	if step == Step.LAND:
 		charge = 0.11*smoothstep(0.0,0.4,age)
+	elif step==Step.WIND:
+		charge = lerpf(.11,1./3.,motion)
 	elif step == Step.RELAY:
-		charge = progress
+		charge = lerpf(2./3. if midstream else 1./3.,1.,motion)
 	elif step >= Step.RISE:
 		charge = 1.0
 	var up := smoothstep(0.0,2.23,age) if step == Step.RISE else float(step>Step.RISE)
-	var reach := progress if step == Step.HOIST else float(step==Step.ARRIVE)
+	var reach := motion if step == Step.HOIST else float(step==Step.ARRIVE)
 	var active := choice if step == Step.CHOOSE else route
 	_catch = move_toward(_catch,float(holding),dt*8.0)
 	if step == Step.CHOOSE and not choice.is_empty():

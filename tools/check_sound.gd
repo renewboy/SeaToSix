@@ -25,7 +25,26 @@ func run() -> void:
 	stage = Stage.new()
 	root.add_child(stage)
 	verify(Stage.SEA.loop and Stage.FAN.loop and Stage.PAPER.loop_mode==AudioStreamWAV.LOOP_FORWARD,"loops")
+	stage.enter(1)
+	verify(stage._lane.playing and Stage.LANE.loop,"Street ambience")
+	stage.cue(&"phone")
+	stage.cue(&"where_phone")
+	await process_frame
+	verify(stage.line.playing and stage.line.stream==Stage.LINES[&"where_phone"],"Telephone voice")
+	stage.cue(&"carry_sea")
+	verify(stage.line.playing and stage.motif.playing,"Two roles and melody")
+	stage.cue(&"skip_call")
+	verify(not stage.line.playing and not stage.motif.playing,"Skip call")
+	stage.point(Vector2(1300,400))
+	stage.cue(&"sparrows")
+	verify(stage._effects.any(func(fx): return fx.playing and fx.position.x>800.),"Foley perspective")
 	stage.enter(5)
+	stage.cue(&"pencil",.78)
+	await process_frame
+	verify(stage._pencil.playing and Stage.PENCIL.loop,"Pencil reaches the paper")
+	stage.cue(&"pencil",0.)
+	await create_timer(.34).timeout
+	verify(not stage._pencil.playing,"Pencil stopped")
 	stage.cue(&"paper",.202)
 	await create_timer(.08).timeout
 	verify(not stage._paper.playing,"no drag on entry")
@@ -42,6 +61,11 @@ func run() -> void:
 	stage.cue(&"aligned")
 	await create_timer(.29).timeout
 	verify(not stage._paper.playing and stage.piano.playing,"aligned")
+	var end := stage._score_end
+	stage.cue(&"shift_preview")
+	stage.cue(&"paper",.76)
+	stage.cue(&"shift_cancel")
+	verify(stage._aligned and stage._score_end==end,"Wall preview altered music on cancel")
 	stage.leave()
 	await create_timer(.32).timeout
 	verify(stage.piano.volume_db<=-68.,"fade")
@@ -56,7 +80,7 @@ func run() -> void:
 		stage.ripple(1.17)
 		stage.take()
 	verify(stage._effects.filter(func(p):return p.playing).size()==3,"retrigger cap")
-	verify(stage.get_child_count()==12,"pool reuse")
+	verify(stage.get_child_count()==16,"pool reuse")
 	stage.set_muted(true)
 	verify(AudioServer.is_bus_mute(0),"master muted")
 	stage.begin()
@@ -71,7 +95,10 @@ func run() -> void:
 	stage=Stage.new()
 	root.add_child(stage)
 	stage.enter(6)
+	stage.cue(&"welcome")
 	stage.cue(&"listen")
+	await create_timer(.24).timeout
+	verify(stage.line.volume_db<-60.,"Welcome gives way to knocks")
 	verify(not stage.piano.playing and not stage.breath.playing,"no melody over knocks")
 	stage.sing(.96)
 	stage.cue(&"memory")

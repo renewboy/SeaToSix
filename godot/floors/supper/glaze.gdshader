@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 
 uniform float tide;
+uniform bool inside;
 varying vec3 p;
 varying vec3 n;
 varying vec3 world;
@@ -47,6 +48,31 @@ void fragment(){
 	float scallop = abs(sin(a*31.));
 	ink=max(ink,band*line(s-.108-.004*scallop,.00086));
 	ink=max(ink,band*line(s-.058+.004*scallop,.00086));
+	if(inside){
+		// Cobalt bands and layered hills on the inside face of the porcelain.
+		float h = (s-.121)*61.;
+		float x = (a+2.052)*7.7;
+		float shore = .168+.077*sin(3.1*x)+.049*cos(5.27*x+.88)+.019*cos(x*13.);
+		float ridge = .327+.092*cos(1.69*x)+.079*sin(4.38*x)+.031*sin(x*11.);
+		float wet = smoothstep(.081,.123,h);
+		float stain = (.53+.23*brush+.21*cos(41.*a));
+		float islet = wet*(1.-smoothstep(shore-.009,shore+.01,h))*(.65+.23*stain);
+		islet = max(islet,wet*(1.-smoothstep(ridge-.007,ridge+.016,h))*(.174+.193*stain));
+		float ripple = abs(fract((h-.023*sin(6.*x))*29.)-.5);
+		islet += .29*(1.-smoothstep(.012,.136,ripple))*smoothstep(.4,.87,stain)*(1.-smoothstep(.114,.235,h));
+		float twig = .72+.115*sin(3.12*x);
+		vec2 blossom = vec2((fract(x*.497-.26)-.5)*5.88,(h-twig)*7.9);
+		float floral = petal(blossom)*smoothstep(.17,.29,length(blossom));
+		float bud = 1.-smoothstep(.089,.158,length(blossom));
+		float vine_line = line(h-twig,.008)*(1.-.75*smoothstep(.11,.56,sin(x*3.12)));
+		float curl = line(h-.89+.035*abs(sin(x*9.34)),.006);
+		float motif = max(max(bud,floral),max(curl,vine_line));
+		float quiet = smoothstep(.32,.87,abs(x));
+		ink = max(line(s-.1359,.00018),line(s-.1344,.000116));
+		ink = max(ink,max(islet,motif)*(.13+.87*quiet));
+		cream = mix(vec3(.655,.776,.888),vec3(1.,.972,.843),smoothstep(-.08,.8,h));
+		cream += .021*brush;
+	}
 	float lip = line(y-.1367,.00072);
 	vec3 gl = mix(cream,indigo,ink);
 	gl = mix(gl,vec3(.96,.65,.22),lip);
@@ -61,6 +87,7 @@ void fragment(){
 	gl *= (.896+.104*cos(a+2.08));
 	ALBEDO = gl * mix(.44,1.,bounce);
 	EMISSION = vec3(.14,.16,.21)*sky*(.24+.76*strip)+vec3(.61,.43,.21)*glint;
+	if(inside){ EMISSION += gl * vec3(.089,.104,.091); }
 	EMISSION += gl * (.087+.21*bounce)+ink*vec3(.051,.162,.25)*tide;
 }
 void light(){

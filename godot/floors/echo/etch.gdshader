@@ -8,6 +8,9 @@ uniform float front;
 uniform float clock;
 uniform float arrival;
 uniform float flash;
+uniform vec2 reply;
+uniform float shell;
+uniform float school;
 varying vec3 site;
 varying float station;
 varying float pen;
@@ -24,9 +27,19 @@ void vertex() {
 	float d = max(1.,dot(p,vec3(.0,.2065,-.97845)));
 	float joint = clamp((log(d/5.3)/.128+1.52)/18.79,.0,1.);
 	float u = smoothstep(.016,.91,joint);
-	float turn = .598 * u * (1.-smoothstep(.02,.91,tide));
+	float opened = smoothstep(joint*.78,joint*.78+.2,shell);
+	float turn = 1.58 * u * (1.-opened);
 	float c = cos(turn), s = sin(turn);
 	vec3 q = c*p + s*cross(ray,p) + (1.-c)*dot(p,ray)*ray;
+	// In quiet air the upper flights form a few straight runs around a
+	// rectangular shaft. As the vibration reaches each turn it unfurls.
+	vec3 right = vec3(1.,0.,0.);
+	vec3 up = vec3(.0,.97845,.2065);
+	vec2 across = vec2(dot(q,right),dot(q,up))/d-vec2(.26156,.27742);
+	vec2 r = across*vec2(.76,1.11);
+	float scale = length(r)/max(.001,max(abs(r.x),abs(r.y)));
+	float corner = mix(1.,scale,(1.-opened)*.94);
+	q += (right*across.x+up*across.y)*d*(corner-1.);
 	VERTEX = pivot + q;
 	site = p;
 	taper = (MODELVIEW_MATRIX*vec4(VERTEX,1.)).z;
@@ -46,6 +59,8 @@ void fragment() {
 	float hatching = texture(plaster,p*vec2(.171,2.737)).r;
 	float colour = clamp(.22+.48*fine+.89*tooth,.51,1.25);
 	float reach = smoothstep(station*.78,station*.78+.23,tide);
+	float answer = exp(-abs(.75*station-reply.x)*23.)*reply.y;
+	float awake = clamp(reach+answer*.65+flash*.38,0.,1.);
 	float pulse = exp(-abs(front-station)*18.)*smoothstep(0.,.27,tide);
 	float key = abs(dot(normalize(NORMAL),normalize(vec3(.29,.87,.41))));
 	float chalk = max(.03,.39*fine+.62*tooth+.31*hatching-.376);
@@ -56,10 +71,17 @@ void fragment() {
 	float home = pow(station,4.);
 	vec3 edge = mix(COLOR.rgb,vec3(.961,.786,.544),home*(.49+.43*arrival));
 	float silver = .43+.53*colour+.084*key;
-	float tracery = .237+.692*reach+.47*pulse;
+	float tracery = .063+.866*awake+.47*pulse;
+	tracery += .079*(1.-smoothstep(.12,.48,station))*(1.-shell);
+	wall *= .37+.63*awake;
 	vec3 line = edge*silver*(tracery+.23*flash)*(.782+.19*haze);
 	vec3 result = mix(wall,line+wall*.26,pen*coverage);
-	result += vec3(.139,.074,.018)*home*(.32+tide*.71);
+	result += vec3(.139,.074,.018)*home*(.17+tide*.71);
+	result += vec3(1.,.515,.157)*answer*(.09+.67*pen*coverage);
+	result += vec3(.406,.234,.112)*school*(.18+.44*pen*coverage);
+	result *= .46+.54*max(awake,1.-smoothstep(.17,.42,station));
 	result += vec3(.047,.106,.139)*pulse;
+	result += (1.-awake)*vec3(.017,.056,.111)*(.71+.36*wash);
+	result += pen*coverage*(1.-awake)*vec3(.046,.082,.114)*(1.-smoothstep(.22,.61,station));
 	ALBEDO = OUTPUT_IS_SRGB ? result : pow(result,vec3(2.2));
 }

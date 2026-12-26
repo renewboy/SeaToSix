@@ -6,6 +6,7 @@ const WOOD := Color("d7934b")
 const IRON := Color("4e4641")
 var sheets := []
 var margin := Vector2.ZERO
+var skitter := 1.
 var kerchief_loose := 0.0
 var top_left := Vector2.ZERO
 var top_right := Vector2.ZERO
@@ -21,7 +22,7 @@ func setup(panels: Array) -> void:
 	material.shader = preload("res://world/reed.gdshader")
 	material.set_shader_parameter("oak",preload("res://materials/wood_table_001_diff_1k.jpg"))
 	var pin := _make_pin()
-	for i in 8:
+	for i in 10:
 		clips.append(_piece(pin,material))
 	var rope := _make_rope()
 	for i in 7:
@@ -114,13 +115,22 @@ func refresh() -> void:
 		for end in 2:
 			var peg: Vector2 = sheets[i].peg(end==1)
 			_pin(2*i+end,peg,-0.21*sin(i*2.4+end*1.9+1.),1.09)
+	# A spare pair of little pegs scuttles along the top hem. The
+	# weight-bearing clamp stays exactly on its original attachment.
+	for i in 2:
+		clips[8+i].visible = skitter>0. and skitter<1.
+		if clips[8+i].visible:
+			var paw := sin(PI*skitter)
+			var beat := sin(41.*skitter+PI*i)
+			var walk: Vector2 = sheets[0].point(Vector2(.96-.49*paw-(.017+.007*beat)*i,.004))
+			_pin(8+i,walk,(.45 if i==1 else -.45)+.29*beat,.93*smoothstep(0.,.31,paw))
 	_pin(6,top_left+shift,0.14,0.83)
 	_pin(7,top_right+shift,-0.17,0.83)
 
 
 func _pin(index: int, position_px: Vector2, turn: float, zoom: float) -> void:
 	var r := Basis(Vector3.BACK,turn) * Basis(Vector3.UP,-.28)
-	var z := 1.99 if index>=6 else 0.016
+	var z := 1.99 if index in [6,7] else (.22 if index>=8 else .016)
 	clips[index].transform = Transform3D(r.scaled(Vector3.ONE*(zoom*.01)),Vector3(position_px.x*.01,-position_px.y*.01,z))
 
 

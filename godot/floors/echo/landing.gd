@@ -22,12 +22,14 @@ var enamel := Batch.new()
 var paper := Batch.new()
 var brass := Batch.new()
 var _garden := ShaderMaterial.new()
+var listening := preload("res://floors/echo/listening.gd").new()
 
 
 func build(parent: Node3D, floor_node: Node) -> void:
 	_stairs(parent)
 	_entry()
 	_pipe()
+	listening.build(parent,wood,metal,brass,stone)
 	_letterboxes(parent)
 	_planter(parent,Vector3(-1.835,.778,-3.247))
 	_sandal(Vector3(-1.53,.778,-2.851),-.29)
@@ -232,6 +234,10 @@ func _paper_cut(p: Vector3) -> void:
 func _pipe() -> void:
 	# Two continuous quarter-turns with rolled sockets and saddle brackets.
 	var a := Vector3(-2.168,5.7,-2.853)
+	var wall := Vector3(-2.284,5.7,-2.853)
+	metal.disk(wall,Vector3.RIGHT,.101,.027,SCUFF)
+	metal.rod(wall,a,.058,IRON,36)
+	metal.collar(a,Vector3.UP,.068,.057,IRON)
 	var b := Vector3(a.x,3.366,a.z)
 	var c := Vector3(a.x,3.199,-3.020)
 	var d := Vector3(a.x,3.199,-3.602)

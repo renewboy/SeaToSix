@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled;
 
 uniform float clock;
 uniform int ordinal;
+uniform vec2 curiosity;
 varying vec3 rest;
 varying flat float fin;
 varying float shimmer;
@@ -30,6 +31,10 @@ void vertex() {
 	if (ordinal == 2) {
 		float skew = smoothstep(65.0, 97.0, s);
 		p.y += skew * 4.0;
+		float interest = 1. - smoothstep(1.,44.,s);
+		p.y += curiosity.y*interest*7. + skew*3.5*length(curiosity)*sin(beat*1.31);
+		p.z += curiosity.x*interest*4.5;
+		n.xy = rotate_by(curiosity.y*interest*.13)*n.xy;
 		if (fin == -1.) { p.x += 6.0 * UV.x; }
 		p.y *= 1.15;
 	}

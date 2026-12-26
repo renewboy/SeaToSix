@@ -14,6 +14,23 @@ var chest_samples: Array[Array] = []
 var max_turn := 0.
 var prior: Array[Basis] = []
 var faults := 0
+var resting: Array[Array] = []
+var knuckle: Array = []
+var strikes := 0
+var touches := 0
+var nearest := INF
+var widest := 0.
+# Thumb, index, middle, ring and heel of the palm. These rest-space points
+# map to the actual skinned mesh, and to the bent first-person hand at its
+# relaxed grip pressure in grip.gdshader, in metres from the pinched hem.
+const PADS := [
+	Vector3(-.2799461,.4736796,.0714072),Vector3(-.3242085,.4381885,.0761018),
+	Vector3(-.3281342,.4361461,.0606329),Vector3(-.318157,.4318973,.0466124),
+	Vector3(-.2755091,.4875613,.0609644)]
+const BACK := [
+	Vector3(.0424268,.0762558,-.0155092),Vector3(.1019306,.0646438,.0028756),
+	Vector3(.1259818,.0603265,-.0170396),Vector3(.1344631,.0580442,-.0399167),
+	Vector3(.024844,.0661948,-.0508794)]
 
 
 func _initialize() -> void:
@@ -63,7 +80,11 @@ func capture_pads() -> void:
 				crossing+=1
 		check(crossing==0,"%d triangles pulled between different fingers" % crossing)
 		var s := i*2.-1.
-		for coord: Vector3 in [Vector3(.293*s,.460,.076),Vector3(.321*s,.442,.077)]:
+		var probes := [Vector3(.293*s,.460,.076),Vector3(.321*s,.442,.077)]
+		if i==0:
+			probes.append_array(PADS)
+			probes.append(Vector3(-.322896,.43024,.045255))
+		for coord: Vector3 in probes:
 			var d := INF
 			var idx := -1
 			for j in p.size():
@@ -71,7 +92,14 @@ func capture_pads() -> void:
 					d=p[j].distance_squared_to(coord)
 					idx=j
 			check(sqrt(d)<.0025,"Grip landmark off the hand")
-			samples[i].append([p[idx],joints.slice(4*idx,4*idx+4),weights.slice(4*idx,4*idx+4)])
+			var point := [p[idx],joints.slice(4*idx,4*idx+4),weights.slice(4*idx,4*idx+4)]
+			if samples[i].size()<2:
+				samples[i].append(point)
+			elif resting.size()==PADS.size():
+				knuckle = point
+			else:
+				check(sqrt(d)<.00001,"Missing contact vertex")
+				resting.append(point)
 
 
 func skinned(sample: Array, transforms: Array[Transform3D]) -> Vector3:
@@ -101,6 +129,11 @@ func measure(dt: float) -> void:
 			prior[j] = bone.basis
 		else:
 			prior.append(bone.basis)
+	if level.phase==level.LISTEN and level.flash==level.clock:
+		strikes += 1
+		var point := actor.position+actor.figure.transform*skinned(knuckle,transforms)
+		check(point.x>-.808 and point.x<-.222 and point.z>1.193 and point.z<1.269,"Missed wooden rail")
+		check(point.y>=1. and point.y<1.002,"Knuckle off the rail")
 	var torso := transforms[Bones.CHEST].affine_inverse()
 	for sample in chest_samples:
 		var p := torso*skinned(sample,transforms)
@@ -112,8 +145,22 @@ func measure(dt: float) -> void:
 			actual.append(actor.position+actor.figure.transform*skinned(sample,transforms))
 		var near_corner: Vector3 = level.cloth.get_shader_parameter("near_left" if i==0 else "near_right")
 		var hand := level.hands[i]
-		check(hand.position.is_equal_approx(near_corner),"First-person grip slipped")
+		if i==0 and level.gift>=0. and level.gift<5.66:
+			if level.gift<4.52:
+				check(hand.position.is_equal_approx(level.carrier.position),"Loose carrying knot")
+		else:
+			check(hand.position.is_equal_approx(near_corner),"First-person grip slipped")
 		check(hand.basis.is_conformal() and is_equal_approx(absf(hand.basis.determinant()),1.),"Player wrist scaled")
+		if i==0 and actor.cover>0.:
+			# She has let go of this corner. The other hand still holds it.
+			if actor.cover>=.99999:
+				touches+=1
+				for j in resting.size():
+					var point := actor.position+actor.figure.transform*skinned(resting[j],transforms)
+					var delta: Vector3 = hand.transform.affine_inverse()*point-BACK[j]
+					nearest = minf(nearest,delta.y)
+					widest = maxf(widest,delta.length())
+			continue
 		farthest = maxf(farthest,actual[0].lerp(actual[1],.49).distance_to(contact))
 		most_separation = maxf(most_separation,actual[0].distance_to(actual[1]))
 		longest = maxf(longest,contact.distance_to(actor.position+actor.elbows[i]))
@@ -130,7 +177,11 @@ func run() -> void:
 	level.set_process(false)
 	capture_pads()
 	var corner := Vector2(269,672)
-	advance(.7)
+	level.enter_room({"watermelon":true,"rhythm":[]})
+	level.invite()
+	advance(8.59)
+	check(level.beats.size()==2 and is_equal_approx(level.beats[1],.99),"Single knock lost")
+	check(level.carrier.position.y<1.16,"Watermelon never set down")
 	for i in 2:
 		level.press(corner)
 		for j in 36:
@@ -151,13 +202,25 @@ func run() -> void:
 	print("Rig | %d poses | %.2f mm far corner error | %.2f mm pad separation | %.3f m elbow to grip | %.2f degrees per frame" %
 		[frames,1000.*farthest,1000.*most_separation,longest,max_turn])
 	check(level.completed,"Fold did not complete")
+	check(strikes==2,"Single knock must have exactly one reply and a softer extra tap")
+	print("Resting palm | %d frames | %.2f mm normal clearance | %.2f mm widest contact" %
+		[touches,1000.*nearest,1000.*widest])
+	check(touches>=108,"No pause at the end of the fold")
+	check(nearest>0. and widest<.002,"Hand contact lost or penetrating")
+	var knot := level.thread_point()
+	check(knot.x>700. and knot.x<1040. and knot.y>420. and knot.y<757.,"Repair outside the lens")
+	level.enter_room({})
+	level.invite()
+	check(level.carrier.visible and level.beats.size()==4 and level.grandma.cover==0.,"Incomplete rewind")
+	preload("res://floors/home/playtest.gd").new().run(level)
+	check(level.completed,"Replay did not complete")
 	print("Maximum lateral motion at the side seams | %.2f mm" % (1000.*chest_motion))
 	check(chest_motion<.008,"Chest widens during the lift")
 	check(arm_length_error<.0001,"Arm stretched across a joint")
 	check(farthest<.002,"Fabric is outside the grip")
 	check(most_separation<.007,"Finger pads are too far apart")
 	check(max_turn<22.,"Joint rotation discontinuity")
-	# All 1,138 poses run within one iteration. Let the mixer receive
+	# All poses run within one iteration. Let the mixer receive
 	# the last cloth and chime cues before removing their players.
 	await process_frame
 	await process_frame

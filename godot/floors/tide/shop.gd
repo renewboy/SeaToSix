@@ -136,13 +136,19 @@ func _building() -> void:
 	for j in 12:
 		for i in 43:
 			var x := (i-18)*.62 + (.31 if j%2 else 0.0)
-			var tone := Color("bba596").darkened(.095*sin(8.2*i+1.7*j))
+			var tone := Color("a68f7e").darkened(.095*sin(8.2*i+1.7*j))
 			stone.box(Vector3(x,-.035,.361*j-.14),Vector3(.61,.07,.353),tone)
 	for j in 14:
 		stone.box(Vector3((j-6.5),-.091,4.21),Vector3(.98,.166,.329),Color("d0ba9e"))
+	for i in 16:
+		var p := Vector3(6.13+i*.599,-.034,-.924)
+		stone.box(p,Vector3(.59,.071,1.184),Color("928579").lightened(.043*sin(3.732*i)))
 	_place(stone.bake(),owner_stage.style("stone",Color.WHITE,0.82))
+	_lifesaver()
 	for i in 9:
 		var x := 5.81+i*1.13
+		metal.disk(Vector3(x,-.006,-1.39),U,.093,.041,DARK,20)
+		metal.disk(Vector3(x,.034,-1.39),U,.061,.057,OLD,20)
 		metal.rod(Vector3(x,-.05,-1.39),Vector3(x,.847,-1.39),.045,DARK,14,-1,true)
 		metal.disk(Vector3(x,.838,-1.39),U,.057,.046,BRASS,16)
 	metal.rod(Vector3(5.78,.807,-1.39),Vector3(14.87,.807,-1.39),.037,DARK,12)
@@ -165,6 +171,32 @@ func _building() -> void:
 		metal.box(p+Z*.247,Vector3(.281,.013,.284),DARK)
 		for j in 7:
 			metal.box(p+Z*(.139+.037*j)+U*.011,Vector3(.263,.009,.012),OLD)
+
+
+func _lifesaver() -> void:
+	var ring := Vector3(11.46,.462,-1.189)
+	var paint := Color("d64324")
+	var strap := Color("f6dec3")
+	enamel.ring(ring,Z,.319,.069,paint,TAU,0.,72)
+	for i in 4:
+		var angle := i*PI*.5
+		enamel.ring(ring,Z,.319,.071,strap,.334,angle-.167,10)
+		var spoke := U.rotated(Z,angle)
+		var clasp := ring+spoke*.373
+		enamel.rod(clasp,clasp+spoke*.034,.013,strap,8)
+		var last := clasp+spoke*.034
+		for j in range(1,21):
+			var v := j/20.
+			var turn := U.rotated(Z,angle+v*PI*.5)
+			var point := ring+turn*(.407+.027*sin(PI*v))-U*.017*sin(PI*v)
+			enamel.rod(last,point,.0081,CREAM,9)
+			last = point
+	for side: float in [-1.,1.]:
+		var hook := ring+X*(.142*side)+U*.18
+		metal.rod(hook-Z*.196,hook+Z*.101,.015,OLD,12)
+		metal.rod(hook+Z*.101,hook+Z*.101+U*.161,.016,OLD,12,-1,true)
+		metal.rod(hook-Z*.196,hook-Z*.196+U*.166,.016,OLD,12)
+		metal.ring(hook-Z*.201+U*.165,X,.043,.009,OLD)
 
 
 func _bodega() -> void:

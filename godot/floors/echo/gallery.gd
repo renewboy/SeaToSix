@@ -32,6 +32,21 @@ var _lantern: MeshInstance3D
 var _flood := OmniLight3D.new()
 var _eye: Camera3D
 var _hint_glow := OmniLight3D.new()
+var _trailing: Array[MeshInstance3D] = []
+var _school: Array[MeshInstance3D] = []
+var _source := Vector4(0,0,0,-12)
+var _prior := Vector4(0,0,0,-12)
+var _colour := Vector3.ONE
+var _response := -10.
+var _power := 0.
+var unlocked := [true,false,false]
+var discovered := -12.
+var winding := 0.
+var following := HUB
+var secret := -12.
+var _sun: DirectionalLight3D
+var _room: Environment
+var _shine := OmniLight3D.new()
 
 
 func path(which: int, u: float) -> Vector3:
@@ -55,6 +70,8 @@ func _mesh(geometry: Surface, mat: Material) -> MeshInstance3D:
 
 func build(floor_node: Node) -> void:
 	_eye = floor_node.lens
+	_sun = floor_node.sun
+	_room = floor_node.environment
 	var shell := Shell.new()
 	await shell.wind(floor_node)
 	_lines.shader = ETCH
@@ -70,6 +87,13 @@ func build(floor_node: Node) -> void:
 		_rail(branch)
 	_make_fish()
 	_lamp(floor_node)
+	_shine.light_color = Color("ffa748")
+	_shine.omni_range = 1.15
+	add_child(_shine)
+	for i in 7:
+		var tail := _quad(.458 if i==0 else .227-.022*i)
+		tail.material_override.set_shader_parameter("ember",true)
+		_trailing.append(tail)
 	_stars = _quad(9.3)
 	_stars.position = Shell.ray(Vector2(808,411),4.75)
 	_stars.material_override.set_shader_parameter("plankton",true)
@@ -140,43 +164,103 @@ func quiet() -> void:
 	_gain.fill(0.)
 	_pulse.fill(-8.)
 	_index = 0
+	_source = Vector4(0,0,0,-12)
+	_prior = _source
+	_response = -10.
+	_power = 0.
+	unlocked = [true,false,false]
+	discovered = -12.
+	winding = 0.
+	secret = -12.
+	landing.listening.times.fill(-10.)
+	landing.listening.where = -1
+	for tube in _tubes:
+		tube.set_shader_parameter("reply",0.)
 
 
 func ping(t: float, branch: int, u: float, returning: bool, gain: float) -> void:
-	var ring := _waves[_index]
-	_when[_index] = t
-	_gain[_index] = gain
 	_pulse[branch] = t
 	_tubes[branch].set_shader_parameter("origin",u)
 	_tubes[branch].set_shader_parameter("reply",1.0 if returning else 0.0)
 	_tubes[branch].set_shader_parameter("gain",gain)
-	ring.position = path(branch,u) + Vector3.BACK*.075
+	if returning and branch==2:
+		_response = t
+		_power = gain
+	sound_wave(t,path(branch,u),returning,gain,branch)
+
+
+func sound_wave(t: float, at: Vector3, returning: bool, gain: float, kind: int) -> void:
+	var ring := _waves[_index]
+	_when[_index] = t
+	_gain[_index] = gain
+	var warmth := kind==5 or kind==6 or (kind==2 and returning)
+	_colour = Vector3(1.,.627,.239) if warmth else Vector3(.509,.884,1.)
+	_prior = _source
+	_source = Vector4(at.x,at.y,at.z,t)
+	ring.position = at + (Vector3.LEFT*.125 if kind==5 else Vector3.BACK*.102)
 	ring.material_override.set_shader_parameter("inward",returning)
 	ring.material_override.set_shader_parameter("seed_phase",float(_index))
+	ring.material_override.set_shader_parameter("hue",_colour)
+	ring.material_override.set_shader_parameter("age",0.)
+	ring.material_override.set_shader_parameter("gain",gain)
+	ring.scale = Vector3.ONE*(.57 if kind in [4,5,6] else 1.)
 	ring.visible = true
 	_index = (_index + 1)%_waves.size()
 
 
 func _make_fish() -> void:
-	for i in 3:
+	for i in 12:
 		var fish := MeshInstance3D.new()
 		fish.mesh = MINNOW
 		var color := ShaderMaterial.new()
 		color.shader = SILVER
-		color.set_shader_parameter("ordinal",i)
+		color.set_shader_parameter("ordinal",i%3 if i<3 else i%2)
 		fish.material_override = color
 		fish.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(fish)
-		_fish.append(fish)
+		if i<3:
+			_fish.append(fish)
+		else:
+			fish.visible = false
+			_school.append(fish)
+
+
+func _visit(t: float) -> void:
+	var age := t-secret
+	var active := age>=0. and age<5.7
+	_lines.set_shader_parameter("school",sin(PI*age/5.7)*.83 if active else 0.)
+	for i in _school.size():
+		var fish := _school[i]
+		var u := clampf((age-.15*i)/4.37,0.,1.)
+		fish.visible = active and u>0. and u<1.
+		if fish.visible:
+			var s := .16+u*11.22
+			var p := Shell.spiral(s,.658+.091*sin(t*2.1+i*4.2),-1.39)
+			var heading := atan2(-.899*cos(2.24-s),1.31*sin(2.24-s))
+			fish.rotation = Vector3(TILT,0.,heading)
+			fish.scale = Vector3.ONE*(.0029+.00031*(i%3))*sin(PI*u)
+			fish.position = p+fish.basis.x*46.
+			fish.material_override.set_shader_parameter("clock",t)
 
 
 func animate(t: float, _dt: float, focus: float, front: float, flight: float, forking: bool,
 		held: int, amount: float, jump_age: float, answered: bool) -> void:
+	_visit(t)
+	var age := t-_source.w
+	var after := exp(-2.65*age)
+	var previous := t-_prior.w
+	var listening := landing.listening
+	listening.animate(t,focus,forking and not unlocked[1],forking and not unlocked[2])
+	patina.reveal(Vector4(_source.x,_source.y,_source.z,age),
+		Vector4(_prior.x,_prior.y,_prior.z,previous),_colour,
+		exp(-3.*(t-listening.times[5]))+.43*float(forking and not unlocked[2]))
 	landing.sway(t,focus)
 	patina.light(focus)
 	var twinkle := exp(-maxf(0.,jump_age)*4.)
 	_stars.material_override.set_shader_parameter("age",t)
-	_stars.material_override.set_shader_parameter("gain",.41+focus*.78)
+	_stars.material_override.set_shader_parameter("gain",.08+focus*.97+after*.4)
+	_lines.set_shader_parameter("shell",winding)
+	_lines.set_shader_parameter("reply",Vector2(t-_response,_power))
 
 	_lines.set_shader_parameter("tide",focus)
 	_lines.set_shader_parameter("front",front)
@@ -194,37 +278,48 @@ func animate(t: float, _dt: float, focus: float, front: float, flight: float, fo
 	_eye.fov = lerpf(54.,30.2,dolly)
 	_eye.force_update_transform()
 	_lantern.material_override.set_shader_parameter("age",t)
-	_lantern.material_override.set_shader_parameter("gain",.38+.49*focus+.32*flight+twinkle*.94)
-	_flood.light_energy = .41+.37*focus+.79*exp(-6.*(t-_pulse[0]))
-	_hint_glow.light_energy = .79+.34*focus+1.04*exp(-6.*(t-_pulse[2]))
+	_lantern.material_override.set_shader_parameter("gain",.19+.68*focus+.32*flight+twinkle*.94)
+	_sun.light_energy = .028+.31*focus+.117*after
+	_room.ambient_light_energy = .059+.17*focus
+	_flood.light_energy = .064+.69*focus+1.43*exp(-3.3*(t-_pulse[0]))+.64*exp(-3.1*(t-_pulse[1]))
+	_hint_glow.light_energy = .109+.87*focus+1.71*exp(-3.7*(t-_pulse[2]))
 	for i in 3:
 		var mat := _tubes[i]
 		mat.set_shader_parameter("age",t-_pulse[i])
 		mat.set_shader_parameter("power",amount if i==held else 0.)
-		var highlight := (.68 if i==0 else .0) if not forking else (.31 if i>0 else .0)
+		var ready: bool = unlocked[i] and (forking == (i>0))
+		var highlight := .79 if ready else 0.
+		mat.set_shader_parameter("ambient",focus)
+		mat.set_shader_parameter("ready",float(ready))
 		if answered:
 			highlight = .88 if i==2 else .0
 		mat.set_shader_parameter("glow",highlight)
 		mat.set_shader_parameter("clock",t)
 	for i in _waves.size():
 		var delta := t-_when[i]
-		var live := delta < 1.50
+		var live := delta >= 0. and delta < 1.50
 		_waves[i].visible = live
 		if live:
 			_waves[i].material_override.set_shader_parameter("age",delta)
 			_waves[i].material_override.set_shader_parameter("gain",_gain[i])
+	var reveal := maxf(smoothstep(.12,.74,focus),after)
+	var lift := smoothstep(.01,.62,jump_age) if answered else 0.
 	for i in 3:
 		var fish := _fish[i]
 		var red := i == 2
 		var p := HUB+Vector3(.394*i-.472,.531+.078*sin(t*1.64+i*1.3),.051)
 		var roll := .21+.139*sin(t*1.73+i)
+		var size := .47+.53*reveal
+		var away := false
 		if red:
-			p = HUB+Vector3(.03,.15+.039*sin(1.91*t),.047)
+			p = HUB+Vector3(.029+.122*sin(t*1.33),.163+.063*sin(1.91*t),.123)
+			p += Vector3(.71,.49,-.37)*lift
 			if answered:
-				p += Vector3(.71,.49,-.37)*smoothstep(.0,.69,jump_age)
-				p.y += .295*sin(PI*clampf(jump_age/.71,0.,1.))
+				p.y += .297*sin(PI*clampf(jump_age/.71,0.,1.))
+			roll += .55*twinkle
+			size = maxf(reveal,smoothstep(.0,.22,jump_age) if answered else 0.)
 		else:
-			p = p.lerp(path(2,.69+.21*i)+Vector3(0.,.21+.047*sin(2.2*t+i),.21),smoothstep(.03,.31,focus))
+			p = p.lerp(path(2,.64+.25*i)+Vector3(0.,.21+.047*sin(2.2*t+i),.21),smoothstep(.09,.64,winding))
 		if flight > 0.:
 			var u := clampf((flight-.069*i)/.86,0.,1.)
 			var s := Shell.END*u
@@ -234,8 +329,23 @@ func animate(t: float, _dt: float, focus: float, front: float, flight: float, fo
 			destination = destination.lerp(mooring,smoothstep(.85,.996,u))
 			p = p.lerp(destination,progress)
 			roll = lerp_angle(roll,atan2(-.899*cos(2.24-s),1.31*sin(2.24-s)),progress)
-			fish.visible = u<.99
+			away = u>=.99
+		fish.visible = not away and size > .14
 		fish.material_override.set_shader_parameter("clock",t)
-		fish.scale = Vector3.ONE * (.00268 if red else .00292) * (1.0+1.8*flight)
+		fish.scale = Vector3.ONE * (.00281 if red else .00292) * (1.0+1.8*flight)*maxf(.04,size)
 		fish.rotation = Vector3(TILT,0.,roll)
-		fish.position = p - fish.basis.x * 50.
+		fish.position = p + fish.basis.x * 46.
+		if red:
+			following = p
+			_shine.position = p + Vector3.BACK*.122
+			_shine.light_energy = (.34+1.27*twinkle+.21*after)*(1.-flight)
+			for j in _trailing.size():
+				var mote := _trailing[j]
+				var delay := j*.035
+				var offset := Vector3(-delay,.023*sin(t*6.1-j*.73)-delay*.22,0.)
+				mote.position = p+offset.rotated(Vector3.BACK,roll)
+				mote.visible = not away
+				var alpha := 1.-.88*size+.19*sin(t*4.15-j*.6)+twinkle*.36
+				if j>0:
+					alpha *= (1.-j*.116)*(.71+.36*twinkle)
+				mote.material_override.set_shader_parameter("gain",maxf(.0,alpha))

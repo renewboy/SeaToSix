@@ -5,6 +5,9 @@ uniform sampler2D pores : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 pose; // hand scale, squeeze, childhood blend
 uniform int digit;
 uniform bool nail;
+uniform bool phone_hold = false;
+uniform mat4 handset;
+uniform vec2 pickup;
 varying vec3 local;
 varying float contact;
 
@@ -73,6 +76,26 @@ vec3 hand(vec3 v) {
 	return p;
 }
 
+// For the phone, the four fingers carry the back while the thumb can
+// reach the screen. Work in the handset frame so the pads stay in contact
+// when the wrist turns to bring the speaker to the ear.
+vec3 cradle(vec3 p, vec3 v) {
+	vec3 q = (handset*vec4(p,1.)).xyz;
+	float thumb = (1.-smoothstep(.116,.161,v.y))*smoothstep(.02,.071,v.z);
+	thumb = mix(thumb,float(digit == THUMB),1.-smoothstep(-.331,-.285,v.x));
+	float reach = (1.-smoothstep(-.347,-.208,v.x))*thumb;
+	q.xy = hinge(q.xy,vec2(.053,-.086),.418*pickup.x*reach);
+	q.y += .011*pickup.y*reach;
+	q.z += (.0054-.006*pickup.x)*reach;
+	float support = (1.-smoothstep(.0396,.053,q.x))*(1.-smoothstep(.0791,.087,-q.y));
+	// Round the contact instead of leaving a hard crease where the pad flattens.
+	float side = thumb>.5 ? 1. : -1.;
+	float z = q.z*side-.00555;
+	float offset = .5*(sqrt(z*z+.000002)-z);
+	q.z += side*support*offset;
+	return transpose(mat3(handset))*(q-handset[3].xyz);
+}
+
 vec3 bend(vec3 v) {
 	vec3 p = v;
 	if (v.x < .087) p = hand(v);
@@ -80,7 +103,9 @@ vec3 bend(vec3 v) {
 	float arm = max(0.,p.x-.078);
 	p.x += 1.025*arm*smoothstep(.0,.13,arm);
 	p.z += arm*.079;
-	return (p-PINCH)*pose.x;
+	p = (p-PINCH)*pose.x;
+	if (phone_hold) p = cradle(p,v);
+	return p;
 }
 
 void vertex() {

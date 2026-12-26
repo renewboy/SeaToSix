@@ -3,7 +3,7 @@ extends "res://shared/floor.gd"
 const Gallery := preload("res://floors/echo/gallery.gd")
 const Chime := preload("res://shared/knock.gd")
 
-enum { NEAR, PIPE, UPSTAIRS }
+enum { NEAR, PIPE, UPSTAIRS, FOOT, WINDOW, DOOR, BELL }
 enum { WAKE, DISCOVER, COMPARE, SEND, CLIMB }
 const CUT := 158.0
 const WAIT := 0.84
@@ -30,6 +30,12 @@ var _footsteps := 0
 var _heard := [false, false, false]
 var _answer: Array[float] = []
 var _charge := 0.0
+var _found: Array[int] = []
+var _replay_beats: Array[float] = []
+var _replay_index := 0
+var _replay_time := -1.
+var _last_note := -10.
+var _last_side := -1
 
 
 func build() -> void:
@@ -55,6 +61,8 @@ func build() -> void:
 
 
 func point(which: int, u := 0.62) -> Vector2:
+	if which>=WINDOW:
+		return at(gallery.landing.listening.contact(which))
 	return at(gallery.path(which,u))
 
 
@@ -77,6 +85,13 @@ func rewind() -> void:
 	_footsteps = 0
 	_heard.fill(false)
 	_charge = 0.
+	chime.silence()
+	_found.clear()
+	_replay_beats.clear()
+	_replay_index = 0
+	_replay_time = -1.
+	_last_note = -10.
+	_last_side = -1
 	gallery.quiet()
 	_guide()
 
@@ -88,12 +103,18 @@ func _guide() -> void:
 		DISCOVER:
 			hint("回声还在往上走")
 		COMPARE:
-			if _heard[PIPE]:
-				hint("空管只会回响。试试另一边",point(UPSTAIRS))
+			if not gallery.unlocked[PIPE] and not gallery.unlocked[UPSTAIRS]:
+				hint("轻敲窗玻璃或木门，看看光往哪儿走",point(WINDOW))
+			elif gallery.unlocked[PIPE] and not _heard[PIPE]:
+				hint("敲敲窗下的空管，等它回声",point(PIPE))
+			elif gallery.unlocked[UPSTAIRS] and not _heard[UPSTAIRS]:
+				hint("敲敲门边的扶手，听它怎么回",point(UPSTAIRS))
+			elif not gallery.unlocked[PIPE]:
+				hint("再碰一下窗玻璃，或拨一拨风铃",point(WINDOW))
 			else:
-				hint("敲敲两边，哪边多回了一下？",point(UPSTAIRS if selected==PIPE else PIPE))
+				hint("再敲敲木门，看看光往哪儿走",point(DOOR))
 		SEND:
-			hint("按住有回应的扶手，拉开，把浪送上楼",point(UPSTAIRS),Vector2(75,-154))
+			hint("哪边多回了一下？拉开那边，松手送浪")
 		CLIMB:
 			hint("")
 
@@ -111,6 +132,10 @@ func _closest(p: Vector2, branch: int) -> Vector2:
 	return answer
 
 
+func carrying_water() -> bool:
+	return touched in [NEAR,PIPE,UPSTAIRS]
+
+
 func press(p: Vector2) -> void:
 	if completed or phase == CLIMB or phase == DISCOVER or touched >= 0:
 		return
@@ -123,35 +148,49 @@ func press(p: Vector2) -> void:
 			pick = side
 			best = hit.x
 			u = hit.y
+	if not pending.is_empty():
+		return
+	var object := gallery.landing.listening.pick(self,p)
+	if object>=WINDOW:
+		pick = object
+	elif object==PIPE and phase!=WAKE:
+		pick = PIPE
+		u = 1.
 	if pick < 0:
 		_guide()
-		return
-	if not pending.is_empty():
 		return
 	touched = pick
 	origin = p
 	amount = 0.0
-	gallery.ping(clock,pick,u,false,0.65)
-	chime.hit(pick,false,1.)
+	if pick>=WINDOW:
+		var strike := gallery.landing.listening.strike(self,p,pick,clock)
+		gallery.sound_wave(clock,strike,false,.96,pick)
+		chime.hit(pick,false,.86)
+		hint("")
+		return
+	gallery.ping(clock,pick,u,false,0.73)
+	chime.hit(pick,false,1.,u)
 	if pick == NEAR:
 		hint("拉开，让它响得更远")
 	else:
-		hint("松开，听听回声" if not answered else "轻敲，或拉开送浪")
+		hint("松开，听听回声" if phase!=SEND else "轻敲，或拉开送浪")
 
 
 func drag(p: Vector2) -> void:
 	if touched < 0:
+		return
+	if touched>=WINDOW:
 		return
 	amount = clampf(origin.distance_to(p)/CUT,0.,1.)
 	if amount <= 0.17:
 		if touched == NEAR:
 			hint("拉开，让它响得更远")
 		else:
-			hint("松开，听听回声" if not answered else "轻敲，或拉开送浪")
+			hint("松开，听听回声" if phase!=SEND else "轻敲，或拉开送浪")
 	else:
 		if touched == NEAR:
 			hint("松手，让回声爬上楼" if amount >= .78 else "再拉开一点")
-		elif touched == UPSTAIRS and answered:
+		elif phase==SEND:
 			hint("松手，送它上楼" if amount >= .65 else "再拉开一点")
 		elif touched > NEAR:
 			hint("先轻敲，等它回应")
@@ -165,12 +204,24 @@ func release(p: Vector2) -> void:
 	touched = -1
 	var energy := amount
 	amount = 0.
+	if branch>=WINDOW:
+		if branch not in _found:
+			_found.append(branch)
+			if _found.size()==3:
+				gallery.secret = clock
+		var receiver := UPSTAIRS if branch==DOOR else PIPE
+		gallery.unlocked[receiver] = true
+		_last_side = receiver
+		_last_note = clock
+		_guide()
+		return
 	if branch == NEAR:
 		pulse_time = clock
 		reach = .13+.87*energy
 		if phase == WAKE and energy >= .78:
 			reach = 1.
 			phase = DISCOVER
+			gallery.discovered = clock
 			start = clock
 			chime.ring(0.94)
 			sound.cue(&"shell")
@@ -178,12 +229,21 @@ func release(p: Vector2) -> void:
 		else:
 			_guide()
 		return
-	if energy >= .65 and answered and branch == UPSTAIRS:
+	if not gallery.unlocked[branch]:
+		hint("先敲窗玻璃，或拨一拨风铃" if branch==PIPE else "先敲敲木门",point(WINDOW if branch==PIPE else DOOR))
+		return
+	if energy>=.65 and phase==SEND and branch==PIPE:
+		chime.ring(.34)
+		gallery.ping(clock,PIPE,.93,true,.49)
+		hint("这边只有回声。再听听另一边",point(UPSTAIRS))
+		return
+	if energy>=.65 and phase==SEND and branch==UPSTAIRS:
 		phase = CLIMB
 		start = clock
 		pulse_time = clock
 		reach = 1.
 		memory["rhythm"] = _answer.duplicate()
+		memory["echo"] = {"first":_found.front(),"school":_found.size()==3}
 		pending.clear()
 		beats.clear()
 		chime.ring(1.)
@@ -191,8 +251,11 @@ func release(p: Vector2) -> void:
 			sound.ripple(.89)
 		_guide()
 		return
+	if energy>=.26:
+		_guide()
+		return
 	# Knock bursts end on a pause, or as soon as the third tap arrives.
-	if selected != branch:
+	if selected!=branch or (not beats.is_empty() and clock-beats.back()>=WAIT):
 		beats.clear()
 		intervals.clear()
 	selected = branch
@@ -242,7 +305,7 @@ func _respond() -> void:
 			_heard[selected] = true
 			beats.clear()
 			intervals.clear()
-			phase = SEND if answered else COMPARE
+			phase = SEND if _heard[PIPE] and answered else COMPARE
 			_guide()
 
 
@@ -253,6 +316,10 @@ func tick(dt: float) -> void:
 	if phase == DISCOVER and clock-start > 1.84:
 		phase = COMPARE
 		_guide()
+	if _last_side>=0 and clock-_last_note >= .61:
+		if beats.is_empty() and touched<0:
+			gallery.ping(clock,_last_side,.98,true,.57)
+		_last_side = -1
 	if phase == COMPARE or phase == SEND:
 		_respond()
 	if phase == CLIMB and clock-start > 4.34 and not completed:
@@ -263,9 +330,47 @@ func tick(dt: float) -> void:
 	var flight := smoothstep(0.24,4.16,clock-start) if climbing else 0.
 	var push := minf(reach,(age+.13)*.55)
 	var revealed := push * (1.0-smoothstep(2.68,6.15,age))
-	var idle := .0 if phase == WAKE else .31
-	var focus := maxf(maxf(_charge,idle),revealed)
+	var idle := .0 if phase == WAKE else .074
+	gallery.winding = smoothstep(.0,1.84,clock-gallery.discovered) if phase>=DISCOVER else .76*_charge
+	var focus := maxf(maxf(_charge*.63,idle),revealed)
+	focus = maxf(focus,.39*exp(-2.35*(clock-_last_note)))
 	if climbing:
 		focus = 1.
 	gallery.animate(clock,dt,focus,minf(1.5,age*.54),flight,phase>=COMPARE,
 		touched,_charge,clock-jump,answered)
+
+
+# The epilogue can sample this room without stepping through play. Only the
+# rising edge of a remembered beat emits audio, even across repeated frames.
+func reprise(u: float) -> Vector2:
+	var t := clampf(u,0.,1.)*2.6
+	if _replay_beats.is_empty():
+		_replay_beats.append(.17)
+		for interval: float in memory.get("rhythm",[.36,.42]):
+			_replay_beats.append(_replay_beats.back()+interval)
+		_replay_beats.append(_replay_beats.back()+EXTRA)
+		if _replay_beats.back()>2.32:
+			var ratio: float = 2.15/(_replay_beats.back()-.17)
+			for i in range(1,_replay_beats.size()):
+				_replay_beats[i] = .17+(_replay_beats[i]-.17)*ratio
+		gallery.quiet()
+		gallery.unlocked = [true,true,true]
+		if memory.get("echo",{}).get("school",false):
+			gallery.secret = -.61
+	if t<_replay_time:
+		gallery.quiet()
+		_replay_index = 0
+	while _replay_index<_replay_beats.size() and t>=_replay_beats[_replay_index]:
+		var beat := _replay_beats[_replay_index]
+		var extra := _replay_index==_replay_beats.size()-1
+		var gain := .54 if extra else 1.
+		gallery.ping(beat,UPSTAIRS,.83,true,gain)
+		if beat>_replay_time and t-beat<.16:
+			chime.hit(UPSTAIRS,true,gain)
+		_replay_index += 1
+	_replay_time = t
+	var extra_age: float = t-_replay_beats.back()
+	var light := .22+.78*smoothstep(0.,1.04,t)
+	gallery.winding = .66+.34*smoothstep(0.,.87,t)
+	gallery.animate(t,0.,light,t*.711,0.,true,-1,0.,extra_age if extra_age>=0. else 10.,extra_age>=0.)
+	return at(gallery.following)

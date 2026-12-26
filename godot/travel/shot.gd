@@ -43,7 +43,7 @@ func fit_frame(frame: Vector2) -> void:
 func sample(u: float, dt: float) -> void:
 	if from_alley:
 		first._frame(dt)
-	else:
+	elif first.get_viewport().render_target_update_mode!=SubViewport.UPDATE_DISABLED:
 		first._process(dt)
 	if to_alley:
 		last._frame(dt)

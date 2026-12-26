@@ -13,6 +13,7 @@ varying vec3 tailored;
 uniform mat3 turn;
 uniform vec4 face;
 uniform float youth;
+uniform float voice;
 varying vec3 rest;
 varying vec2 orbit;
 varying float closure;
@@ -41,6 +42,7 @@ void vertex() {
 		shift.y += smile*(.019*corner+.008*cheeks);
 		shift.z += smile*.007*cheeks;
 		shift.y -= .005*max(smile,0.)*bell(vec2(q.x/.027,(mouth+.009)/.011));
+		shift.y -= .009*voice*bell(vec2(q.x/.039,(mouth+.016)/.016));
 		VERTEX += turn*shift*(live/2.1);
 	}
 }
@@ -49,6 +51,10 @@ void fragment(){
 	vec3 color=texture(pigment,UV).rgb;
 	if(portrait){
 		if(rest.z>.026){
+			vec2 mouth = (rest.xy-vec2(-.0024,.844))*2.1;
+			mouth.y -= .074*mouth.x+.005*pow(mouth.x/.04,2.);
+			float lip_gap = bell(vec2(mouth.x/.032,(mouth.y+.002)/(.001+.004*voice)));
+			color = mix(color,vec3(.188,.044,.025),voice*lip_gap*.81);
 			float lip=orbit.y+.0041+.0033*pow(abs(orbit.x/.026),2.);
 			float blink=smoothstep(.47,.96,closure);
 			float cap=(1.-smoothstep(.020,.028,abs(orbit.x)))*(1.-smoothstep(.007,.013,abs(lip-.002)));
@@ -59,7 +65,7 @@ void fragment(){
 		}
 		float silver=1.-smoothstep(.031,.133,color.r-color.b);
 		float hair=silver*smoothstep(.824,.92,rest.y);
-		color=mix(color,color*vec3(.29,.213,.174),hair*youth*.96);
+		color=mix(color,color*vec3(.219,.153,.107),hair*youth*.99);
 		vec2 eyes = orbit-vec2(-.004,.003);
 		float gleam=exp(-dot(eyes,eyes)*144000.)*smoothstep(.04,.055,rest.z);
 		color += vec3(.33,.35,.37)*gleam*(1.-closure);

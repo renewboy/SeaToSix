@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 uniform sampler2D water : filter_linear_mipmap,repeat_enable;
 uniform vec2 air;
+uniform float landed = 1.;
 varying vec3 path;
 
 void vertex(){
@@ -23,5 +24,5 @@ void fragment() {
 	sea+=vec3(.741,.74,.63)*glint;
 	sea=mix(sea,vec3(.986,.98,.866),.65*line);
 	ALBEDO=sea;
-	ALPHA=(.62*wet+.22*line)*smoothstep(-.032,.061,p.y)*(1.-.44*air.y);
+	ALPHA=landed*(.62*wet+.22*line)*smoothstep(-.032,.061,p.y)*(1.-.44*air.y);
 }
