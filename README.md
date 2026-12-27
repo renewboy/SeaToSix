@@ -61,7 +61,7 @@ python3 tools/serve_web.py
 
 宣传片与六段楼层预览均为 1920 × 1080、30 帧/秒。构建时优先取 `export/trailer/把海送上六楼-宣传片-v8-1080p.mp4` 原片，缺少母版时取 `site/media/summer.mp4`。放映室和片尾入口共用影片地址，构建时按实际影片的修改时间更新缓存标识。
 
-放映室中的视频入口由 `site/index.html` 的 `bilibili-video` 控制。填入宣传片的哔哩哔哩视频网址即可启用。制作簿的「详情」分别列出游戏、宣传片、网站与片名的统计。
+首页「在bilibili观看」的链接由 `site/index.html` 的 `bilibili-video` 控制。填入宣传片的哔哩哔哩视频网址即可启用。制作簿的「详情」分别列出游戏、宣传片、网站与片名的统计。
 
 游戏里的小鱼由 `ui/minnow.gdshader` 按像素绘制。运行 `"$GODOT" --path godot --audio-driver Dummy --script "$PWD/tools/atelier/cursors.gd"`，可以从游戏导出网站同款的普通、悬停和按压指针。
 
