@@ -6,6 +6,9 @@ uniform float influence : hint_range(0,2) = 1.0;
 uniform float mist : hint_range(0,1) = 1.0;
 // Position and strength of the character's local skin scattering.
 uniform vec4 skin_scatter = vec4(0.);
+// Small mounted reliefs have their own soft contact on the backing.
+uniform vec3 relief_center;
+uniform vec3 relief_extent;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -62,6 +65,10 @@ void fragment() {
 		}
 		vec3 world = (INV_VIEW_MATRIX * vec4(p,1.)).xyz;
 		float shade = influence;
+		if (relief_extent.x>0.) {
+			vec3 q = abs(world-relief_center)/relief_extent;
+			shade *= smoothstep(.94,1.04,max(max(q.x,q.y),q.z));
+		}
 		if (skin_scatter.w > 0.) {
 			vec3 offset = world-skin_scatter.xyz;
 			float skin = 1.-smoothstep(.010,.026,dot(offset,offset));

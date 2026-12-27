@@ -195,6 +195,8 @@ func fit(logical: Vector2) -> void:
 	var max_side := 1900. if Kit.portable() else 2730.
 	density = minf(density,max_side/maxf(frame.x,frame.y))
 	size = Vector2i((frame*density).round())
+	# The needle, pins and wooden ring are geometry in this separate view.
+	msaa_3d = MSAA_2X if Kit.portable() or size.x>2048 else MSAA_4X
 	lens.size = frame.y*.001
 	carrier.scale = Vector3(frame.x*.001,frame.y*.001,1.)
 	board.set_shader_parameter("extent",frame)
@@ -203,6 +205,9 @@ func fit(logical: Vector2) -> void:
 func stop() -> void:
 	for v in [main,detail,self]:
 		v.render_target_update_mode = UPDATE_DISABLED
+	# Release the multisample buffers before a floor or transition loads.
+	size = Vector2i(16,9)
+	msaa_3d = MSAA_DISABLED
 
 
 func display(earned: Dictionary, ids: Array, labels: Array, focus: int, sample_id: int, turn: bool) -> void:

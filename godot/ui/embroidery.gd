@@ -80,8 +80,8 @@ func present(earned: Dictionary, visited: Dictionary, first: int, margin: Vector
 		_stage = Workshop.new()
 		add_child(_stage)
 		_stage.build()
-	fit(margin)
 	show()
+	fit(margin)
 	set_process(true)
 	_flip(first)
 	_stage.tick(.0,_cursor)
@@ -101,7 +101,7 @@ func update_book(earned: Dictionary, visited: Dictionary) -> void:
 func fit(margin: Vector2) -> void:
 	_margin = margin
 	position = margin
-	if _stage!=null:
+	if _stage!=null and visible:
 		_stage.fit(Vector2(1600,900)+margin*2.)
 	queue_redraw()
 

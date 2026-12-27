@@ -27,6 +27,8 @@ func _inspect(full: bool) -> void:
 	var album := book.sampler
 	_tap(book.screen.BOOK.get_center())
 	check(album.visible,"Book hidden")
+	var stage := album._stage
+	check(stage.size.x>16 and stage.msaa_3d!=Viewport.MSAA_DISABLED,"Missing antialiased workshop on open")
 	_tap(album.tab_point(7))
 	await _capture("memories")
 	_tap(album.EXTRA_TAB.get_center())
@@ -47,6 +49,7 @@ func _inspect(full: bool) -> void:
 	await _capture("stitches")
 	_tap(album.EXIT)
 	check(not album.visible and not book.screen.menu,"Leisure page did not close")
+	check(stage.size==Vector2i(16,9) and stage.msaa_3d==Viewport.MSAA_DISABLED,"Closed album kept its multisample buffers")
 
 
 func _outdoors() -> void:

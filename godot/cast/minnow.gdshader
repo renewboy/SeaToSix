@@ -55,43 +55,73 @@ void vertex() {
 	NORMAL = n;
 }
 
+// Gloss is painted in the fish's own coordinates. Only its reflection rolls
+// with the swimmer, so the silver flank stays continuous through a turn.
 void fragment() {
 	float s = rest.x;
 	float y = rest.y;
 	vec3 n = normalize(NORMAL);
-	if (n.z < 0.0) { n = -n; }
+	if (n.z < 0.) n = -n;
 	bool little = ordinal == 2;
-	vec3 ink = little ? vec3(.63, .074, .041) : vec3(.017,.124,.238);
-	vec3 blue = little ? vec3(.967,.279,.09) : vec3(.033,.352,.579);
-	vec3 silver = little ? vec3(1.,.753,.335) : vec3(.555,.817,.881);
-	vec3 cream = vec3(1.,.991,.855);
+	vec3 ink = little ? vec3(.586,.073,.049) : vec3(.027,.139,.263);
+	vec3 blue = little ? vec3(.954,.295,.112) : vec3(.058,.387,.624);
+	vec3 silver = little ? vec3(1.,.731,.384) : vec3(.556,.818,.882);
+	vec3 gleam = little ? vec3(1.,.916,.668) : vec3(.789,.981,.989);
+	vec3 cream = vec3(1.,.981,.858);
 	vec3 col;
 	if (fin == 0.) {
-		float belly = 1. - smoothstep(-.57, .37, n.y);
-		float scales = sin(y * 2.03) * sin(.92 * s + .81 * cos(y * .98));
-		col = mix(ink, blue, smoothstep(.29, .64, n.y));
-		col = mix(col, silver, .84 * belly);
-		col = mix(col, ink, .54 * smoothstep(.42, .95, -n.y));
-		col += scales * .079 * smoothstep(13., 26., s);
-		float stripe = y - 1.6 + .0019 * (s - 37.) * (s - 37.);
-		col = mix(col, cream, (.66 + .34 * shimmer) * bell(stripe * .45) * smoothstep(9., 23., s));
-		col += cream * .46 * bell((n.y - .78) * 6.0);
-		float gill = s - 18.5 + .061 * y * y;
-		col = mix(col, ink, .68 * bell(gill * .84) * bell(y * .12));
-		col += cream * .37 * bell((gill + 2.2) * .85) * bell(y * .14);
-		col = mix(col, ink, .77 * (1. - smoothstep(.05, .53, n.z)));
-		col *= 1.0 - .73 * bell((y + 1.55 - .3 * s) * .91) * (1. - smoothstep(3., 9., s));
-		vec2 eye = vec2(10.1 - s, y - 1.5);
-		col = mix(col, vec3(1., .863, .527), 1. - smoothstep(3.74, 4.6, length(eye)));
-		col = mix(col, vec3(.012,.047,.08), 1. - smoothstep(2.94, 3.38, length(eye)));
-		col += cream * bell(length(eye - vec2(1., 1.1)) * .81);
+		float face = 1. - smoothstep(10.,24.,s);
+		float body = smoothstep(12.,27.,s)*(1.-smoothstep(59.,84.,s));
+		float rim = 1.-smoothstep(.06,.62,n.z);
+		// The dorsal blue gives way to pale nacre, then cooler reflected
+		// light from below. The lateral stripe tapers into the tail stock.
+		float side = n.y;
+		float line = y-1.45+.00155*(s-36.)*(s-36.);
+		float band = line/(1.17+1.12*body);
+		col = mix(ink,blue,.19+.81*smoothstep(.26,.87,side));
+		col = mix(col,silver,.95*(1.-smoothstep(-.32,.36,side)));
+		col = mix(col,blue,.49*smoothstep(.39,.95,-side));
+		col = mix(col,gleam,.31*bell((side+.39)*3.9)*body);
+		col = mix(col,cream,(.69+.18*shimmer)*bell(band)*smoothstep(13.,26.,s));
+		col += gleam*.19*bell((band-.58)*3.)*body;
+		float pearl = bell((s-32.-11.*shimmer)*.048);
+		col += vec3(.13,.108,.07)*pearl*bell((side+.52)*6.);
+		col = mix(col,blue,.56*smoothstep(65.,81.,s));
+		float crown = side-.70-.085*shimmer;
+		col += gleam*(.27*bell(5.3*crown)+.24*bell(17.*crown))*(.52+.48*body);
+		col = mix(col,ink,.68*rim);
+		// Curved gill cover and a narrow line of light under the chin.
+		float gill = s-18.8+.051*y*y;
+		col = mix(col,ink,.53*bell(gill*.74)*bell(y*.119));
+		col += gleam*.26*bell((gill+1.9)*.68)*bell(y*.13);
+		col += cream*.17*bell((side+.7)*9.)*face;
+		float mouth = y-.28+.36*s-.069*s*s;
+		col = mix(col,ink,.93*bell(mouth*2.24)*(1.-smoothstep(4.,6.6,s)));
+		// A recessed gold iris, dark glass and two soft window highlights.
+		vec2 eye = vec2(10.1-s,y-1.5);
+		float radius = length(eye);
+		float aa = clamp(.62*fwidth(radius),.085,.82);
+		vec3 gold = mix(vec3(.85,.51,.19),vec3(1.,.912,.616),smoothstep(1.7,4.1,abs(eye.y-.84)));
+		gold += .17*bell((radius-3.82)*4.);
+		col = mix(col,ink,.68*(1.-smoothstep(4.03,4.78,radius)));
+		col = mix(col,gold,1.-smoothstep(4.04-aa,4.04+aa,radius));
+		vec3 glass = vec3(.018,.042,.084)+vec3(.03,.108,.144)*smoothstep(.55,3.,-eye.y);
+		glass += vec3(.088,.155,.177)*bell(length(eye-vec2(.55,1.48))*.65);
+		glass += vec3(.07,.18,.21)*bell((radius-2.63)*4.)*smoothstep(.7,2.7,-eye.y);
+		col = mix(col,glass,1.-smoothstep(3.22-aa,3.22+aa,radius));
+		float glint = length(eye-vec2(1.,1.20));
+		col = mix(col,cream,.97*(1.-smoothstep(.35,.92+aa,glint)));
+		col += gleam*.68*bell(length(eye-vec2(-.48,1.84))*2.95);
 	} else {
+		// A single curved fold across the web, without a repeating sawtooth.
 		float r = UV.x;
-		float rays = fract(UV.y * 4.3);
-		col = mix(ink, blue, .44 + .43 * r);
-		col += .21 * (1. - rays) * smoothstep(.1, .4, r);
-		if (little) { col *= vec3(1.18, .67, .65); }
-		col = mix(col, ink, .76 * smoothstep(.73, .99, UV.y));
+		float chord = UV.y;
+		float sheen = bell((chord-.34-.15*r)*3.4);
+		col = mix(ink,blue,.31+.62*r);
+		col = mix(col,gleam,(.09+.22*r)*sheen);
+		col += gleam*.15*bell((chord-.086)*17.)*smoothstep(.08,.59,r);
+		col = mix(col,ink,.57*smoothstep(.54,1.,chord));
+		if (little) col *= vec3(1.055,.81,.74);
 	}
-	ALBEDO = OUTPUT_IS_SRGB ? col : pow(max(col, vec3(0.0)),vec3(2.2));
+	ALBEDO = OUTPUT_IS_SRGB ? col : pow(max(col,vec3(0.)),vec3(2.2));
 }

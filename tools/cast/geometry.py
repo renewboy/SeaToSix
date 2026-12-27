@@ -342,11 +342,15 @@ def humpback():
 
 def minnow():
     mesh = Mesh()
-    r = np.r_[np.linspace(0, 4, 7), np.linspace(5, 81, 40)][:, None]
-    a = np.linspace(-pi, pi, 25)[None, :]
+    # Concentrate rings at the lips, cheek and tail stock. The same mesh
+    # appears in a shoal at street scale and in the framed close-up.
+    r = np.r_[np.linspace(0, 4, 9), np.linspace(5, 17, 13),
+              np.linspace(18.5, 75, 34), np.linspace(76, 81, 8)][:, None]
+    a = np.linspace(-pi, pi, 37)[None, :]
     top, bot, w = curve(
         [
-            (0, 1, 0.93, 0.1),
+            (0, 0.46, 0.42, 0.04),
+            (0.35, 1.30, -0.66, 0.81),
             (1, 2, -1.8, 1.3),
             (6, 5.5, -5.4, 3.2),
             (12, 8.8, -8.1, 4.8),
@@ -364,8 +368,8 @@ def minnow():
     y = (top + bot) * 0.5 + np.cos(a) * h
     z = w * np.sin(a)
     mesh.loft(r, y, z, r, a, 0, 0)
-    r = np.linspace(0, 1, 23)[:, None]
-    a = np.linspace(-pi, pi, 11)[None, :]
+    r = np.linspace(0, 1, 27)[:, None]
+    a = np.linspace(-pi, pi, 13)[None, :]
     chord = 0.5 + 0.5 * np.cos(a)
     for side in [-1, 1]:
         lead, trail, y, w = curve(

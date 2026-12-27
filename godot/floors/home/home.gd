@@ -390,20 +390,34 @@ func _cabinet() -> void:
 	block(room,frame,Vector3(.433,.326,.046),WALNUT)
 	block(room,frame+Z*.029,Vector3(.374,.275,.018),ECRU)
 	block(room,frame+Z*.041,Vector3(.33,.225,.009),Color("73a3ac"))
-	album.size = Vector2i(768,512)
+	album.size_2d_override = Vector2i(768,512)
+	album.size_2d_override_stretch = true
+	album.size = album.size_2d_override*2
 	album.disable_3d = true
 	album.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(album)
 	album.add_child(card)
 	var watercolor := StandardMaterial3D.new()
 	watercolor.albedo_texture = album.get_texture()
+	watercolor.albedo_color = Color("dbebef")
 	watercolor.roughness = .88
 	var plate := QuadMesh.new()
 	plate.size = Vector2(.329,.223)
 	piece(room,plate,PRINT,watercolor)
+	# In a macro shot the room's screen-space occlusion samples are
+	# individually visible. Keep the penumbra attached to each relief.
+	contact.set_shader_parameter("relief_center",room.global_position+PRINT)
+	contact.set_shader_parameter("relief_extent",Vector3(plate.size.x*.5,plate.size.y*.5,.036))
+	var shade := ShaderMaterial.new()
+	shade.shader = preload("res://floors/home/relief.gdshader")
+	shade.set_shader_parameter("paper_z",room.global_position.z+PRINT.z)
+	var footprint := QuadMesh.new()
+	footprint.size = Vector2(126.,57.)
 	for i in 3:
 		var fish := swimmer(i,.116 if i<2 else .08)
-		fish.position = frame+Vector3(.016+.074*sin(i*4.3),.066-i*.066,.06)
+		fish.position = frame+Vector3(.048+.074*sin(i*4.3),.066-i*.066,.06)
+		var shadow := piece(fish,footprint,Vector3(-47.,-2.4,0.),shade)
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _bedside() -> void:

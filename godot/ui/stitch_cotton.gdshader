@@ -16,8 +16,6 @@ uniform bool framed;
 uniform float stitched = 1.;
 
 varying vec3 object_position;
-varying vec2 cotton_uv;
-varying float height;
 
 // A stretched, pinned sheet. Zero displacement at each of the four
 // anchor points, increasing travel towards the centres of the free hems.
@@ -34,10 +32,12 @@ vec3 surface(vec2 uv) {
 	float creases = 1.55*sin(39.*x+10.*y+.8*sin(y*8.+t*.39)+.9*t);
 	float side = 4.3*cos(19.*y+2.15*x+t*.79)+3.2*sin(31.*y-4.*x-t*.71);
 	float tension = exp(-4.1*edge.x)+exp(-5.7*edge.y);
-	float corner = 3.2*cos(29.*atan(edge.y+.002,edge.x+.002))*exp(-11.*length(edge));
+	vec2 pin = max(edge,vec2(0.))+.002;
+	float corner = 3.2*cos(29.*atan(pin.y,pin.x))*exp(-11.*length(edge));
 	float d = length((uv-touch)*extent);
 	float ripple = -12.*tug*exp(-d*.013)*cos(.047*d-elapsed*10.);
-	ripple += 6.5*exp(-pow((d-320.*elapsed)*.028,2.))*tug;
+	float front = (d-320.*elapsed)*.028;
+	ripple += 6.5*exp(-front*front)*tug;
 	// The crest of a turn carries the page horizontally. Ease it out at
 	// the top seam and at either end of the turnover.
 	float sweep = x-1.34*turn+.17;
@@ -58,16 +58,20 @@ void vertex(){
 		p.z += (1.-smoothstep(.24,.50,d))*(1.8*cos(13.*UV.y+clock*.69+6.*UV.x)-tug*5.);
 		VERTEX = p*.001;
 	} else {
+		// Extend only the outer row past the hem. The true boundary is
+		// UV 0..1, so even its outside half-pixels can receive coverage.
+		UV += (step(vec2(.999),UV)-step(UV,vec2(.001)))*2.5/extent;
 		VERTEX = surface(UV);
+		vec2 step_uv = 1./extent;
+		vec3 across = surface(UV+vec2(step_uv.x,0.))-VERTEX;
+		vec3 down = surface(UV+vec2(0.,step_uv.y))-VERTEX;
+		NORMAL = normalize(cross(down,across));
 	}
-	height = VERTEX.z*1000.;
 	object_position = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-	cotton_uv = (UV-.5)*extent;
 }
 
 void fragment(){
-	if(framed && length(UV-.5)>.5) discard;
-	vec2 p = cotton_uv;
+	vec2 p = (UV-.5)*extent;
 	vec2 uv = p*.00267;
 	float fiber = texture(linen,uv).r;
 	vec2 nap = texture(grain,uv).xy-.5;
@@ -75,9 +79,7 @@ void fragment(){
 	vec2 wave = sin(thread*2.23);
 	vec2 thread_width = fwidth(thread);
 	float woven = (wave.x*.037+wave.y*.043+wave.x*wave.y*.039)*(1.-smoothstep(1.,1.8,max(thread_width.x,thread_width.y)));
-	vec3 n = normalize(cross(dFdx(object_position),dFdy(object_position)));
-	if(n.z<0.) n=-n;
-	n = normalize(n+vec3(nap*.154,0.));
+	vec3 n = normalize(NORMAL+vec3(nap*.154,0.));
 	vec3 light = normalize(vec3(-.61,.54,.97));
 	float direct = dot(n,light);
 	float softness = clamp(.52+.59*direct,.31,1.2);
@@ -85,7 +87,11 @@ void fragment(){
 	cloth *= clamp(1.+.27*(fiber-.5)+woven,.67,1.18);
 	vec2 hem = min(UV,1.-UV)*extent;
 	float edge = min(hem.x,hem.y);
+	vec2 distance_px = hem/max(fwidth(p),vec2(.001));
+	float coverage = min(distance_px.x,distance_px.y);
 	if(framed) {
+		float radius = length(p);
+		coverage = (.5*extent.x-radius)/max(fwidth(radius),.001);
 		cloth *= mix(.68,1.,1.-smoothstep(.418,.503,length(UV-.5)));
 	} else {
 		float rib = abs(edge-11.3);
@@ -129,6 +135,7 @@ void fragment(){
 	}
 	// Narrow folds remain cool, with late sunlight grazing the high points.
 	float sun = smoothstep(-.21,.44,object_position.x*.29+object_position.y*.62+.094*sin(clock*.47));
-	float shade = 1.-.055*sun+.02*clamp(height*.06,0.,1.);
+	float shade = 1.-.055*sun+.02*clamp(object_position.z*60.,0.,1.);
 	ALBEDO = color*softness*shade*mix(vec3(1.,.975,.918),vec3(.932,.983,1.),sun);
+	ALPHA = smoothstep(-.91,.91,coverage);
 }
