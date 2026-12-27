@@ -214,6 +214,7 @@ func _bedroom() -> void:
 func run() -> void:
 	book = Journey.new()
 	book.collection = SessionAlbum.new()
+	book.collection.visit(6)
 	sample = book.collection.extras
 	root.add_child(book)
 	book.set_process(false)

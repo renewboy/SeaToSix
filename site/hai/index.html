@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#faf0da">
+<title>海 · 晾衣巷 | 把海送上六楼</title>
+<link rel="icon" href="../sea.svg">
+<link rel="stylesheet" href="./letter.css?v=5">
+<script type="module" src="./letter.js?v=8"></script>
+</head>
+<body>
+<header>
+ <a href="../" class="back" aria-label="回到街口"><svg viewBox="0 0 26 26"><path d="M23 13H3m8-8-8 8 8 8"/></svg><span>回到街口</span></a>
+ <nav aria-label="把海送上六楼 · 选择一个字"></nav>
+ <div class="tools">
+ <button id="effects" aria-label="关闭动作音效" aria-pressed="true">
+  <svg viewBox="0 0 26 26"><path d="M3 10h4l6-5v16l-6-5H3z"/><path class="on" d="M16.8 8.8a6 6 0 0 1 0 8.4M20 5.4a10 10 0 0 1 0 15.2"/><path class="off" d="m17 10 6 6m0-6-6 6"/></svg>
+  <span>音效</span>
+ </button>
+ <button id="reset" aria-label="复位"><svg viewBox="0 0 26 26"><path d="M4 4v7h7M4 11a9 9 0 1 1 1 7"/></svg><span>复位</span></button>
+ </div>
+</header>
+<main>
+ <div id="frame">
+  <canvas aria-label="海字立体模型，拖动空白处旋转，双指或滚轮缩放" tabindex="0"></canvas>
+  <img hidden alt="海字立体模型的正面" id="still">
+  <p id="loading" role="status">正在拼起笔画</p>
+ </div>
+ <section>
+  <div class="chapter">二楼 <span></span> 晾衣巷</div>
+  <h1>一方手帕，<br>一头蓝鲸。</h1>
+  <div class="actions">
+   <button id="pieces" aria-pressed="false">
+    <svg viewBox="0 0 32 32"><path d="m16 3 13 7-13 7-13-7zM3 16l13 7 13-7M3 22l13 7 13-7"/></svg>
+    <span>拆开看</span>
+   </button>
+   <button id="turn" aria-pressed="false">
+    <svg viewBox="0 0 32 32"><path d="M22 8c5 2 8 5 8 8s-4 7-14 7S2 20 2 16c0-2 1-4 4-6m9 8 5 5-5 5"/><path d="m8 6 5 1-1 5"/></svg>
+    <span>转一圈</span>
+   </button>
+  </div>
+  <div id="parts" aria-label="试试每个部件">
+  </div>
+ </section>
+</main>
+<footer><span id="clue" aria-live="polite">拖动空白处转动字身 · 双指或滚轮缩放</span></footer>
+</body>
+</html>

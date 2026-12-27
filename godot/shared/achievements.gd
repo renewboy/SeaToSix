@@ -21,6 +21,7 @@ const HINTS := [
 const GROUPS := [[],[0,1,2,3],[4,5,6,7],[8,9,10,11],[12,13],[14,15],[16,17],[18,19,20,21]]
 const REWARDS := ["","整条街都起风了","鲸落满巷","一桌子的海","楼道音乐会","2006 年的夏天","再玩一会儿","外婆的夏天"]
 var earned: Dictionary = {}
+## Each floor is marked when its entrance opens, before the camera moves.
 var visited: Dictionary = {}
 var unread: Dictionary = {}
 var extras := preload("res://shared/exploration.gd").new()
@@ -132,6 +133,19 @@ func visit(floor_no: int) -> void:
 		_save()
 
 
+func highest_floor() -> int:
+	if earned.size()==COUNT:
+		return 6
+	for floor_no in range(6,1,-1):
+		if visited.has(floor_no):
+			return floor_no
+	return 1
+
+
+func can_enter(page: int) -> bool:
+	return page>=1 and page<=highest_floor()
+
+
 func unlock(id: int) -> void:
 	if id<0 or id>=COUNT or earned.has(id):
 		return
@@ -161,7 +175,7 @@ func total(page: int) -> int:
 func available(page: int) -> bool:
 	if page==7:
 		return earned.size()==COUNT
-	return page>=1 and page<7 and total(page)==GROUPS[page].size()
+	return can_enter(page) and total(page)==GROUPS[page].size()
 
 
 func opened(page: int) -> void:

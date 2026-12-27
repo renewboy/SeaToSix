@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="bilibili-profile" content="">
+  <meta name="theme-color" content="#fcf5e7">
+  <title>把海送上六楼 · 一个可以玩的夏天</title>
+  <meta name="description" content="外婆说，六楼听不见海。用一根手指，把一朵浪送到她手里。在线游玩《把海送上六楼》，看宣传片，翻阅创作手记，听海边老楼的夏天。">
+  <link rel="icon" href="./sea.svg">
+  <link rel="preload" href="./media/map.webp" as="image">
+  <link rel="preload" href="./media/linen.webp" as="image" media="(min-width:721px) and (min-aspect-ratio: 4/5)">
+  <link rel="preload" href="./media/portrait.webp" as="image" media="(max-width:720px), (max-aspect-ratio: 4/5)">
+  <link rel="stylesheet" href="./summer.css">
+  <link rel="stylesheet" href="./atelier/atelier.css">
+  <script src="./progress.js"></script>
+  <script type="module" src="./summer.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="fish" viewBox="0 0 80 40">
+   <path fill="currentColor" stroke="none" d="M19 19Q5 16 2 8Q7 21 2 31Q10 27 19 23Q24 31 34 33L28 38Q44 38 46 33Q64 33 78 19Q68 8 51 7L32 2L35 8Q26 10 19 19Z"/>
+   <g fill="none" stroke="var(--paper)" stroke-width="1.5"><path d="M55 9Q46 21 58 31M16 20L6 14M15 22L6 27M28 19L36 14M28 23L37 28M37 20L45 15M37 23L45 27"/></g>
+   <circle fill="var(--paper)" cx="65" cy="17" r="2.5"/>
+  </symbol>
+  <symbol id="waves" viewBox="0 0 64 48">
+    <path d="M4 33q7-8 14 0t14 0 14 0 14 0M11 41q6-7 13 0t13 0 13 0M16 26a16 16 0 0 1 31 0M6 23l4 1M11 12l4 3M20 5l2 4M32 2v5M44 5l-2 4M53 12l-4 3M58 23l-4 1" stroke-width="2.4"/>
+  </symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-6 6M10 20H4v-6m0 6 6-6"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.9"/><circle cx="6" cy="12" r="2.9"/><circle cx="18" cy="19" r="2.9"/><path d="m8.5 10.5 7-4m-7 7 7 4"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.8 19 12 7 19.2Z" fill="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="wind" viewBox="0 0 36 36"><path d="M3 12h16a5 5 0 1 0-5-5M1 18h28a4 4 0 1 0-4-4M6 24h13a4.7 4.7 0 1 1-4.7 5"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></symbol>
+  <symbol id="flip" viewBox="0 0 24 24"><path d="M12 2v20M4.4 9 4 4.5 8 6m-4-1C1 9 1 17 7.5 19m12-4 .5 4.5-4-1.4m4 1.4c3-5 3-12-3.5-14"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5.5" y="10" width="13" height="11" rx="2.2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v1.8"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8"/></symbol>
+  <symbol id="loop" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .2 5"/></symbol>
+ </defs>
+</svg>
+<header id="bar">
+ <a class="emblem" href="#home" aria-label="把海送上六楼，回到巷口"><svg><use href="#waves"/></svg></a>
+ <nav id="links" aria-label="网站目录">
+  <button data-map>六层楼</button>
+  <a href="#cinema">放映室</a>
+  <a href="#journal">创作手记</a>
+  <a href="#atelier">幕后工作室</a>
+  <a href="#stats">制作簿</a>
+  <a href="#listening">声音档案馆</a>
+ </nav>
+ <div class="tools">
+  <button data-sound aria-pressed="false" aria-label="开启海风声" title="开启海风声"><svg><use href="#bell"/></svg></button>
+  <button id="share-page" aria-label="分享游戏"><svg><use href="#share"/></svg><span>分享</span></button>
+  <button id="hamburger" aria-label="打开目录" aria-expanded="false" aria-controls="links"><i></i><i></i></button>
+ </div>
+</header>
+<main>
+ <section id="home" aria-label="把海送上六楼">
+  <div class="intro">
+   <div class="title-block">
+    <div class="shoal" aria-hidden="true">
+     <svg viewBox="0 0 224 52" class="shoal-art">
+      <path d="M1 42q19-9 39-3M74 9q7-3 18-3M60 21q16-7 27-6M118 42q12-7 32-7" stroke-width="1" stroke-dasharray="4 4"/>
+      <use href="#fish" x="40" y="24" width="38" height="19" class="little"/>
+      <use href="#fish" x="95" y="0" width="53" height="27"/>
+      <use href="#fish" x="159" y="14" width="54" height="28"/>
+      <circle cx="211" cy="11" r="2"/><circle cx="219" cy="4" r="1"/>
+     </svg>
+    </div>
+    <h1 aria-label="把海送上六楼"><img src="title/sign.webp?v=apricot" alt="把海送上六楼" width="2500" height="660"><canvas aria-hidden="true"></canvas>
+     <span class="glyphs">
+      <a href="./hai/?letter=ba" aria-label="拆开把字，掀雨篷"></a>
+      <a href="./hai/?letter=hai" aria-label="拆开海字，逗蓝鲸"></a>
+      <a href="./hai/?letter=song" aria-label="拆开送字，扬起帆"></a>
+      <a href="./hai/?letter=shang" aria-label="拆开上字，敲扶手"></a>
+      <a href="./hai/?letter=liu" aria-label="拆开六字，开百叶窗"></a>
+      <a href="./hai/?letter=lou" aria-label="拆开楼字，牵红线"></a>
+     </span>
+    </h1>
+    <p class="quote">外婆说，六楼听不见海。<br>「那我给你带上去。」</p>
+    <div class="starts">
+     <button class="begin" data-launch><span class="wind"><svg><use href="#wind"/></svg></span><b>开始游戏</b></button>
+     <button class="trailer" data-film="0"><svg><use href="#play"/></svg>观看宣传片 <small>01:33</small></button>
+    </div>
+    <button class="post-open" hidden>收下我的明信片</button>
+   </div>
+   <div class="cloth-column">
+    <div class="cloth">
+    <button id="handkerchief" aria-label="展开刺绣手帕，探索六层楼">
+     <img id="front-art" src="./media/map.webp" width="1402" height="1122" alt="一头蓝鲸游过晾衣巷，海边的六层楼绣在一块白手帕上" fetchpriority="high">
+     <canvas id="silk" aria-hidden="true"></canvas>
+    </button>
+    <div class="knots" hidden aria-label="手帕上的五个线头"></div>
+    </div>
+    <div class="cloth-actions">
+     <button id="unfold" data-map><svg><use href="#open"/></svg>展开手帕</button>
+     <button id="reverse"><svg><use href="#flip"/></svg><span>翻到背面</span></button>
+    </div>
+   </div>
+  </div>
+  <a class="scroll" href="#cinema" aria-label="往下看，阳台放映室"><svg viewBox="0 0 36 24"><path d="m6 4 12 10L30 4M12 14l6 5 6-5"/></svg></a>
+ </section>
+
+ <section id="cinema" class="paper">
+  <div class="content cinema-layout">
+   <div class="film-text">
+    <div class="kicker"><svg><use href="#waves"/></svg> 放映室</div>
+    <h2>今晚，<br>在阳台看海。</h2>
+    <p>一朵浪留在了杂货铺的卷闸门上。<br>你伸手一提，整条街都起了风。</p>
+    <div class="film-actions">
+     <button class="thread-link" data-film="0"><svg><use href="#play"/></svg>播放宣传片 <small>01:33</small></button>
+     <a class="bilibili" aria-disabled="true" target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 32 27" aria-hidden="true"><rect x="2.5" y="6.5" width="27" height="18.2" rx="5"/><path d="M9 1.5l5 5m9-5-5 5M10 14.2l1 4m11-4-1 4" stroke-width="2.5"/></svg>
+      作者的 B 站<small>待开放</small>
+     </a>
+    </div>
+   </div>
+   <button class="projection" data-film="0" aria-label="播放《把海送上六楼》宣传片，1 分 33 秒">
+    <img src="media/3.webp" loading="lazy" alt="金色落日下的一艘小帆船">
+    <i></i><i></i>
+    <span class="play-circle"><svg><use href="#play"/></svg></span>
+   </button>
+  </div>
+  <div class="content reels" aria-label="从片段开始看"></div>
+ </section>
+
+ <section id="journal" class="paper">
+  <div class="content">
+   <div class="section-head">
+    <div><div class="kicker">创作手记</div><h2>从一朵浪开始</h2></div>
+    <div class="turned" aria-hidden="true"><img loading="lazy" src="media/back.webp" alt=""></div>
+   </div>
+   <nav class="notes" aria-label="手记篇目"></nav>
+   <article class="entry">
+    <div class="record" id="keepsake"></div>
+    <div class="prose" id="writing" aria-live="polite"></div>
+   </article>
+   <div class="leaf"><button id="prev-note"><svg><use href="#back"/></svg>上一篇</button><span></span><button id="next-note">下一篇<svg><use href="#next"/></svg></button></div>
+  </div>
+ </section>
+ <section id="atelier" aria-label="幕后工作室"></section>
+ <section class="production" id="stats" aria-labelledby="production-title">
+  <div class="content">
+   <h2 id="production-title">制作簿 <span>游戏、宣传片与主题网站</span></h2>
+   <dl class="figures">
+    <div><dt>制作时间跨度</dt><dd>28<small>h</small> 51<small>m</small></dd></div>
+    <div><dt>有产出的子代理</dt><dd>35</dd></div>
+    <div><dt>模型响应次数</dt><dd>7,675</dd></div>
+    <div><dt>Token 总量（含缓存）</dt><dd>25.08<small class="unit">亿</small></dd></div>
+   </dl>
+   <details>
+    <summary>详情 <svg viewBox="0 0 16 12" aria-hidden="true"><path d="m2 3 6 6 6-6"/></svg></summary>
+    <div class="ledger">
+     <table>
+      <thead><tr><th scope="col">制作内容</th><th scope="col">模型响应</th><th scope="col">Token（含缓存）</th></tr></thead>
+      <tbody>
+       <tr><th scope="row">游戏</th><td>6,332</td><td>2,153,143,156</td></tr>
+       <tr><th scope="row">宣传片</th><td>197</td><td>49,982,050</td></tr>
+       <tr><th scope="row">网站与片名</th><td>1,146</td><td>304,592,713</td></tr>
+      </tbody>
+      <tfoot><tr><th scope="row">合计</th><td>7,675</td><td>2,507,717,919</td></tr></tfoot>
+     </table>
+     <div>
+      <p>从 12 月 26 日 21:20 第一次构思，到 12 月 28 日 02:11 网站与片名制作统计时，共跨过 28 小时 51 分钟。包含等待和间歇，并行制作的时间只计一次。</p>
+      <p>统计来自 Codex 的制作记录。每次产生新增用量的模型响应计一次。网站一项包含主题页、游戏菜单、立体字和片尾合成。共约 24.86 亿 Token 为缓存命中的输入，模型输出约 308 万 Token。</p>
+     </div>
+    </div>
+    <p class="making-aside">晾衣巷里，44 只衣夹夹住了 22 件衣服。为了让外婆抻床单时手指始终捏住布角，制作中检查了 3,840 组姿态。宣传片在游戏场景里重新架起摄影机，90 秒有 2,700 帧。</p>
+   </details>
+  </div>
+ </section>
+
+ <section id="listening">
+  <div class="content listen-layout">
+   <div>
+    <div class="kicker">声音档案馆</div>
+    <h2>楼上有人吗？</h2>
+    <p>点一扇窗，听一听，<br>天黑以后谁还醒着。</p>
+    <button id="knock"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 5a8 8 0 0 0 0 14m8-14a8 8 0 0 1 0 14 M5 2Q-4 12 5 22 M19 2q9 10 0 20"/></svg>敲敲四楼的扶手</button>
+   </div>
+   <div id="windows" role="group" aria-label="点亮楼里的窗">
+    <img src="media/house.webp" alt="六层楼入夜了" width="724" height="1206" loading="lazy">
+   </div>
+   <div class="jukebox">
+    <div class="sides">
+     <button data-side="0" aria-pressed="true">楼里的声音</button>
+     <button data-side="1" aria-pressed="false">游戏原声</button>
+     <button data-sound aria-label="开启声音" aria-pressed="false"><svg><use href="#bell"/></svg></button>
+    </div>
+    <div class="tracks"></div>
+   </div>
+  </div>
+  <div id="bay">
+   <button class="spark" aria-label="跟着红鱼回到巷口"></button>
+   <div class="again"><button class="begin" data-launch><svg><use href="#wind"/></svg><b>开始游戏</b></button><button data-map>六层楼 <svg><use href="#open"/></svg></button></div>
+  </div>
+  <footer class="content">
+   <a href="#home"><img src="title/sign.webp?v=apricot" alt="把海送上六楼"></a>
+   <button id="show-credits">制作与致谢</button>
+   <a href="#home">回到巷口 ↑</a>
+  </footer>
+ </section>
+</main>
+<dialog id="map" aria-label="手帕里的六层楼">
+ <button class="exit icon" aria-label="收起手帕" data-close><svg><use href="#close"/></svg></button>
+ <div class="map-board">
+  <div class="map-art">
+   <img src="media/map.webp" alt="绣在手帕上的六层楼">
+   <canvas id="stitched-route" width="1636" height="1308" aria-hidden="true"></canvas><div class="pins"></div>
+  </div>
+  <div class="place">
+   <div class="place-nav">
+    <button id="below" class="icon" aria-label="上一层"><svg><use href="#back"/></svg></button>
+    <strong></strong>
+    <button id="above" class="icon" aria-label="下一层"><svg><use href="#next"/></svg></button>
+   </div>
+   <div class="scene"></div>
+   <p class="hint" aria-live="polite"></p>
+   <div class="choices"></div>
+  </div>
+ </div>
+</dialog>
+<dialog id="film" aria-label="阳台放映室">
+ <button class="exit icon" aria-label="关闭放映室" data-close><svg><use href="#close"/></svg></button>
+ <div class="screen">
+  <video controls playsinline preload="none" data-src="./media/summer.mp4" poster="media/3.webp" aria-label="《把海送上六楼》宣传片"></video>
+  <div class="last" hidden>
+   <svg class="end-fish" viewBox="0 0 224 52"><use href="#fish" x="16" y="22" width="36" height="18" class="little"/><use href="#fish" x="81" width="52" height="26"/><use href="#fish" x="153" y="14" width="54" height="28"/></svg>
+   <h2>轮到你把海送上去了。</h2>
+   <button class="begin" data-launch><svg><use href="#wind"/></svg><b>开始游戏</b></button>
+   <button data-film="0"><svg><use href="#loop"/></svg>再看一遍</button>
+  </div>
+ </div>
+ <div class="film-links"><div class="reels"></div><button data-launch>开始游戏<svg><use href="#next"/></svg></button></div>
+</dialog>
+<dialog class="small" id="credits" aria-labelledby="made">
+ <button class="exit icon" aria-label="关闭" data-close><svg><use href="#close"/></svg></button>
+ <h2 id="made">制作与致谢</h2>
+ <p>《把海送上六楼》是用鼠标或单指游玩的互动短篇。按住、拖动、松开，就能把浪往楼上送。每走完一层，下一扇窗就会打开。</p>
+ <p>游戏由创作者与 Codex 协作完成，使用 Godot、Blender 和 Tripo 制作场景与角色。配乐与拟音使用 Sound，人物对白由豆包工作合成。网站的刺绣画面使用 OpenAI 图像生成工具创作。</p>
+ <p>游玩收藏保存在这台设备上。通过支持账号同步的页面登录时，绣图、楼层和拾趣进度可以同步。手势和旅程明信片留在本机。</p>
+ <div class="legal"><a href="GodotLicense.txt" target="_blank">Godot</a><a href="hai/ThreeLicense.txt" target="_blank">Three.js</a><a href="LetterLicense.txt" target="_blank">Noto Sans SC</a><a href="./Credits.txt" target="_blank">材质与作者</a></div>
+</dialog>
+<dialog class="small" id="share" aria-label="分享游戏">
+ <button class="exit icon" aria-label="关闭" data-close><svg><use href="#close"/></svg></button>
+ <h2>送一朵浪给朋友</h2><input readonly id="url" aria-label="游戏网址"><button class="thread-link" id="copy-url">复制链接</button>
+</dialog>
+<dialog class="small" id="postcard" aria-label="夏日明信片">
+ <button class="exit icon" data-close aria-label="关闭明信片"><svg><use href="#close"/></svg></button>
+ <canvas width="1600" height="1050" aria-label="我的送浪路线"></canvas>
+ <div><button class="thread-link" id="save-card">保存明信片</button><button id="share-card">分享</button></div>
+</dialog>
+<dialog id="restart" class="small" aria-label="重新出发">
+ <h2>重新出发？</h2>
+ <p>开启另一趟旅程会结束刚才的行程，已经绣好的图案会保留。</p>
+ <button class="thread-link" id="start-over">重新出发</button><button data-close>先等等</button>
+</dialog>
+<dialog id="sculpture" aria-label="立体片名"></dialog>
+<dialog id="game" aria-label="把海送上六楼 游戏">
+ <div id="orient">横过手机，能看见更宽的海。</div>
+</dialog>
+<div id="notice" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -46,13 +46,101 @@ func await_camera() -> void:
 	check(book._shot!=null and not book._loading,"Target did not become ready")
 
 
-func press_action() -> void:
+func press(at: Vector2) -> void:
 	var click := InputEventScreenTouch.new()
-	click.position = book.margin+book.screen.REPLAY
+	click.position = book.margin+at
 	click.pressed = true
 	root.push_input(click,true)
 	click.pressed = false
 	root.push_input(click,true)
+
+
+func key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	root.push_input(event,true)
+
+
+func check_access(top: int) -> void:
+	var restored := preload("res://shared/achievements.gd").new()
+	restored.merge(book.collection.packed())
+	check(restored.highest_floor()==top,"Saved floor does not match "+str(top))
+	for i in 8:
+		var allowed := i>=1 and i<=top
+		check(book.collection.can_enter(i)==allowed and restored.can_enter(i)==allowed,"Incorrect floor access "+str(i))
+
+
+func check_first_visit() -> void:
+	check_access(1)
+	for i in range(2,7):
+		key(KEY_0+i)
+		book._site_command(["play:"+str(i)])
+	book.go(7)
+	book.go(1,1)
+	check(book.number==0 and not book.changing,"Locked floor, reward or epilogue admitted on launch")
+	key(KEY_L)
+	var link := book.screen.SITE.get_center()
+	check(not book.screen.site_at(link),"Standalone menu exposed a website exit")
+	book.screen.embedded = true
+	var hover := InputEventMouseMotion.new()
+	hover.position = book.margin+link
+	root.push_input(hover,true)
+	book._process(.05)
+	check(book.screen.site_at(link) and book.pointer.mouse and book.pointer.hot,"Website exit did not light the fish cursor")
+	check(not book.screen.site_at(book.screen.MUTE) and book.screen.row_at(link)==-1,"Exit overlaps close or a floor")
+	var mouse := InputEventMouseButton.new()
+	mouse.position = book.margin+book.screen.floor_center(4)
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.pressed = true
+	root.push_input(mouse,true)
+	mouse.pressed = false
+	root.push_input(mouse,true)
+	check(book.screen.menu and not book.changing,"Mouse entered a locked floor")
+	press(book.screen.floor_center(6))
+	check(book.screen.menu and book.screen.selected==1 and not book.changing,"Locked tile accepted input")
+	key(KEY_DOWN)
+	check(book.screen.selected==0,"Selected a locked row")
+	key(KEY_RIGHT)
+	check(book.screen.selected==1,"Could not focus the first open floor")
+	key(KEY_B)
+	check(not book.screen.site_at(link) and not book.pointer.hot,"Sampler left the website exit active")
+	press(link)
+	press(book.sampler.tab_point(2))
+	press(book.sampler.OPEN)
+	check(book.sampler.visible and book.sampler.page==2 and not book.changing,"Locked chapter accessed through sampler")
+	key(KEY_ESCAPE)
+	check(book.screen.site_at(link),"Returning from the sampler lost the website exit")
+	key(KEY_ESCAPE)
+	check(not book.screen.site_at(link),"Website exit remained over the cover")
+	book.screen.embedded = false
+	press(book.screen.SHORE)
+	for i in 5:
+		book.chapter._process(.05)
+	press(Vector2(700,440))
+	book.chapter._process(.05)
+	book._process(.05)
+	check(book.chapter.dolly==0. and book.chapter.lift>0.,"Expected a settling sea view")
+	key(KEY_SPACE)
+	press(Vector2(700,440))
+	check(book.chapter.phase==book.chapter.Phase.COVER and not book.changing,"Sea view entered the alley from the cover")
+	for i in 5:
+		book.chapter._process(.05)
+	book._process(.05)
+	book._site_command(["pause"])
+	check(paused and not book.chapter.can_process() and book.chapter.sound.piano.stream_paused,"Web pause left gameplay or music active")
+	book._site_command(["audible"])
+	check(not book.chapter.sound.muted,"Web sound could not be enabled")
+	book._site_command(["muted"])
+	book._site_command(["resume"])
+	check(not paused and book.chapter.sound.muted and not book.chapter.sound.piano.stream_paused,"Resume lost music or the web mute setting")
+	check(book.collection.packed()==0,"Previewing a floor changed the save")
+	var other := preload("res://shared/achievements.gd").new()
+	other.merge(1<<25)
+	other.merge(1<<22)
+	check(other.highest_floor()==4 and other.can_enter(2),"A sparse save lost its highest entrance")
+	other.merge((1<<22)-1)
+	check(other.can_enter(6) and other.available(7),"A full sampler lost its rewards")
 
 
 func complete_room() -> void:
@@ -76,7 +164,7 @@ func travel(index: int) -> void:
 	var from: Node = book.chapter
 	var label := str(index)
 	var tick := Time.get_ticks_usec()
-	press_action()
+	press(book.screen.REPLAY)
 	var response := Time.get_ticks_usec()-tick
 	await await_camera()
 	var shot := book._shot
@@ -130,8 +218,11 @@ func travel(index: int) -> void:
 func replay_ending() -> void:
 	# R on the street returns to the bedroom. A quick second descent must
 	# preserve the real port, the player drawing and every visited set.
+	book.chapter.advance(7.6)
+	book._process(.1)
+	check(book._posted and book.collection.earned.has(21),"First descent did not deliver a postcard")
 	var record: Dictionary = book.memory.duplicate(true)
-	book.go(6)
+	key(KEY_R)
 	await await_camera()
 	advance(1.)
 	check(book.number==6 and not book.epilogue,"R did not return to bedroom")
@@ -143,6 +234,7 @@ func replay_ending() -> void:
 	book._skip = true
 	advance(book._shot.seconds/4.5+.17)
 	check(book.epilogue and not book.changing,"Accelerated descent stuck")
+	check(not book._posted,"Second postcard appeared before the cat")
 	check(book.memory.summer==record.summer and book.memory.supper==record.supper,"Reprise changed a memory")
 	check(book.memory.rhythm==record.rhythm and book.chapter.route==record.route,"Replay changed the beat or the shop")
 	book.chapter.set_process(false)
@@ -157,14 +249,17 @@ func run() -> void:
 	var street: int = book.chapter.get_instance_id()
 	var shop: int = book.rooms[1].actor.get_instance_id()
 	check(book.rooms.size()==2 and book.rooms.has(1) and book.rooms.has(2),"Unexpected boot rooms")
+	check_first_visit()
 	for index in [1,2,3,4,5,6,7,0]:
 		if book.number>0:
 			if book.epilogue:
 				book.chapter.advance(7.6)
 				book._process(.1)
 				check(book.chapter.completed and book.chapter.pearl.visible,"Light did not reach the paw")
+				check(book._posted,"Replaying the ending did not produce a postcard")
 			else:
 				complete_room()
+			check_access(mini(6,book.number+1))
 		await travel(index)
 		if index==2:
 			check(book.chapter.get_instance_id()==street,"Alley rebuilt after cover")
@@ -177,7 +272,7 @@ func run() -> void:
 			await replay_ending()
 		await process_frame
 	check(book.memory.is_empty(),"Memory survived a return to the cover")
-	book.go(5)
+	book._site_command(["play:5"])
 	check(book._loading and book._shot==null,"A cold room cut into the scene")
 	await await_camera()
 	advance(1.)
@@ -188,6 +283,20 @@ func run() -> void:
 	check(book.number==3,"Directory jump")
 	book.go(3)
 	check(not book.changing and not book.chapter.completed,"In-place retry")
+	book._site_command(["play:0"])
+	check(book.number==0 and book.memory.is_empty(),"Starting at the cover kept a previous journey")
+	check_access(6)
+	book._site_command(["play:1"])
+	check(book.changing and book._story_move,"Web launch skipped the opening shot")
+	advance(.47)
+	book._site_command(["pause"])
+	var moment := book._age
+	await process_frame
+	book._site_command(["resume"])
+	check(is_equal_approx(moment,book._age) and book.changing,"Web pause lost a camera move")
+	book._site_command(["play:2"])
+	advance(2.)
+	check(not book.changing and book.number==2,"Web selection was lost during a camera move")
 	book.chapter.sound.set_muted(false)
 	book.queue_free()
 	await process_frame

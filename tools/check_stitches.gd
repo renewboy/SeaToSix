@@ -30,7 +30,7 @@ func _select(index: int) -> bool:
 	touch(menu,true)
 	touch(menu,false)
 	check(book.screen.menu,"Directory did not open")
-	var row := Vector2(189,801 if index==0 else 196+91*(index-1))
+	var row := book.screen.floor_center(index)
 	touch(row,true)
 	touch(row,false)
 	for n in 480:
@@ -74,10 +74,14 @@ func _stitch_and_look(with_history: bool) -> void:
 
 
 func _direct_entry() -> bool:
+	# A returning player has the sixth entrance but no route this session.
+	book.collection.visit(6)
 	if not await _select(6): return false
 	check(not book.memory.has("rhythm") and actor.beats.size()==4,"Direct entry did not start with the house rhythm")
 	_first_wave(false)
 	_stitch_and_look(false)
+	var postcard := book._postcard()
+	check(postcard.floors.is_empty() and postcard.routes.is_empty() and postcard.taps==0,"A direct visit invented a route")
 	_expect("Direct bedroom, no previous journey",[])
 	if not await _select(0): return false
 	check(book.memory.is_empty(),"Cover retained previous journey")
@@ -196,6 +200,14 @@ func _walk() -> void:
 		check(not book.collection.earned.has(21),"Early final stitch")
 	wait_for(4.)
 	check(actor.completed and book.epilogue,"The wave never reached the cat")
+	var card := book._postcard()
+	print("Postcard | ",JSON.stringify(card))
+	check(card.floors==[1,2,3,4,5,6],"The postcard lost a floor")
+	check(card.routes==["wire","fruit","awning","wheels"],"The postcard lost the street route")
+	check(card.whale=="down" and card.rescued and card.supper=="onion","Missing cloth and table choices")
+	check(card.taps==3 and card.drawing and card.measured,"Missing rhythm or childhood memories")
+	var stroke: Dictionary = book.memory.summer.drawings[0]
+	check(card.sketch.size()==1 and card.sketch[0].color==stroke.color.to_html(false) and card.sketch[0].dots.size()==2*stroke.points.size(),"The postcard lost the crayon drawing")
 	_expect("Paw",[21])
 	check(book.collection.available(7),"All 22 stitches did not open the last page")
 	if not await landing(0): return

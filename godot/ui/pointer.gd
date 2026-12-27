@@ -3,8 +3,8 @@ extends Node2D
 const INK := Color("104651")
 const SEA := Color("64d7d0")
 const PEARL := Color("fff9e7")
-const TAIL := Color("f46646")
-const CURSOR_SCALE := 1.25
+const SIDE := 48
+const NOSE := Vector2(10,10)
 var tip := Vector2.INF
 var anchor := Vector2.INF
 var mouse := false
@@ -14,6 +14,26 @@ var clock := .0
 var hot := false
 var drops: Array[Dictionary] = []
 var _hidden := false
+var _fish := ColorRect.new()
+var _density := 1.
+
+
+func _ready() -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://ui/minnow.gdshader")
+	paint.set_shader_parameter("icon",Vector3(NOSE.x,NOSE.y,SIDE))
+	_fish.material = paint
+	_fish.size = Vector2.ONE*SIDE
+	_fish.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fish.hide()
+	add_child(_fish)
+	if OS.has_feature("web"):
+		get_viewport().size_changed.connect(_pixel_ratio)
+		_pixel_ratio()
+
+
+func _pixel_ratio() -> void:
+	_density = JavaScriptBridge.get_interface("window").devicePixelRatio
 
 
 func move(p: Vector2, pen: bool) -> void:
@@ -51,6 +71,7 @@ func leave() -> void:
 	anchor = tip
 	mouse = false
 	pressed = false
+	_fish.hide()
 	linger = 0.
 	if _hidden:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -64,9 +85,12 @@ func _exit_tree() -> void:
 
 func _process(dt: float) -> void:
 	clock += dt
+	if mouse or _fish.visible:
+		var px := get_viewport().get_screen_transform().get_scale().x
+		pose(clampf(_density/maxf(px,.15),.75,2.))
 	if tip.is_finite():
 		linger += minf(dt,.08)
-	if not drops.is_empty() or mouse:
+	if not drops.is_empty():
 		while not drops.is_empty() and clock-drops[0].start>.52:
 			drops.pop_front()
 		queue_redraw()
@@ -86,22 +110,14 @@ func _draw() -> void:
 			var p := centre+Vector2.from_angle(a)*(r+sin(PI*u)*(10.+i*1.4))
 			p.y += 11.*u*u
 			draw_circle(p,1.6+1.3*sin(PI*u),Color(PEARL,.84*fade),true,-1.,true)
-	if not mouse or not tip.is_finite():
+
+
+func pose(scale_factor: float) -> void:
+	_fish.visible = mouse and tip.is_finite()
+	if not _fish.visible:
 		return
-	var px := get_viewport().get_screen_transform().get_scale().x
-	var ratio := CURSOR_SCALE*clampf(1.02/maxf(px,.15),.79,1.65)*(.87 if pressed else 1.)
-	draw_set_transform(tip,PI*.25,Vector2.ONE*ratio)
-	var swing := sin(clock*5.)*1.55
-	var fin := PackedVector2Array([Vector2(15,-.5),Vector2(26,-6+swing),Vector2(24,swing),
-		Vector2(26,6+swing),Vector2(15,.5),Vector2(15,-.5)])
-	var fish := PackedVector2Array([Vector2.ZERO,Vector2(7,-5.8),Vector2(13,-5.3),Vector2(20,0),
-		Vector2(13,5.3),Vector2(7,5.8),Vector2.ZERO])
-	for shape in [fin,fish]:
-		draw_polyline(shape,Color(INK,.94),3.5,true)
-	draw_colored_polygon(fin,TAIL)
-	draw_colored_polygon(fish,SEA if pressed or hot else PEARL)
-	draw_circle(Vector2(7,-1.3),1.55,INK,true,-1.,true)
-	draw_arc(Vector2(10,0),3.65,-1.38,1.37,9,INK,1.05,true)
-	if hot:
-		draw_arc(Vector2.ZERO,5.8+.8*sin(clock*4.),2.11,4.15,16,PEARL,1.55,true)
-	draw_set_transform(Vector2.ZERO)
+	_fish.scale = Vector2.ONE*scale_factor
+	_fish.position = tip-NOSE*scale_factor
+	_fish.material.set_shader_parameter("clock",clock)
+	_fish.material.set_shader_parameter("hot",hot)
+	_fish.material.set_shader_parameter("pressed",pressed)

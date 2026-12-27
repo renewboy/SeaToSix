@@ -1,9 +1,10 @@
 extends SubViewport
 ## One physical tabletop in an orthographic, millimetre-scale workshop.
-## Only the colour plates are baked. The linen, hoop and light stay live.
+## The linen, hoop and window light stay live.
 const Art := preload("res://ui/stitch_art.gd")
 const Craft := preload("res://world/details/quay_mesh.gd")
 const Kit := preload("res://shared/stage.gd")
+const Notions := preload("res://ui/quilt/notions.gd")
 const X := Vector3.RIGHT
 const Y := Vector3.UP
 const Z := Vector3.BACK
@@ -27,6 +28,10 @@ var medal := Art.new()
 var lens := Camera3D.new()
 var carrier := MeshInstance3D.new()
 var hoop := Node3D.new()
+var sewing := Node3D.new()
+var branch := Node3D.new()
+var foliage: ShaderMaterial
+var trims: ShaderMaterial
 var kit := Kit.new()
 var frame := Vector2(1600,900)
 var t := 0.
@@ -148,6 +153,15 @@ func _needle(table: Node3D) -> void:
 	_place(table,thread,"cloth")
 
 
+func _dress_table(table: Node3D) -> void:
+	table.add_child(sewing)
+	table.add_child(branch)
+	trims = Notions.mount(sewing,Notions.SPOOL,Notions.THREAD)
+	foliage = Notions.mount(branch,Notions.SPRIG,Notions.BLOOMS)
+	board.set_shader_parameter("spool",Notions.THREAD)
+	board.set_shader_parameter("bloom",Notions.BLOOMS)
+
+
 func build() -> void:
 	own_world_3d = true
 	render_target_update_mode = UPDATE_DISABLED
@@ -168,7 +182,8 @@ func build() -> void:
 	lens.far = 9.
 	carrier.mesh = QuadMesh.new()
 	board.shader = preload("res://ui/stitch_table.gdshader")
-	board.set_shader_parameter("plank",preload("res://materials/wood_table_001_diff_1k.jpg"))
+	board.set_shader_parameter("plank",preload("res://ui/quilt/table.webp"))
+	board.set_shader_parameter("window_light",preload("res://ui/quilt/light.webp"))
 	board.set_shader_parameter("grain",preload("res://materials/wood_table_001_nor_gl_1k.jpg"))
 	board.set_shader_parameter("hoop",HOOP)
 	board.set_shader_parameter("centre",RECT.get_center())
@@ -186,6 +201,7 @@ func build() -> void:
 	_mount_ring()
 	_pins(table)
 	_needle(table)
+	_dress_table(table)
 
 
 func fit(logical: Vector2) -> void:
@@ -200,6 +216,18 @@ func fit(logical: Vector2) -> void:
 	lens.size = frame.y*.001
 	carrier.scale = Vector3(frame.x*.001,frame.y*.001,1.)
 	board.set_shader_parameter("extent",frame)
+	var extra := (frame-Vector2(1600,900))*.5
+	var size_factor := lerpf(.82,1.,smoothstep(0.,116.,extra.x))
+	var inset := 1.-smoothstep(0.,85.,extra.x)
+	var spool := Vector2(1534.+extra.x*.74-12.*inset,790.+extra.y*.76+26.*inset)
+	var bloom := Vector2(10.-maxf(extra.x*.27,extra.x-118.),327.-extra.y*.18)
+	sewing.position = _at(spool,-47.)
+	sewing.scale = Vector3.ONE*size_factor
+	branch.position = _at(bloom,-47.)
+	board.set_shader_parameter("workbox",Notions.bounds(spool,Notions.WORKBOX,size_factor))
+	board.set_shader_parameter("sprig",Notions.bounds(bloom,Notions.FLORAL,1.))
+	for paint in [foliage,trims]:
+		paint.set_shader_parameter("extent",frame)
 
 
 func stop() -> void:
@@ -238,7 +266,8 @@ func tick(dt: float, rest: Vector2) -> void:
 	_glance = _glance.lerp(follow,1.-exp(-dt*7.7))
 	hoop.rotation.x = -.042-.076*_lift-.109*_glance.y
 	hoop.rotation.y = .056+.028*sin(t*.73)-.104*_glance.x
-	board.set_shader_parameter("clock",t)
+	for paint in [board,foliage,trims]:
+		paint.set_shader_parameter("clock",t)
 	if rest!=_target:
 		_still = 0.
 		_target = rest

@@ -111,6 +111,7 @@ func _storage() -> void:
 func run() -> void:
 	book = Journey.new()
 	book.collection = SessionAlbum.new()
+	book.collection.visit(6)
 	sample = book.collection.extras
 	sample.earned_now.connect(_seen)
 	root.add_child(book)

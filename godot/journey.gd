@@ -25,6 +25,10 @@ var epilogue := false
 var rooms: Dictionary[int,Room] = {}
 var _active: Room
 var _curtain: JavaScriptObject
+var _site: JavaScriptObject
+var _site_listener: JavaScriptObject
+var _site_play := -1
+var _posted := false
 var _boot := 0
 var _audio_index := 0
 var _people: SubViewport
@@ -80,7 +84,7 @@ func _ready() -> void:
 	add_child(_stitch_view)
 	_stitch_view.add_child(_pattern)
 	screen.collection = collection
-	sampler.extras = collection.extras
+	sampler.collection = collection
 	collection.restore()
 	collection.changed.connect(_redraw_stitches)
 	collection.extras_changed.connect(_refresh_extras)
@@ -140,11 +144,93 @@ func _launch() -> void:
 			rooms[1].actor.phone_call.reset()
 			_people.queue_free()
 			_people = null
-			_curtain.reveal()
 			if number==0:
 				chapter.sound.enter(0)
 			chapter.set_process(true)
 	_boot-=1
+	if _boot==0:
+		_site = JavaScriptBridge.get_interface("SeaSite")
+		if _site:
+			screen.embedded = _site.embedded()
+			var start := int(_site.start())
+			if start>0:
+				_site_request(start)
+			_site_listener = JavaScriptBridge.create_callback(_site_command)
+			_site.listen(_site_listener)
+		if not _loading:
+			_curtain.reveal()
+
+
+func _site_command(args: Array) -> void:
+	if args.size()!=1 or not args[0] is String:
+		return
+	var command: String = args[0]
+	match command:
+		"pause":
+			if held or contact_id>=0:
+				_abort()
+			get_tree().paused = true
+		"resume":
+			get_tree().paused = false
+		"muted","audible":
+			chapter.sound.set_muted(command=="muted")
+		_:
+			if command.length()==6 and command.begins_with("play:") and command[5].is_valid_int():
+				_site_request(int(command[5]))
+
+
+func _site_request(index: int) -> void:
+	# A second tab or a cloud save may have opened a floor while paused.
+	collection.poll(2.)
+	if index!=0 and not collection.can_enter(index):
+		return
+	get_tree().paused = false
+	_site_play = index
+	if changing:
+		_skip = true
+	else:
+		_site_start()
+
+
+func _site_start() -> void:
+	# A new trip starts at the cover. Resume leaves the current room intact.
+	if number!=0 or screen.menu or chapter.looking or chapter.dolly>.0 or chapter.lift>.0:
+		_abort()
+		if sampler.visible:
+			sampler.dismiss()
+		screen.quiet = false
+		_mount(0)
+	if _site_play>0:
+		go(_site_play)
+	_site_play = -1
+
+
+func _postcard() -> Dictionary:
+	var passages: Dictionary = memory.get("passages",{})
+	var floors := passages.keys()
+	floors.sort()
+	var routes: Array[String] = []
+	if passages.has(1):
+		for route: Dictionary in memory.get("street_routes",[]):
+			routes.append(route.path)
+	var alley: Dictionary = passages.get(2,{})
+	var wall: Dictionary = memory.get("summer",{}) if passages.has(5) else {}
+	# Keep the crayon marks on this page only, outside the saved collection.
+	var sketch: Array[Dictionary] = []
+	for stroke: Dictionary in wall.get("drawings",[]):
+		var dots: Array[int] = []
+		for point: Vector2 in stroke.points:
+			dots.append(roundi(point.x))
+			dots.append(roundi(point.y))
+		sketch.append({"color":stroke.color.to_html(false),"dots":dots})
+	return {
+		"floors":floors,"routes":routes,"sketch":sketch,
+		"whale":("up" if alley.course<0. else "down") if alley.has("course") else "",
+		"rescued":alley.get("rescued",false),
+		"supper":memory.get("supper",{}).get("path","") if passages.has(3) else "",
+		"taps":memory.rhythm.size()+1 if passages.has(4) and memory.has("rhythm") else 0,
+		"drawing":not wall.get("drawings",[]).is_empty(),"measured":wall.get("height",-1)>=0
+	}
 
 
 func _fit() -> void:
@@ -326,6 +412,7 @@ func _arrive(room: Room, index: int) -> void:
 	_next_bonus = 0
 	screen.bonus = bonus
 	epilogue = index==RETURN
+	_posted = false
 	number = mini(6,index)
 	if index==0:
 		memory.clear()
@@ -361,6 +448,8 @@ func _arrive(room: Room, index: int) -> void:
 	_fit()
 	_release_except(_key_for(index))
 	screen.sync(chapter,idle,_street())
+	if index==0 and screen.embedded and _site_play<0:
+		_site.home()
 
 
 # Direct mounts are used for launch, in-place replay and deterministic tests.
@@ -397,6 +486,26 @@ func _abort() -> void:
 	contact_id = -1
 
 
+func _checkpoint() -> bool:
+	if epilogue:
+		if chapter.completed and not _posted:
+			_posted = true
+			collection.unlock(21)
+			if _site:
+				_site.postcard(JSON.stringify(_postcard()))
+		return false
+	if number==0 or bonus:
+		return false
+	var complete: bool
+	match number:
+		1: complete = chapter.can_ascend()
+		2: complete = chapter.phase==chapter.Phase.PLAY
+		_: complete = chapter.completed
+	if complete and number<6:
+		collection.visit(number+1)
+	return complete
+
+
 func next_floor() -> void:
 	if bonus>0:
 		if bonus==7 and chapter.completed:
@@ -413,6 +522,16 @@ func next_floor() -> void:
 
 func go(index: int, special := 0, fork := false) -> void:
 	if changing or _boot>0:
+		return
+	var complete := _checkpoint()
+	if index==RETURN:
+		if number!=6 or not complete:
+			return
+	elif index!=0 and not collection.can_enter(index):
+		if screen.menu and not sampler.visible and index in range(1,7):
+			screen.locked(index)
+		return
+	if special and not collection.available(special):
 		return
 	_abort()
 	if sampler.visible:
@@ -442,10 +561,7 @@ func go(index: int, special := 0, fork := false) -> void:
 	_reveal = 0.
 	_sounded = false
 	_handoff = false
-	var complete: bool = chapter.phase==chapter.Phase.PLAY if _street() else chapter.completed
-	if number==1:
-		complete = chapter.can_ascend()
-	if complete and number in range(1,7) and not epilogue and not bonus:
+	if complete:
 		wave.remember(chapter,memory)
 	_story_move = index==number+1 and not epilogue and (number==0 or complete)
 	if bonus or special:
@@ -564,12 +680,16 @@ func _process(dt: float) -> void:
 		_launch()
 		return
 	collection.poll(dt)
+	if _site_play>=0 and not changing:
+		_site_start()
+		return
 	if sampler.visible:
 		return
 	_service_preparation()
 	if changing:
 		_travel(minf(dt,.08))
 		return
+	_checkpoint()
 	if bonus==7 and number==5 and chapter.completed and not screen.menu:
 		next_floor()
 		return
@@ -578,15 +698,15 @@ func _process(dt: float) -> void:
 			idle = .01
 		else:
 			idle += dt
-	if not screen.menu:
+	if screen.menu:
+		pointer.hot = screen.site_at(pointer.tip) or screen.BOOK.has_point(pointer.tip) or pointer.tip.distance_to(screen.MUTE)<44.
+	else:
 		wave.flow(chapter,idle,dt)
 		var pos: Vector2 = pointer.tip
 		var over_ui := pos.is_finite() and (screen.BOOK.has_point(pos) or pos.y<110. and (pos.x<152. or pos.x>1404.) or (screen.done and pos.distance_to(screen.REPLAY)<125.))
 		pointer.hot = over_ui or (pos.is_finite() and screen.guide!=Vector2.ZERO and pos.distance_to(screen.guide)<74.)
 		if not epilogue:
 			chapter.observe(pos if _inside and not over_ui else Vector2.INF,pointer.linger if not over_ui else .0)
-		elif chapter.completed:
-			collection.unlock(21)
 	_settling = maxf(0.,_settling-dt)
 	var ink := smoothstep(0.,.36,.36-_settling)
 	screen.modulate.a = smoothstep(6.46,7.24,chapter.clock) if epilogue and not screen.menu else ink
@@ -597,6 +717,7 @@ func _process(dt: float) -> void:
 
 
 func _menu() -> void:
+	_checkpoint()
 	_abort()
 	screen.menu = not screen.menu
 	scene.process_mode = Node.PROCESS_MODE_DISABLED if screen.menu else Node.PROCESS_MODE_INHERIT
@@ -622,8 +743,14 @@ func _key(event: InputEventKey) -> void:
 	elif key == KEY_L or (screen.menu and key == KEY_ESCAPE):
 		_menu()
 	elif screen.menu:
-		if key in [KEY_UP,KEY_DOWN]:
-			screen.selected = posmod(screen.selected+(1 if key==KEY_DOWN else -1),7)
+		if key in [KEY_LEFT,KEY_RIGHT]:
+			screen.selected = posmod(screen.selected+(1 if key==KEY_RIGHT else -1),collection.highest_floor()+1)
+		elif key in [KEY_UP,KEY_DOWN]:
+			if screen.selected==0:
+				screen.selected = collection.highest_floor() if key==KEY_UP else 1
+			else:
+				var target := screen.selected+(3 if key==KEY_DOWN else -3)
+				screen.selected = target if collection.can_enter(target) else 0
 		elif key in [KEY_ENTER, KEY_SPACE]:
 			go(screen.selected)
 	elif key == KEY_M:
@@ -641,7 +768,8 @@ func _key(event: InputEventKey) -> void:
 	elif _street():
 		if key in [KEY_ESCAPE,KEY_V]:
 			_abort()
-		chapter._input(event)
+		if key!=KEY_SPACE or chapter.looking:
+			chapter._input(event)
 	elif key == KEY_ESCAPE:
 		_abort()
 
@@ -654,9 +782,9 @@ func _down(p: Vector2) -> void:
 		_open_book(bonus if bonus else 0)
 		return
 	if screen.menu:
-		var sheet := screen.selected_page(p)
-		if sheet>=0:
-			_open_book(sheet)
+		if screen.site_at(p):
+			_menu()
+			_site.leave()
 			return
 		var pick := screen.row_at(p)
 		if pick >= 0:
@@ -683,6 +811,10 @@ func _down(p: Vector2) -> void:
 		if number==0 and p.distance_to(screen.SHORE)>=95:
 			go(1)
 			return
+	elif not chapter.looking:
+		# The alley also owns the cover. Let the sea camera settle before
+		# it can receive a press intended for the cover.
+		return
 	held = true
 	idle = 0.
 	chapter.sound.point(p)
@@ -759,7 +891,7 @@ func _input(event: InputEvent) -> void:
 		screen.cursor = event.position
 		if screen.menu:
 			var row := screen.row_at(event.position)
-			if row>=0:
+			if row==0 or collection.can_enter(row):
 				screen.selected = row
 		elif held or _street():
 			_drag(event.position)
@@ -800,7 +932,7 @@ func _seaside(milestone: int, actor: Node) -> void:
 
 func _refresh_extras() -> void:
 	if sampler.visible and sampler.page>=sampler.FIRST_PAGE:
-		sampler.update_book(collection.earned,collection.visited)
+		sampler.update_book()
 
 
 func _grant(id: int, owner_actor: Node) -> void:
@@ -832,8 +964,7 @@ func _redraw_stitches() -> void:
 	_stitch_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if number==6 and not epilogue:
 		chapter.set_pattern(_stitch_view.get_texture(),motifs.size())
-	if sampler.visible:
-		sampler.update_book(collection.earned,collection.visited)
+	sampler.update_book()
 
 
 func _open_book(page: int) -> void:
@@ -842,7 +973,8 @@ func _open_book(page: int) -> void:
 	if not screen.menu:
 		_menu()
 	screen.quiet = true
-	sampler.present(collection.earned,collection.visited,page,margin)
+	pointer.hot = false
+	sampler.present(page,margin)
 
 
 func _dismiss() -> void:

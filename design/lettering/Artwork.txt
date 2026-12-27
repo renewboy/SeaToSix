@@ -1,0 +1,35 @@
+OpenAI ImageGen · built-in
+design/lettering/coast.png
+Edit the FIRST image, which is the approved Chinese wordmark for a coastal family indie game. KEEP THE OUTER LETTER SHAPES AND DARK NAVY INK OUTLINES, the joyful plump hand-cut paper typography, graphic simplicity, rich summer colors, dimensional hand-painted gouache texture, one line landscape aspect ratio. Make these six characters tell six stories! EXACTLY 把海送上六楼, six accurate, recognizable Simplified Chinese characters in their existing positions, with thin clear gaps for each glyph. Retain the wide panoramic format, all characters fully inside the frame. Transparent isolated asset, nothing behind, no framing or labels. SECOND reference is only for the game's six motifs, from left to right in reading order. Do not copy embroidery patches. Treat each as inspiration for one detail in the corresponding LETTER. This is a joyful and magical illustrated title, not 6 icons with letters attached. Preserve every Chinese stroke, keeping the paintings inside the strokes. Clever use of negative spaces.
+1. 把 keep the beautiful coral-striped shop awning from image 1 across both top strokes, add a small ginger kitten peering out from inside the lower right curve of 巴, one paw dangling over it.
+2. 海 retain the blue wave and three water drops; shape the wave in the long top stroke on the right into a clearly visible swimming blue humpback whale with its eye and white belly, pin a small folded white handkerchief with a single bamboo clothes peg, like laundry.
+3. 送 retain the golden sunset yellow speckled letter and its perfect red sailboat above the sweeping base stroke 辶, but decorate that sweeping stroke as a blue and white patterned porcelain bowl rim with a fine gold edge.
+4. 上 replace the mint mosaic with a deep midnight ultramarine starry background; a spiral ivory nautilus seashell in the elbow, a slim bronze spiral stair railing with tiny warm lamp climbing up inside the upright stroke.
+5. 六 keep the golden sun as the dot. Change the red gingham to mint green vintage wooden shutters, in the lower diagonals a few crayon doodles and short red pencil height marks like the wall of a child's home.
+6. 楼 replace all blue porcelain with warm ivory quilted cotton with a fine teal dashed seam, exactly two tiny blue fish and one tiny red fish embroidered on it. A vermilion thread with a tiny wooden spool at the very foot of 楼. Clear strokes representing 木 and 娄.
+No extra lettering, no captions, no words other than 把海送上六楼. Work as an accomplished Chinese title illustrator. Keep the primary bold silhouettes fully intact, sophisticated and readable.
+
+design/lettering/stairs.png
+以所附标题图为母稿，精修成一行、六个字的原创简体中文游戏片名美术字《把海送上六楼》。只出现这六个汉字：把海送上六楼。无书名号，无外文。宽横版、全透明底、超高清。保留参考图字体造型、深靛蓝色描边、米白高光、轻巧的纸张厚度、温暖细腻的水粉纸纹和每个字不同的图案。把字与字之间拉开一道清晰的透明缝，每个字各自独立，保持六字同高，轮廓干净。整体更加精炼，像动画电影片名，图案是笔画本身，大色块，标志感强。即便缩小依然看得清每个字和它的巧思，拒绝繁琐贴纸堆叠。设计原则：一个字，一层楼，一个记忆。每个字都必须准确可辨，保留笔画与字内留白。
+①「把」保持原图橘红和米白条纹小店遮雨篷的设计，让“巴”下方竖弯钩变成一根翘起的橘猫条纹尾巴。
+②「海」维持三颗水滴和深蓝浪花，右部上面的一长横是一头横向飞跃的蓝鲸，白肚皮，弯尾鳍，鲸的脸很明显，像鲸游在晾衣布的褶皱里。
+③「送」上半部保留金黄的夕阳感，下边的走之底是一笔弯弯的青花瓷蓝花碗边，保留参考图那条小小的红白帆船浮在上面。
+④「上」夜蓝和孔雀蓝色，竖笔是一段向上旋转的螺旋楼梯，底部有一笔象牙色海螺螺旋，点缀一盏小小金色楼道灯。
+⑤「六」像小时候画在旧墙纸上的蜡笔画，金黄色太阳圆点和浅薄荷绿主笔划，左撇有儿童量身高的红色短刻度线，右捺露出翻起的墙纸角。
+⑥「楼」最后的字如一块温暖的外婆被单，朱红和奶白格纹棉布，笔画上清晰可见蓝色针脚，右下女字长横是一条刺绣的红尾小鱼。楼字结构必须准确，左木右娄。
+只要字标本身，不能附加插图背景，保留六个字周围的透明边距。颜色明确饱满丰富，避免过多琐碎的描绘，不要在字上面堆装饰，每个主笔都像专门设计过的美术字。
+
+Approved selection
+把  stairs
+海  coast
+送  coast
+上  stairs
+六  coast
+楼  coast
+
+OpenAI ImageGen · built-in
+design/lettering/azure.png
+A single 2:1 horizontal rectangular PBR material albedo map. The entire image edge to edge is a uniform patch of artisan kiln-fired blue pottery glaze on a flat tile, inspired by luminous Mediterranean and Chinese art-glass enamel. No tile borders. Fairly deep clear Ultramarine and Prussian blue with mottled peacock blue, luminous rich ocean blue with a subtle fine tactile water-light pattern like translucent layers of gouache on stoneware. Occasional very fine glints of turquoise, very small sparse flecks of gold in the glaze. Subtle fine pigment pools, horizontal airy luminous lines, minuscule granulation, skilled hand-painted quality. A medium dark blue overall tone that will be the basis for a glazed ceramic toy whale, but show ONLY a uniformly pigmented sample of the glaze, not an object. No literal waves, no painted objects, no gradients, no main focal point, no horizon, no sun, no text. Soft flat light with NO directional highlights, no shadows or highlights baked in. Full bleed tightly cropped, suitable as an endlessly repeating seamless texture, no vignetting.
+
+design/lettering/turquoise.png
+Seamless square ALBEDO texture for physical artisan glazed ceramic sculptures. Only a luscious mottled AQUAMARINE turquoise jade artisan glaze, the entire macro frame edge-to-edge. Huge luminous swimming pool feel. Mid-value brilliant rich lagoon turquoise and clear cerulean, curving horizontal painterly brush streaks and dappled sun reflections like fine turquoise and aqua enamel, a scattering of minute warm gold leaf accents, a few very fine wavering highlights. Natural gradations of color, curious fine watercolor granulation and glassy pigments trapped beneath the surface, individual hand painted strokes. A gently varying rich surface with a limited range of brightness; an artisan collectible enamel pin. NOT a painting of an object, no actual view of sea or waves, no white foam, no horizon. No gradients or directional lighting. No vignette. True diffuse medium luminous bright teal blue material with subtle microtexture and repeating softly undulating horizontal color variation. No writing. Edges all match, there is no subject. No grid.

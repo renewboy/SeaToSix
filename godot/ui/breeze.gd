@@ -2,7 +2,10 @@ extends Node2D
 
 ## Camera-space type and gestural hints. Input stays in the scene controller.
 const DISPLAY := preload("res://ui/display.ttf")
-const WORDMARK := preload("res://ui/wordmark.svg")
+const WORDMARK := preload("res://ui/title/sign.webp")
+const Sign := preload("res://ui/title/sign.gd")
+const MARK_RECT := Rect2(60,676,654,172.65)
+var _sign: Sign
 const LETTER := preload("res://ui/letter.ttf")
 const WHITE := Color("fffae9")
 const GLINT := Color("d3f6fe")
@@ -48,6 +51,20 @@ func fit_frame(margin: Vector2) -> void:
 
 
 func layout() -> void:
+	if title and visible and DisplayServer.get_name()!="headless":
+		if not _sign:
+			_sign = Sign.new()
+			add_child(_sign)
+		var px := get_viewport().get_screen_transform().get_scale().x
+		var width := clampi(ceili(px*MARK_RECT.size.x*1.2),900,1900)
+		var target := Vector2i(width,roundi(width*.264))
+		if _sign.size!=target:
+			_sign.size = target
+		var at := (cursor-MARK_RECT.position)/MARK_RECT.size
+		_sign.sample(clock,2.,Vector3(at.x,at.y,1.) if MARK_RECT.has_point(cursor) else Vector3.ZERO)
+	elif _sign:
+		_sign.queue_free()
+		_sign = null
 	veil.set_shader_parameter("cover", float(title))
 	veil.set_shader_parameter("finish", float(done))
 	queue_redraw()
@@ -90,7 +107,9 @@ func _draw() -> void:
 
 
 func _heading() -> void:
-	draw_texture_rect(WORDMARK, Rect2(80,728,590,91),false)
+	var mark: Texture2D = _sign.get_texture() if _sign else WORDMARK
+	draw_texture_rect(mark,Rect2(MARK_RECT.position+Vector2(2,5),MARK_RECT.size),false,Color(.05,.14,.18,.44))
+	draw_texture_rect(mark,MARK_RECT,false)
 
 
 func _stroke(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, weight: float) -> void:

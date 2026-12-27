@@ -7,17 +7,27 @@ var epilogue := false
 var current := 0
 var edges := Vector2.ZERO
 var selected := 1
-var menu := false
+var menu := false:
+	set(value):
+		menu = value
+		_sync_directory()
+var embedded := false
 var hide_controls := false
 var shade := ColorRect.new()
 const Stitches := preload("res://shared/achievements.gd")
+const Quilt := preload("res://ui/quilt/map.gd")
 const BOOK := Rect2(224,13,206,92)
-const PROGRESS := Rect2(593,154,196,545)
-const SECRET := Rect2(589,728,474,110)
+const SITE := Rect2(1304,22,164,80)
 const SUMMER := Rect2(616,614,368,110)
 var collection: Stitches
+var _quilt := Quilt.new()
+var _lock := -1
+var _lock_time := -10.
 var bonus := 0
-var quiet := false
+var quiet := false:
+	set(value):
+		quiet = value
+		_sync_directory()
 var _new := -1
 var _extra := -1
 var _extra_time := -10.
@@ -29,12 +39,18 @@ var _on_crest := false
 var _branch_opacity := .0
 
 
-func selected_page(p: Vector2) -> int:
-	if SECRET.has_point(p):
-		return 7
-	if PROGRESS.has_point(p):
-		return 1+clampi(roundi((p.y-196.)/91.),0,5)
-	return -1
+func _sync_directory() -> void:
+	_quilt.visible = menu and not quiet
+	queue_redraw()
+
+
+func locked(which: int) -> void:
+	_lock = which
+	_lock_time = clock
+
+
+func floor_center(which: int) -> Vector2:
+	return Quilt.center(which,edges)
 
 
 func newly_sewn(id: int) -> void:
@@ -56,9 +72,12 @@ func _ready() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://ui/landing.gdshader")
+	paint.set_shader_parameter("tide",preload("res://ui/quilt/tide.png"))
 	shade.material = paint
 	shade.show_behind_parent = true
 	add_child(shade)
+	_quilt.hide()
+	add_child(_quilt)
 
 
 func sync(actor: Node, idle: float, street: bool) -> void:
@@ -82,6 +101,8 @@ func sync(actor: Node, idle: float, street: bool) -> void:
 	get_child(0).visible = not street and not menu
 	shade.visible = not hide_controls or menu
 	shade.material.set_shader_parameter("expanded",float(menu))
+	if _quilt.visible:
+		_quilt.arrange(edges,collection.highest_floor() if collection else 1,selected,clock)
 	if not street:
 		message = actor.instruction
 		# Story beats follow speech and cloth, even while a hand is on the screen.
@@ -107,12 +128,11 @@ func sync(actor: Node, idle: float, street: bool) -> void:
 
 
 func row_at(p: Vector2) -> int:
-	if p.x < 38. or p.x > 620.:
-		return -1
-	if p.y>=742. and p.y<850.:
-		return 0
-	var k := roundi((p.y-196.)/91.)
-	return k+1 if k>=0 and k<6 and absf(p.y-(196.+91.*k))<43 else -1
+	return Quilt.hit(p,edges)
+
+
+func site_at(p: Vector2) -> bool:
+	return embedded and menu and not quiet and SITE.has_point(p)
 
 
 func _draw() -> void:
@@ -152,35 +172,58 @@ func _draw() -> void:
 				_centered(LETTER,message,Vector2(800,824),30,Color(WHITE,text_alpha))
 
 
-func _directory() -> void:
-	for i in range(1,7):
-		var h := 196.+(i-1)*91.
-		var p := Vector2(90,h)
-		var ink := Color("ffdb9d") if i==selected else Color(WHITE,.88)
-		if i==current:
-			draw_circle(p-Vector2(41,0),4.,Color("ffb481"),true,-1.,true)
-		draw_string(LETTER,p+Vector2(0,9),NUM[i]+"楼",0,-1,24,ink)
-		draw_string(DISPLAY,p+Vector2(98,12),NAMES[i],0,-1,34,ink)
-		if collection:
-			_count(i,Vector2(627,h+8.))
-		if i==selected:
-			_stroke(p+Vector2(-8,27),p+Vector2(143,15),p+Vector2(238,37),p+Vector2(421,22),ink,2.)
-	if collection:
-		_count(7,Vector2(627,803))
-		draw_string(LETTER,Vector2(779,803),"沿路的回忆",0,-1,28,WHITE)
-		draw_string(LETTER,Vector2(1017,803),collection.mode(),0,-1,24,Color(WHITE,.78))
-	draw_string(LETTER,Vector2(90,804),NAMES[0],0,-1,27,Color("ffdb9d") if selected==0 else WHITE)
+func _back_link(start: Vector2, label: String, ink: Color) -> void:
+	draw_polyline([start+Vector2(13,-11),start,start+Vector2(13,11)],ink,2.5,true)
+	draw_line(start,start+Vector2(29,0),ink,2.5,true)
+	draw_string(LETTER,start+Vector2(47,10),label,0,-1,27,ink)
 
-func _count(page: int, at: Vector2) -> void:
-	var got := collection.total(page)
-	var size: int = Stitches.GROUPS[page].size()
-	var hover := selected_page(cursor)==page
-	var ink := Color("ffe293") if hover or got==size else WHITE
-	draw_string(LETTER,at,"%d / %d"%[got,size],0,-1,29,ink)
-	for id in Stitches.GROUPS[page]:
-		if collection.unread.has(id):
-			draw_circle(at+Vector2(94,-14),5.,Color("fca66b"),true,-1.,true)
-			break
+
+func _directory() -> void:
+	draw_texture_rect(WORDMARK,Rect2(644,17,312,82.37),false)
+	if embedded:
+		_back_link(SITE.get_center()-Vector2(64,0),"回网站",Quilt.SILK if site_at(cursor) else WHITE)
+	var close := MUTE
+	var cross := Quilt.SILK if cursor.distance_to(close)<44. else WHITE
+	draw_line(close-Vector2(12,12),close+Vector2(12,12),cross,2.8,true)
+	draw_line(close-Vector2(12,-12),close+Vector2(12,-12),cross,2.8,true)
+	for i in range(1,7):
+		_caption(i)
+	var p := floor_center(0)
+	var ink := Quilt.SILK if selected==0 else WHITE
+	_back_link(p-Vector2(80,0),NAMES[0],ink)
+	if selected==0:
+		draw_dashed_line(p+Vector2(-80,23),p+Vector2(75,23),ink,2.,7.,true,true)
+	if collection:
+		_centered(LETTER,collection.mode(),Vector2(1126,p.y+9.),24,Color(WHITE,.89))
+
+
+func _caption(i: int) -> void:
+	var p := floor_center(i)+Vector2(0,170)
+	var available := collection.can_enter(i) if collection else i==1
+	if not available:
+		var age := clock-_lock_time
+		var touched := _lock==i and age<1.9
+		var wobble := 4.5*sin(age*37.)*(1.-smoothstep(.0,.52,age)) if touched else 0.
+		var ink := Quilt.SILK if touched or row_at(cursor)==i else Color("cfe8df")
+		var text: String = "走完"+NUM[i-1]+"楼，打开"+NUM[i]+"楼" if touched else NUM[i]+"楼"
+		var start := p.x-LETTER.get_string_size(text,0,-1,27).x*.5-19.
+		var key := Vector2(start+wobble,p.y-8.)
+		draw_arc(key-Vector2(0,3),7.3,PI,TAU,18,ink,2.45,true)
+		draw_rect(Rect2(key-Vector2(10,3),Vector2(20,16)),ink,false,2.45,true)
+		draw_line(key+Vector2(0,3),key+Vector2(0,8),ink,2.5,true)
+		draw_string(LETTER,Vector2(start+32,p.y),text,0,-1,27,ink)
+		return
+	var ink := Quilt.SILK if selected==i else WHITE
+	var width := DISPLAY.get_string_size(NAMES[i],0,-1,32).x+85.
+	var left := p-Vector2(width*.5,0)
+	draw_string(LETTER,left-Vector2(0,2),NUM[i]+"楼",0,-1,25,ink)
+	draw_circle(left+Vector2(67,-10),3.2,ink,true,-1.,true)
+	draw_string(DISPLAY,left+Vector2(85,0),NAMES[i],0,-1,32,ink)
+	if current==i:
+		draw_circle(left-Vector2(18,11),5.5,Color("ff9870"),true,-1.,true)
+	if selected==i:
+		var crest := left+Vector2(0,13)
+		_stroke(crest,crest+Vector2(width*.33,-13),crest+Vector2(width*.63,13),crest+Vector2(width,-3),ink,2.35)
 
 
 func _bookmark() -> void:

@@ -1,6 +1,6 @@
 # 把海送上六楼
 
-单人横屏互动短篇。点击 **起风** 从街口出发，点击 **楼层** 可直接进任意一层。用鼠标或单指按住、拖动、松开。小鱼的嘴尖对准落点。鼠标掠过物件、在旁边停一停，或用手指轻触，都能发现小动作。部分场景可以按住空白处拉近看，拖动观察四周，松手回到主机位。完成一层后，点击右下角继续。
+单人横屏互动短篇。网页点 **开始游戏**，游戏封面点 **起风**，从一楼街口出发。每完成一层就会解锁下一层。展开手帕或点游戏里的 **楼层**，可以重玩已解锁的楼层。用鼠标或单指按住、拖动、松开。小鱼的嘴尖对准落点。鼠标掠过物件、在旁边停一停，或用手指轻触，都能发现小动作。部分场景可以按住空白处拉近看，拖动观察四周，松手回到主机位。完成一层后，点击右下角继续。
 
 | 楼层 | 怎么把浪送上楼 | 还可以试试 |
 | --- | --- | --- |
@@ -15,7 +15,7 @@
 
 ## 夏天的针脚
 
-点左上角的绣圈或按 B 打开绣册。底部可以翻到各楼和「回忆」，也可以从楼层目录点每层的收藏数。去过的楼层会留下线索，点绣图能查看细节。走过一条街口路线后，从绣册回一楼可直接选路。街口还有别的走法，第一次上楼就能试。
+点左上角的绣圈或按 B 打开绣册。底部可以翻到各楼和「回忆」。解锁的楼层会留下线索，点绣图能查看细节。走过一条街口路线后，从绣册回一楼可直接选路。街口还有别的走法，第一次上楼就能试。
 
 每层绣齐后，翻到这层的绣册，点金色的演出名就能反复游玩。
 
@@ -41,8 +41,74 @@
 ## 观景与快捷键
 
 - 点击「看海」或在封面、二楼按 V 沿街观景。滚轮前后移动并定住镜头，空格暂停或继续。点击「回晾衣巷」、轻触画面或按 Esc 返回。
-- 1 至 6 直接选层，L 打开或关闭楼层目录，方向键及回车选中。M 切换声音，R 重玩本层，Esc 松手或退出目录。沿楼层顺序前进时，点一下或按空格可以加快镜头移动。
-- [本机网页](http://127.0.0.1:18476/) 由本机服务提供。启动与检查命令见 [AGENTS.md](AGENTS.md)。
+- 1 至 6 选择已解锁的楼层，L 打开或关闭楼层目录，方向键及回车选中。M 切换声音，R 重玩本层，Esc 松手或退出目录。沿楼层顺序前进时，点一下或按空格可以加快镜头移动。
+## 主题网站
+
+- 首页的手帕正面可以展开楼层地图，点绣在楼里的窗就能选层。翻到背面可进入幕后工作室。放映室可以直接跳到六层楼的镜头和片尾动画。
+- 打开「楼层」目录，点「回网站」可以暂停这一趟旅程。在同一页点「继续游戏」回到刚才的场景。送浪下楼后回到网站，可以保存本次旅程的明信片。刷新会清除本次画迹和明信片，保留已经解锁的楼层和收藏。
+- 声音档案馆里，点窗户可以听见各层的声音。试着敲一至三下四楼的扶手，留意六楼的灯。
+
+从仓库根目录运行以下命令，需要 Godot 4.8、Python 3 和 cwebp。打开 [本机网页](http://127.0.0.1:18476/)。
+
+```sh
+GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
+"$GODOT" --headless --path godot --editor --import
+python3 tools/build_site.py
+python3 tools/serve_web.py
+```
+
+`site/` 包含主题站、影片和网页美术资源。`tools/build_site.py` 将站点、游戏音效和字体许可汇集到 `export/web/` 并导出游戏。只编辑网页时可运行 `python3 tools/build_site.py --site-only` 复用现有游戏。服务器需支持 HTTP 字节范围请求，供播放器跳到指定片段。
+
+宣传片与六段楼层预览均为 1920 × 1080、30 帧/秒。构建时优先取 `export/trailer/把海送上六楼-宣传片-v7-1080p.mp4` 原片，缺少母版时取 `site/media/summer.mp4`。放映室和片尾入口共用影片地址，构建时按实际影片的修改时间更新缓存标识。
+
+放映室中的作者入口由 `site/index.html` 的 `bilibili-profile` 控制。填入作者的 B 站个人空间完整网址即可启用。制作簿的「详情」分别列出游戏、宣传片、网站与片名的统计。
+
+游戏里的小鱼由 `ui/minnow.gdshader` 按像素绘制。运行 `"$GODOT" --path godot --audio-driver Dummy --script "$PWD/tools/atelier/cursors.gd"`，可以从游戏导出网站同款的普通、悬停和按压指针。
+
+### 立体片名
+
+点击首页片名的任意一个字，打开对应的分件模型。拖动空白处旋转，滚轮或双指缩放。点「拆开看」观察笔画与道具的前后关系。「回到街口」关闭模型，暂停的旅程保留在当前页面。
+
+字模右上角的「音效」和 M 键控制动作声，切换汉字时保留本次会话的选择。每个字按需加载游戏录音。首页划过片名的声音随海风开关启停。放映室的「一朵浪上楼」和网站的 `#closing` 入口定位到片尾。
+
+`design/lettering/` 保存六份带材质的 Blender 工程。首页和游戏封面共用 `godot/ui/title/` 的网格、两层光照贴图和部件动作。顶点中的编号按个位标识汉字，十位标识联动部件。`site/hai/` 的查看器按字加载 GLB，沿用 Blender 中的父子层级和转轴。
+
+从源文件重建时使用 Blender 5.2、Node.js、cwebp，以及带 NumPy、SciPy、OpenCV、Pillow 的 Python 3。修改动作脚本后单独运行 `sh tools/lettering/bundle.sh` 即可更新查看器。
+
+```sh
+BLENDER="/Applications/Blender.app/Contents/MacOS/Blender"
+sculpt_letter() {
+  "$BLENDER" --background --factory-startup --python-exit-code 1 --python "tools/lettering/$1" -- "${@:2}"
+}
+npm install --prefix .local/hai three@0.180.0 esbuild@0.25.8
+python3 tools/lettering/ba/pigments.py
+python3 tools/lettering/song/paint.py
+python3 tools/lettering/lou/paint.py
+for glyph in ba hai song shang liu lou; do
+  sculpt_letter "$glyph/sculpt.py"
+done
+sh tools/lettering/bundle.sh
+sculpt_letter assemble.py passes metal
+sculpt_letter build_mesh.py
+for name in letters ornaments; do
+  cwebp -quiet -q 96 -alpha_q 99 ".local/letterpress/$name.png" -o "godot/ui/title/$name.webp"
+done
+"$GODOT" --headless --path godot --editor --import
+"$GODOT" --path godot --audio-driver Dummy --disable-render-loop --script "$PWD/tools/lettering/render.gd" -- "$PWD/.local/letterpress"
+cwebp -quiet -q 96 -alpha_q 100 .local/letterpress/title.png -o godot/ui/title/sign.webp
+"$GODOT" --headless --path godot --editor --import
+```
+
+`tools/lettering/tide.py` 控制片尾的六级水阶、浪头、绣鱼和片名收拢。Blender 将「送」各部件的逐帧姿态写入 `song.json`。合成时，`finish.gd` 用同一机位区分釉面、帆船、落日和青花碗，只给金黄笔画应用封面着色器的 `apricot` 函数。六个字排齐后停留 4 秒，再随海面一起淡出。下面的命令保留母片的前 2,507 帧，将片尾的 289 帧和 48 kHz 立体声混音 `design/lettering/soundtrack.m4a` 合成为 93.2 秒的宣传片，并生成网页用的 1080p 影片。把 `metal` 参数省去即可用 CPU 渲染。
+
+```sh
+sculpt_letter assemble.py film metal
+sh tools/lettering/compose.sh design/lettering/closing-shot.mp4 .local/letterpress/frames \
+  export/trailer/把海送上六楼-宣传片-v6-1080p.mp4 export/trailer/把海送上六楼-宣传片-v7-1080p.mp4 site/media/summer.mp4
+python3 tools/build_site.py --site-only
+```
+
+绣册的花枝、线轴与纽扣工程位于 `design/needlework/`。用 Blender 分别运行 `tools/atelier/notions.py -- bract` 和 `tools/atelier/notions.py -- spool`，将 `.local/needlecraft/` 下同名 PNG 以 cwebp 质量 94、透明度质量 100 编码到 `godot/ui/quilt/`。
 
 ## 运行结构
 
@@ -53,7 +119,7 @@ Godot 4.8 标准版打开 `godot/project.godot`。Web 预设使用 Compatibility
 - `shared/stage.gd` 提供光源、接触阴影、分辨率和材质。使用 `style("wood", Color("98592d"), .24)` 取得同场景内缓存的木材。可选 wood、plaster、metal、ceramic、cloth、rubber、stone。单件需要动态改参数时复制材质实例。
 - `shared/interior.gd` 负责室内窗框、帘子、倒角木作、陶盆和海湾。`world/architecture/houses.gd` 的 `setup(side_filter, first_bay, last_bay)` 可截取单侧连续街区，末列不包含在内。`shared/knock.gd` 供四楼和六楼重放敲击。
 - `cloth/` 与 `cast/` 把小鱼和鲸分别投到布面。布边和缝隙使用同一只鲸的实时纹理做柔化，搭桥处按手帕与两张床单的接触宽度控制透光。上跃和下潜时使用同一鲸网格延伸出布面。`sound/` 包含声音素材及混音控制，`ui/` 以原生分辨率绘制文字与线条。
-- `web/shell.html` 是 Godot Web 导出模板。小鱼沿浪线标记文件下载与场景准备进度，气泡和海面独立运动。首次进入时准备晾衣巷、一楼街口、外婆和玩家的手模。空闲时按楼层准备相邻场景的资源和几何。Web 首次绘制所需的材质、倒影和落日机位在小鱼加载页下分帧预热，镜头就绪后开始移动。
+- `web/shell.html` 是 Godot Web 导出模板。小鱼沿浪线标记文件下载与场景准备进度，气泡和海面独立运动。首次进入时准备晾衣巷、一楼街口、外婆和玩家的手模。空闲时按楼层准备相邻场景的资源和几何。网站按需加载同源的 `play.html`，入口和游戏共用 `site/progress.js` 的收藏状态。Web 首次绘制所需的材质、倒影和落日机位在小鱼加载页下分帧预热，镜头就绪后开始移动。
 - `tools/play_journey.gd` 检查观景返回、提示、各层操作、节奏传递和四种街口回程。二楼的触摸轨迹、手帕和鲸影接缝由 `tools/playtest.gd` 覆盖。`tools/check_route.gd` 用连续单指输入走一遍主线并计时，追加 `-- --explore` 覆盖四路回游、绣帆接力、葱花港、信箱、楼下街景、床头画和多次抖布。`tools/check_current.gd` 验证鱼群反应、有效落点与四种视口比例。前两项在图形渲染器下可追加 `-- --frames="$PWD/.local/frames"` 保存实机画面。
 - `tools/check_street_stitches.gd` 验证街口和晾衣巷的分支。`tools/check_stitches.gd` 从空绣册用单指操作收集 22 枚绣图，检查直接选层和回浪时的解锁条件。`tools/check_rewards.gd` 经绣册打开六种自由玩法和第七章，并检查本局记忆和收藏。两个全收集测试都使用独立的内存存档。
 - `tools/check_outdoor_show.gd` 检查街口合奏与鲸群喷泉，`tools/check_interior_show.gd` 检查餐桌夜航与楼道音乐会，`tools/check_summer_show.gd` 检查鱼风筝与床边的水母。
@@ -87,4 +153,6 @@ python3 tools/actors/bake_skin.py --godot "$GODOT"
 
 ## 许可
 
-[Godot 引擎](godot/GodotLicense.txt) · [Noto Sans SC](godot/ui/LetterLicense.txt) · [Poly Haven 材质与作者](godot/materials/Credits.txt)
+下列原画与材质使用内置 ImageGen 生成。[网站布景与绣片](design/site/Artwork.txt) · [题字与釉色](design/lettering/Artwork.txt) · [花叶与丝线](design/needlework/Artwork.txt)
+
+[Three.js](site/hai/ThreeLicense.txt) · [Godot 引擎](godot/GodotLicense.txt) · [Noto Sans SC](godot/ui/LetterLicense.txt) · [Poly Haven 材质与作者](godot/materials/Credits.txt)
