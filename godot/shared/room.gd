@@ -196,8 +196,9 @@ func wake_room(on := true, reflection := false) -> void:
 		var edges := (scene.get_viewport().get_visible_rect().size-Vector2(1600.,900.))*.5
 		fit(size,edges,reflection)
 	scene.process_mode = Node.PROCESS_MODE_INHERIT
-	for child in paused:
-		child.render_target_update_mode = paused[child]
+	for child in paused.keys():
+		if is_instance_valid(child):
+			child.render_target_update_mode = paused[child]
 	paused.clear()
 	if view:
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS

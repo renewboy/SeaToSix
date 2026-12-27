@@ -59,9 +59,9 @@ python3 tools/serve_web.py
 
 `site/` 包含主题站、影片和网页美术资源。`tools/build_site.py` 将站点、游戏音效和字体许可汇集到 `export/web/` 并导出游戏。只编辑网页时可运行 `python3 tools/build_site.py --site-only` 复用现有游戏。服务器需支持 HTTP 字节范围请求，供播放器跳到指定片段。
 
-宣传片与六段楼层预览均为 1920 × 1080、30 帧/秒。构建时优先取 `export/trailer/把海送上六楼-宣传片-v7-1080p.mp4` 原片，缺少母版时取 `site/media/summer.mp4`。放映室和片尾入口共用影片地址，构建时按实际影片的修改时间更新缓存标识。
+宣传片与六段楼层预览均为 1920 × 1080、30 帧/秒。构建时优先取 `export/trailer/把海送上六楼-宣传片-v8-1080p.mp4` 原片，缺少母版时取 `site/media/summer.mp4`。放映室和片尾入口共用影片地址，构建时按实际影片的修改时间更新缓存标识。
 
-放映室中的作者入口由 `site/index.html` 的 `bilibili-profile` 控制。填入作者的 B 站个人空间完整网址即可启用。制作簿的「详情」分别列出游戏、宣传片、网站与片名的统计。
+放映室中的视频入口由 `site/index.html` 的 `bilibili-video` 控制。填入宣传片的哔哩哔哩视频网址即可启用。制作簿的「详情」分别列出游戏、宣传片、网站与片名的统计。
 
 游戏里的小鱼由 `ui/minnow.gdshader` 按像素绘制。运行 `"$GODOT" --path godot --audio-driver Dummy --script "$PWD/tools/atelier/cursors.gd"`，可以从游戏导出网站同款的普通、悬停和按压指针。
 
@@ -99,14 +99,24 @@ cwebp -quiet -q 96 -alpha_q 100 .local/letterpress/title.png -o godot/ui/title/s
 "$GODOT" --headless --path godot --editor --import
 ```
 
-`tools/lettering/tide.py` 控制片尾的六级水阶、浪头、绣鱼和片名收拢。Blender 将「送」各部件的逐帧姿态写入 `song.json`。合成时，`finish.gd` 用同一机位区分釉面、帆船、落日和青花碗，只给金黄笔画应用封面着色器的 `apricot` 函数。六个字排齐后停留 4 秒，再随海面一起淡出。下面的命令保留母片的前 2,507 帧，将片尾的 289 帧和 48 kHz 立体声混音 `design/lettering/soundtrack.m4a` 合成为 93.2 秒的宣传片，并生成网页用的 1080p 影片。把 `metal` 参数省去即可用 CPU 渲染。
+`tools/lettering/tide.py` 控制片尾的六级水阶、浪头、绣鱼和片名收拢。Blender 将「送」各部件的逐帧姿态写入 `song.json`。合成时，`finish.gd` 用同一机位区分釉面、帆船、落日和青花碗，只给金黄笔画应用封面着色器的 `apricot` 函数。六个字排齐后停留 4 秒，再随海面一起淡出。宣传片共 2,796 帧，时长 93.2 秒。
+
+### 宣传片制作
+
+从仓库根目录执行 `sh tools/trailer/compose.sh`。FFmpeg 按 30 帧/秒拼接 `design/trailer/` 中的场景片段、窗前风铃和四段补拍镜头，配上 `design/lettering/soundtrack.m4a` 的 48 kHz 立体声混音。脚本输出投稿母版和 `site/media/summer.mp4`，检查帧数、音频长度并完整解码。运行 `python3 tools/build_site.py --site-only` 更新本机网页。
+
+`tools/trailer/` 保存实机摄影、剪辑表、调色和混音代码。`design/trailer/camera` 和 `links` 按两秒分段保存主摄影和补拍素材。`inserts` 保存游鱼图层。下面的命令在本机工作目录中抽查剪辑、重建混音。需要 C++17、FFmpeg、NumPy、SciPy、OpenCV 和 Pillow。
 
 ```sh
-sculpt_letter assemble.py film metal
-sh tools/lettering/compose.sh design/lettering/closing-shot.mp4 .local/letterpress/frames \
-  export/trailer/把海送上六楼-宣传片-v6-1080p.mp4 export/trailer/把海送上六楼-宣传片-v7-1080p.mp4 site/media/summer.mp4
-python3 tools/build_site.py --site-only
+mkdir -p .local/trailer-edit
+cd .local/trailer-edit
+clang++ -std=c++17 -O3 -dynamiclib ../../tools/trailer/paint.cc -o paint.dylib
+python3 ../../tools/trailer/edit/edit.py samples 50 1230 1430
+python3 ../../tools/trailer/edit/mix.py
+cd ../..
 ```
+
+用 `sh tools/trailer/shoot.sh` 重新录制风铃所在的镜头。渲染结果保存在 `.local/trailer-edit/`，审看后把对应的 window 和 bell 片段放入 `design/trailer/`，再执行合成。
 
 绣册的花枝、线轴与纽扣工程位于 `design/needlework/`。用 Blender 分别运行 `tools/atelier/notions.py -- bract` 和 `tools/atelier/notions.py -- spool`，将 `.local/needlecraft/` 下同名 PNG 以 cwebp 质量 94、透明度质量 100 编码到 `godot/ui/quilt/`。
 

@@ -26,7 +26,7 @@ def copy_asset(src, dst):
     # Prefer the original cut when it is on this machine. Rebuilds without
     # the editing workspace use the self-contained 1080p web encode.
     if src == ROOT / "site/media/summer.mp4":
-        master = ROOT / "export/trailer/把海送上六楼-宣传片-v7-1080p.mp4"
+        master = ROOT / "export/trailer/把海送上六楼-宣传片-v8-1080p.mp4"
         if master.is_file():
             src = master
     if dst.exists() and (dst.stat().st_size, dst.stat().st_mtime_ns) == (

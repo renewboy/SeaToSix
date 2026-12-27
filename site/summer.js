@@ -80,12 +80,11 @@ document.onkeydown = e => {
     selectFloor(selected+(e.key==='ArrowUp'?1:-1));
   }
 };
-const profile = $('meta[name="bilibili-profile"]').content.trim();
+const profile = $('meta[name="bilibili-video"]').content.trim();
 if (profile) {
   const link = $('.bilibili');
   link.href = profile;
   link.removeAttribute('aria-disabled');
-  link.querySelector('small').remove();
   link.insertAdjacentHTML('beforeend',icon('open'));
 }
 
