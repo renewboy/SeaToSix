@@ -95,8 +95,8 @@ func setup(side_filter := 0, first_bay := 0, last_bay := WEST.size()) -> void:
 		return
 	_curtain()
 	var chime := preload("res://world/architecture/chime.gd").new()
-	chime.position = Vector3(-4.48, 11.69, -2.31)
-	chime.build()
+	chime.position = Vector3(-4.48, 11.646, -2.31)
+	chime.build(true)
 	add_child(chime)
 	var kettle := preload("res://world/architecture/kettle.gd").new()
 	kettle.build()

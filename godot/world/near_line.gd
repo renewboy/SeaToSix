@@ -29,6 +29,7 @@ var _close: bool
 var clearance := INF
 var garments := 0
 var _grip := Vector3.ZERO
+var near_clothes: AABB
 
 
 func setup() -> void:
@@ -45,6 +46,10 @@ func setup() -> void:
 	_garment(1.333,0.822,0.792,SHIRT,Color("fff7ed"))
 	_grip = _along(1.744)-UP*.218+_out*.036
 	_garment(2.25,0.52,0.414,SHIRT,Color("c2402a"))
+	# Include both panels and their travel towards the camera in a gust.
+	near_clothes = AABB(_along(.29),Vector3.ZERO).expand(_along(_last_end))
+	near_clothes.position -= Vector3(.17,1.08,.28)
+	near_clothes.size += Vector3(.53,1.14,1.2)
 
 	# Each distant line has its own wall lugs. Endpoints are on masonry piers,
 	# clear of window leaves, planters, the moving camera and the roofline.
@@ -256,31 +261,40 @@ func _garment(q: float, width: float, length_m: float, cut: int, dye: Color) -> 
 				span = 0.55+0.445*sin(clampf(v/0.173,0,1)*PI*0.5)-0.08*smoothstep(.174,.295,v)-0.259*smoothstep(0.29,0.351,v)
 				underarm = smoothstep(0.145,0.32,v)*(1.0-smoothstep(0.32,0.53,v))
 				span += 0.037*smoothstep(0.34,1.0,v)
-			elif tank:
-				span = 0.78+0.176*smoothstep(0.16,0.44,v)
 			for j in slices+1:
 				var u := float(j)/slices
 				var h := absf(2*u-1)
-				var along := q+width*(0.5+(u-0.5)*span)
 				var drop := v
+				var seam_v := v
 				if shirt:
 					var neck := sqrt(maxf(0,1-pow(h/0.51,2.0)))
-					drop += (1-v)*(0.036+0.057*front+0.043)*neck
+					# Finish the neck shaping before the sleeves taper inwards.
+					var opening := (.079+.057*front)*neck
+					drop += (1.-smoothstep(.0,.289,v))*opening
+					# Space buttons along the actual length of the placket.
+					seam_v = lerpf((drop-opening)/(1.-opening),v,smoothstep(.06,.21,h))
 					drop += 0.022*h*underarm
 				elif tank:
 					var neck := pow(maxf(0,1-pow(h/0.69,2.0)),0.56)
-					var arm := pow(maxf(0,(h-0.863)/0.137),0.61)
-					drop += (1.0-v)*(neck*(0.167+0.071*front)+arm*0.37)
+					var arm := smoothstep(.863,1.,h)
+					# Flare the side seam at its actual height around the armhole.
+					drop += (1.-v)*arm*.37
+					span = .78+.176*smoothstep(.0,.47,drop)
+					drop += (1.-v)*neck*(.167+.071*front)
 				else:
 					drop += (1.0-v)*(0.023*sin(PI*u)-0.004)
+				var along := q+width*(0.5+(u-0.5)*span)
 				drop += v*v*0.023*sin(6.2*u+phase)
 				if trousers:
 					along += signf(u-0.5)*0.023*width*v*(1.0-h)
 				var root := _along(along)
 				var tension := minf(1.0,drop*3.5)
 				var ripple := sin(u*18.5+3.1*v+phase)+0.22*sin(38*u-4.0*v+2.9*phase)
-				var at_pin := absf(along-q-0.5*width)-width*(0.5-peg)
-				var gathered := sin(21*atan2(at_pin,0.058+drop*length_m))*exp(-4.5*drop)
+				var from_center := along-q-0.5*width
+				var at_pin := sqrt(from_center*from_center+.00036)-width*(0.5-peg)
+				# Keep the folds wider than the spacing of the shoulder vertices.
+				var gathered := sin(13.*atan2(at_pin,.105+drop*length_m))*exp(-5.*drop)
+				gathered *= 1.-smoothstep(.078,.24,absf(at_pin))
 				var belly := 0.061*sin(PI*u) + 0.004
 				var neck_face := exp(-37.0*v)
 				var depth := tension*(0.020*ripple+0.017*gathered+front*belly)
@@ -295,7 +309,7 @@ func _garment(q: float, width: float, length_m: float, cut: int, dye: Color) -> 
 				# same value across both panels and both pins.
 				var response := Vector2(movement,8.*garments+cut+front*0.12+1.0)
 				var pigment := Color(dye,0.5+0.5*_out.x)
-				_fabric.vertex(pos,_out,pigment,Vector2(u,v),response)
+				_fabric.vertex(pos,_out,pigment,Vector2(u,seam_v),response)
 				if j>0 and row>0 and not (trousers and row>6 and j in [slices/2,slices/2+1]):
 					var k := _fabric.vertices.size()-1
 					_fabric.quad(k-slices-2,k-1,k,k-slices-1)

@@ -168,20 +168,27 @@ func _hand(index: int, intended: Vector3, chest: Transform3D, lift: float, fold:
 		# Roll the needle between the thumb and forefinger without lifting
 		# either pad off the hem. The three free fingers follow the pull.
 		hand = Basis(forward,sewing*(-.17+.44*draw_thread))*hand
+	elif fold>0.:
+		# Turn the back of the hand up around the wrist-to-pinch line.
+		hand = Basis(forward,.17*fold)*hand
 	var reach := cover if index==0 else 0.
+	var thumb_slide := Vector3.ZERO
 	if reach>0.:
 		# Open the pinch and pass ABOVE the knuckles before lowering four pads.
 		# The forearm triangle pivots at the shoulder, keeping both bones rigid.
 		var open := smoothstep(.0,.65,reach)
 		var sweep := sin(PI*reach)
 		var rest := _palm(Vector3(-.042,-.091,.026),Vector3(-1.,.37,.02))
-		var palm := Basis.from_euler(Vector3(.27074,-.16529,.51781),EULER_ORDER_ZYX)*rest.inverse()
+		var palm := Basis.from_euler(Vector3(.26550,-.12876,.43365),EULER_ORDER_ZYX)*rest.inverse()
 		hand = hand.slerp(palm,smoothstep(.0,.94,reach))
-		close = close.slerp(Basis(Z,.568-.28*sweep),open)
-		oppose = oppose.slerp(Basis(Vector3(-.38534,0.,-.477).normalized(),.6132),open)
-		distal = distal.slerp(Basis(Z,.3234-.21*sweep),open)
+		close = close.slerp(Basis(Z,.57716-.28*sweep),open)
+		# The thumb base glides as the pad rolls onto the child's knuckle.
+		var thumb_rest := Vector3(.050573,-.580476,-.372635)
+		thumb_slide = Vector3(.001865,.004051,.004802)*open
+		oppose = oppose.slerp(Basis(thumb_rest.normalized(),thumb_rest.length()),open)
+		distal = distal.slerp(Basis(Z,.36420-.21*sweep),open)
 		tip = hinge+distal*(fore-hinge)
-		pad = (joints[4]+oppose*(thumb-joints[4])).lerp(joints[3]+close*(tip-joints[3]),.49)
+		pad = (joints[4]+thumb_slide+oppose*(thumb-joints[4])).lerp(joints[3]+close*(tip-joints[3]),.49)
 		wrist = wrist.lerp((resting_wrist-figure.position)/HEIGHT,reach)+Vector3(-.009,.051,.002)*sweep
 		axis = (wrist-root).normalized()
 		d = clampf(wrist.distance_to(root),absf(a-b)+.002,a+b-.002)
@@ -215,6 +222,7 @@ func _hand(index: int, intended: Vector3, chest: Transform3D, lift: float, fold:
 	_bone(offset+1,upper,forearm)
 	_bone(offset+2,forearm,hand)
 	rig.set_bone_pose_rotation(offset+3,close.get_rotation_quaternion())
+	rig.set_bone_pose_position(offset+4,rig.get_bone_rest(offset+4).origin+thumb_slide)
 	rig.set_bone_pose_rotation(offset+4,oppose.get_rotation_quaternion())
 	rig.set_bone_pose_rotation(29+index,distal.get_rotation_quaternion())
 	const KNUCKLES := [.0103,.0125,.0124]
@@ -231,10 +239,15 @@ func _hand(index: int, intended: Vector3, chest: Transform3D, lift: float, fold:
 			bend += wave*.148
 			inward += sewing*(.14+.17*draw_thread)
 			bend += sewing*.14
+		else:
+			# The index and thumb take the weight. Relax the other three
+			# fingers in a graduated arc as the bundle narrows.
+			inward = lerpf(inward,.71+.024*j+.047*squeeze,fold)
+			bend = lerpf(bend,.35+.112*j+.054*squeeze,fold)
 		if reach>0.:
 			var open := smoothstep(.0,.68,reach)
-			inward = lerpf(inward,[.44592,.21894,.51871][j]-.31*sin(PI*reach),open)
-			bend = lerpf(bend,[.33805,.25555,.3379][j]-.26*sin(PI*reach),open)
+			inward = lerpf(inward,[.49587,.30303,.51871][j]-.31*sin(PI*reach),open)
+			bend = lerpf(bend,[.33465,.23549,.3379][j]-.26*sin(PI*reach),open)
 		_joint_at(bone,-s*inward,Vector3(s*KNUCKLES[j],.0013,.0)*contact)
 		_joint_at(bone+1,-s*bend,Vector3(s*HINGES[j],.004 if j==2 else .0,.0)*contact)
 	grips[index] = figure.position+(wrist+hand*(pad-joints[2]))*HEIGHT

@@ -64,9 +64,15 @@ float strand(float dist, float radius) {
 }
 
 float stitch_line(vec2 uv) {
-	float running = step(.24,fract(uv.x*115.));
-	float visible = 1.-smoothstep(.23,.78,fwidth(uv.x)*115.);
-	return strand(uv.y-.037,.0019)*mix(.45,running,visible);
+	float pitch = uv.x*115.;
+	float blur = max(.001,.5*fwidth(pitch));
+	float running = 1.-smoothstep(.36-blur,.36+blur,abs(fract(pitch)-.5));
+	return strand(uv.y-.037,.0019)*mix(running,.72,smoothstep(.12,.43,blur));
+}
+
+float silk_edge(float d) {
+	float width = max(.0001,.66*fwidth(d));
+	return 1.-smoothstep(-width,width,d);
 }
 
 void fragment() {
@@ -100,10 +106,10 @@ void fragment() {
 		pigment = mix(pigment,vec3(1.,.847,.6),.68*cuff);
 		// A little stitched sail on the child's shirt.
 		vec2 sail = (UV-vec2(.69,.465))*vec2(.76,.81);
-		float fabric = max(step(abs(sail.x-.011-.19*sail.y),.024+.39*sail.y)*step(-.061,sail.y)*step(sail.y,.0),
-			step(abs(sail.x+.036+.27*sail.y),.018+.43*sail.y)*step(-.04,sail.y)*step(sail.y,.0));
-		float hull = step(abs(sail.x),.071-1.04*sail.y)*step(.009,sail.y)*step(sail.y,.03);
-		float embroidery = .92+.054*sin(u*590.);
+		float fabric = max(silk_edge(abs(sail.x-.011-.19*sail.y)-.024-.39*sail.y),
+			silk_edge(abs(sail.x+.036+.27*sail.y)-.018-.43*sail.y))*silk_edge(sail.y);
+		float hull = silk_edge(abs(sail.x)-.071+1.04*sail.y)*silk_edge(abs(sail.y-.0195)-.0105);
+		float embroidery = .92+.054*sin(u*590.)*(1.-smoothstep(1.,3.,fwidth(u)*590.));
 		pigment = mix(pigment,vec3(1.,.933,.736),fabric*embroidery);
 		pigment = mix(pigment,vec3(.13,.31,.42),hull);
 		if (ordinal==2.) {
@@ -117,6 +123,13 @@ void fragment() {
 	float seam = .79+.21*smoothstep(.0,.066,side);
 	float fold = 1.-.13*inside-.14*(1.-smoothstep(.0,1.,rib));
 	float occlusion = 1.-.16*exp(-abs(v-.01)*15.);
+	// The lower lip shades the inside of the collar in cloth coordinates.
+	if (cut<1.5) {
+		float neck = cut==1. ? .255 : .345;
+		float opening = sqrt(max(0.,1.-pow(abs(u-.5)/neck,2.)));
+		float lip_at = (cut==1. ? .116 : .157)*opening;
+		occlusion -= inside*.28*opening*exp(-abs(v-lip_at)*21.);
+	}
 	float weave_shadow = 1.-.184*smoothstep(.53,.90,pigment.g);
 	vec3 cotton = pigment*fold*seam*(occlusion+grain+rib_light)*weave_shadow;
 	float tension = sin(23.1*u+4.21*v+sin(spot.y*2.5));

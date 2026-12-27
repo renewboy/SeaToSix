@@ -1385,7 +1385,7 @@ func tick(dt: float) -> void:
 	# A shared settling motion keeps both wrists and the fabric in contact.
 	var rest_delta := Vector3(.001*sin(clock*2.1),-.004+.0018*sin(clock*1.62),.001*cos(clock*1.62))*hold
 	a+=rest_delta
-	grandma.resting_wrist = a+Vector3(-.12707,.07728,-.07036)
+	grandma.resting_wrist = a+Vector3(-.12714,.07830,-.06942)
 	var below := smoothstep(.51,1.81,dream)*(1.-smoothstep(4.21,5.94,dream)) if phase==MEMORY else 0.
 	# Follow the approaching hands rather than extending the forearm to the bed.
 	var lean := smoothstep(.0,.992,crease)

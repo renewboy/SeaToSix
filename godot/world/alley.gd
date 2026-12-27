@@ -51,6 +51,9 @@ func setup() -> void:
 	# The contact pass works on the depth of the street only. UI, cotton and
 	# the creatures use independent views and keep their native sharpness.
 	contact = Kit.occlusion(lens)
+	# The cotton shader shades its two thin, backlit layers together.
+	contact.set_shader_parameter("relief_center",linen.near_clothes.get_center())
+	contact.set_shader_parameter("relief_extent",linen.near_clothes.size*.5)
 	paint.shader = preload("res://world/evening.gdshader")
 	stage.material = paint
 	stage.texture = view.get_texture()

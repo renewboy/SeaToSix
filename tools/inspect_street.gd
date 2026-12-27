@@ -55,8 +55,19 @@ class Lines:
 
 	func _garment(q: float, width: float, height: float, cut: int, color: Color) -> void:
 		var verts := _fabric.vertices.size()
+		var start := _fabric.indices.size()
 		super._garment(q,width,height,cut,color)
 		var tx := (_span*Vector3(1,0,1)).normalized()
+		# Project onto the hanging pattern. A reversed triangle folds the
+		# collar or armhole through the neighbouring row even in still air.
+		var facing := tx.cross(Vector3.UP)
+		var flipped := 0
+		for i in range(start,_fabric.indices.size(),3):
+			var a := _fabric.vertices[_fabric.indices[i]]
+			var b := _fabric.vertices[_fabric.indices[i+1]]
+			var c := _fabric.vertices[_fabric.indices[i+2]]
+			if (b-a).cross(c-a).dot(facing)<=0.:
+				flipped+=1
 		var low := INF
 		var high := -INF
 		var closest := [INF,INF]
@@ -72,7 +83,7 @@ class Lines:
 			high = maxf(high,along+error)
 			for j in 2:
 				closest[j] = minf(closest[j],position.distance_to(pins[-2+j]))
-		patterns.append({"line":number,"min":low,"max":high,"pin":maxf(closest[0],closest[1])})
+		patterns.append({"line":number,"min":low,"max":high,"pin":maxf(closest[0],closest[1]),"flipped":flipped})
 
 
 class Drainage:
@@ -110,6 +121,8 @@ func _initialize() -> void:
 	var max_pin := 0.0
 	for i in lines.patterns.size():
 		var pat := lines.patterns[i]
+		if pat.flipped:
+			faults.append("Garment %d has %d inverted triangles" % [i+1,pat.flipped])
 		max_pin = maxf(max_pin,pat.pin)
 		if i>0 and lines.patterns[i-1].line == pat.line:
 			var gap: float = pat.min - lines.patterns[i-1].max
