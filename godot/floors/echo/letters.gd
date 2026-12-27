@@ -4,7 +4,7 @@ const Surface := preload("res://world/details/surface.gd")
 const Shell := preload("res://floors/echo/shell.gd")
 const INK := [Color("59dcff"),Color("ffac35"),Color("ff5e79")]
 const STEPS := 176
-const FLOCK := 24
+const FLOCK := 9
 var flock := MultiMesh.new()
 var paper := ShaderMaterial.new()
 var path := ShaderMaterial.new()
@@ -114,8 +114,10 @@ func fly(beat: float, swell: float, color: Vector3) -> void:
 	path.set_shader_parameter("swell",swell)
 	path.set_shader_parameter("tint",color)
 	var n := 0
-	for i in FLOCK:
-		var start := float(i%3)*.49+4.*floorf(float(i)/3.)+.33
+	# Three birds leave every four beats. Keep only cohorts still in flight.
+	var group := mini(16,floori(beat/4.))
+	for i in range(3*maxi(0,group-2),3*(group+1)):
+		var start := float(i%3)*.5+4.*floorf(float(i)/3.)+.33
 		var u := (beat-start)/(6.57+.24*(i%3))
 		if u<=0. or u>=1.: continue
 		var p := _route(u,i)

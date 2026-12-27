@@ -26,3 +26,8 @@ summer_skin.png is derived from the game's original grandmother model.
 Offline facial texture restoration used GFPGAN v1.3 by Tencent ARC.
 https://github.com/TencentARC/GFPGAN
 GFPGAN is released under Apache License 2.0.
+
+四楼 · 楼道音乐会
+《外婆的澎湖湾》器乐选段，词曲叶佳修，制谱老姚吉他。
+依据用户提供的两页吉他谱与简谱录制。乐器音色来自 macOS DLS。
+本地试听，未提供公开发行授权。

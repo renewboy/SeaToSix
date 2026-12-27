@@ -2,7 +2,11 @@ extends RefCounted
 ## A letterbox remembers one layer of the player's performance.
 ## Attacks sound immediately. Only released gestures enter a repeating voice.
 const Shell := preload("res://floors/echo/shell.gd")
-const CYCLE := 4.8
+# G major, 2/4. Four measures per recorded gesture loop.
+const BEAT := 60./100.
+const BAR := 2.*BEAT
+const CYCLE := 4.*BAR
+const DURATION := 37.*BAR
 const LIMIT := 16
 const COLOURS := [Vector3(.44,.95,1.),Vector3(1.,.68,.22),Vector3(.99,.42,.63)]
 const LABELS := ["第一只信箱","第二只信箱","第三只信箱"]
@@ -25,19 +29,24 @@ var _swell := -8.
 
 
 const Letters := preload("res://floors/echo/letters.gd")
-const BAR := 3.
-const DURATION := BAR*8.
 const HUES := [Vector3(.41,.83,1.),Vector3(1.,.44,.21),Vector3(.09,.88,.78),Vector3(1.,.57,.19),
 	Vector3(.83,.31,.95),Vector3(.29,.71,1.),Vector3(1.,.34,.36),Vector3(1.,.78,.36)]
-# Cue times follow the attacks of the hall recording, including the first
-# six mallet strikes, sustained flute, and the space after the last chord.
-# 0..2 are rails, 4..6 the landing instruments, 7..9 the letterboxes.
+# Quarter-note offsets and destinations. 0..2 are rails, 4..6 the
+# landing instruments and 7..9 the letterboxes. Leave the two rests
+# before the last line open for the player's own knocks.
 const CUES := [
-	Vector2(.0,0),Vector2(.375,6),Vector2(.75,2),Vector2(1.125,1),Vector2(1.50,5),Vector2(2.25,4),
-	Vector2(3.,7),Vector2(3.75,8),Vector2(4.5,9),Vector2(5.25,6),Vector2(6.,4),
-	Vector2(11.32,5),Vector2(12.,1),Vector2(12.75,2),Vector2(15.,4),Vector2(16.09,8),
-	Vector2(16.46,6),Vector2(17.2,5),Vector2(18.,7),Vector2(18.74,9),Vector2(19.51,6),
-	Vector2(19.89,1),Vector2(20.28,2),Vector2(21.,5),
+	Vector2(0,0),Vector2(.5,1),Vector2(1,2),Vector2(2,6),Vector2(2.5,4),Vector2(4,7),Vector2(5,8),Vector2(6,9),
+	Vector2(8,4),Vector2(9,5),Vector2(10,6),Vector2(11,4),Vector2(12,1),Vector2(13.5,2),Vector2(14,5),
+	Vector2(16,7),Vector2(17,8),Vector2(17.75,9),Vector2(18,6),Vector2(19,4),Vector2(20,0),Vector2(21,1),Vector2(22,2),
+	Vector2(24,5),Vector2(25,6),Vector2(26,4),Vector2(27.5,1),Vector2(28,7),Vector2(29,8),Vector2(30,9),
+	# Refrain, then the paired calls before the final line.
+	Vector2(32,6),Vector2(33,1),Vector2(33.5,2),Vector2(34,4),Vector2(35,0),
+	Vector2(36,7),Vector2(36.5,8),Vector2(37,9),Vector2(38,6),Vector2(39,5),
+	Vector2(40,4),Vector2(41.5,2),Vector2(42,1),Vector2(43,0),Vector2(44,6),Vector2(45.5,5),Vector2(46,4),
+	Vector2(48,2),Vector2(49.5,6),Vector2(50,9),Vector2(51,8),Vector2(52,7),Vector2(53,1),Vector2(54,4),
+	Vector2(56,7),Vector2(56.5,8),Vector2(58,8),Vector2(58.5,9),Vector2(60,4),Vector2(61,5),Vector2(62,6),Vector2(63,2),
+	Vector2(64,4),Vector2(65,6),Vector2(66,2),Vector2(67.5,1),Vector2(68,0),Vector2(69,7),Vector2(69.5,8),
+	Vector2(70,9),Vector2(72,5),
 ]
 var stage := Letters.new()
 var playing := false
@@ -48,7 +57,6 @@ var _stopped := -1.
 var _last := -1
 var _next := 0
 var _pulse := .0
-var _cycle := CYCLE
 var _strength := .0
 var _tone := HUES[0] as Vector3
 var _last_sound := 0
@@ -72,16 +80,6 @@ func near_lamp(f: Node, p: Vector2) -> bool:
 	return p.distance_to(lamp(f))<71. or p.distance_to(f.at(f.gallery._house.global_position))<52.
 
 
-func _tempo(f: Node, seconds: float) -> void:
-	# Keep each voice's current phrase position across the tempo change.
-	for track: Array in voices:
-		for note: Knock in track:
-			note.next = f.clock+(note.next-f.clock)*seconds/_cycle
-	for note in pending:
-		note.next = f.clock+(note.next-f.clock)*seconds/_cycle
-	_cycle = seconds
-
-
 func toggle(f: Node) -> void:
 	if playing:
 		_stop(f)
@@ -91,7 +89,6 @@ func toggle(f: Node) -> void:
 		_started = f.clock
 		_last = -1
 		_next = 0
-		_tempo(f,2.*BAR)
 		_last_sound = f.sound.get_instance_id()
 		f.sound.cue(&"hall_show")
 	f.tick(0.)
@@ -102,7 +99,6 @@ func _stop(f: Node) -> void:
 		f.sound.cue(&"show_stop")
 	if playing:
 		_stopped = f.clock
-		_tempo(f,CYCLE)
 	playing = false
 	stage.hide()
 	f.gallery._lines.set_shader_parameter("music",Vector4.ZERO)
@@ -146,27 +142,27 @@ func _score(f: Node, dt: float) -> void:
 	if elapsed>=DURATION:
 		_stop(f)
 		return
-	var b := 4.*elapsed/BAR
+	var b := elapsed/BEAT
 	var beat := floori(b)
-	bar = mini(7,beat/4)
-	var in_bar := beat%4
-	_tone = HUES[bar].lerp(HUES[(bar+1)%8],smoothstep(3.,4.,b-bar*4.))
-	_strength = smoothstep(.0,.8,b)*(1.-smoothstep(29.3,32.,b))
+	bar = floori(b*.5)
+	var phrase := mini(7,floori(b/8.))
+	_tone = HUES[phrase].lerp(HUES[mini(7,phrase+1)],smoothstep(6.,8.,b-phrase*8.))
+	_strength = smoothstep(.0,.8,b)*(1.-smoothstep(70.,74.,b))
 	var hall = f.gallery
 	# Jump to the currently audible accent after a dropped frame.
 	var previous := _next
-	while _next<CUES.size() and elapsed>=CUES[_next].x: _next+=1
+	while _next<CUES.size() and b>=CUES[_next].x: _next+=1
 	if _next>previous:
 		_accent(f,int(CUES[_next-1].y),f.clock)
 	if beat!=_last:
 		_last = beat
-		if in_bar==0:
-			if bar in [2,4,6]: hall.secret = f.clock
-			for i in 3: hall.landing.notes[i] = f.clock+.36*i
-	if bar in [2,3]:
-		hall.tracer = smoothstep(6.,11.32,elapsed)
+		if beat%4==0 and beat<70:
+			if bar in [4,12,16,24,32]: hall.secret = f.clock
+			for i in 3: hall.landing.notes[i] = f.clock+BEAT*.5*i
+	if bar in [7,15,23,27,35]:
+		hall.tracer = smoothstep(0.,2.,b-2.*bar)
 		hall.ring_at = f.clock
-	_pulse = exp(-4.3*(elapsed-CUES[maxi(0,_next-1)].x))
+	_pulse = exp(-4.3*(elapsed-BEAT*CUES[maxi(0,_next-1)].x))
 	hall._lines.set_shader_parameter("measure",b*.25)
 	hall._lines.set_shader_parameter("music",Vector4(_tone.x,_tone.y,_tone.z,_strength*(.69+.25*_pulse)))
 	stage.fly(b,_strength,_tone)
@@ -178,10 +174,10 @@ func _lighting(f: Node) -> void:
 		var glint := .5+.5*cos(f.clock*3.)
 		hall._lantern.material_override.set_shader_parameter("gain",1.19+.78*glint)
 		return
-	var b := 4.*elapsed/BAR
+	var b := elapsed/BEAT
 	var pulse := _pulse
 	var shine := .49+.39*pulse
-	var finale := smoothstep(23.6,28.,b)*(1.-smoothstep(30.,32.,b))
+	var finale := smoothstep(64.,70.,b)*(1.-smoothstep(72.,74.,b))
 	hall._house.animate(f.clock,.84,shine,.98*finale)
 	hall._lantern.material_override.set_shader_parameter("gain",1.33+.76*pulse+.88*finale)
 	hall._flood.light_energy += .39*shine
@@ -219,7 +215,7 @@ static func build(gallery: Node3D) -> void:
 func strike(t: float, site: Vector3, kind: int, u := .5, rung := -1.) -> void:
 	if pending.size()>=LIMIT: return
 	var note := Knock.new()
-	note.next = t+_cycle
+	note.next = t+CYCLE
 	note.site = site
 	note.kind = kind
 	note.position = u
@@ -246,7 +242,7 @@ func commit(f: Node, branch: int) -> void:
 	for note in pending:
 		if layer.size()==LIMIT: layer.pop_front()
 		# Holding through an entire cycle must not produce a burst on release.
-		if note.next<=f.clock: note.next += (1.+floor((f.clock-note.next)/_cycle))*_cycle
+		if note.next<=f.clock: note.next += (1.+floor((f.clock-note.next)/CYCLE))*CYCLE
 		layer.append(note)
 	pending.clear()
 	if not voices[0].is_empty() and not voices[1].is_empty() and not voices[2].is_empty() and f.clock>_next_chorus:
@@ -285,8 +281,8 @@ func pose(f: Node, dt: float) -> void:
 		for note: Knock in voices[i]:
 			if f.clock>=note.next:
 				_respond(f,note,i)
-				note.next += (1.+floorf((f.clock-note.next)/_cycle))*_cycle
-			var phase := 1.-clampf((note.next-f.clock)/_cycle,0.,1.)
+				note.next += (1.+floorf((f.clock-note.next)/CYCLE))*CYCLE
+			var phase := 1.-clampf((note.next-f.clock)/CYCLE,0.,1.)
 			stage.deliver(i,note.site,phase)
 			var p := Shell.spiral(7.2+phase*8.62,.662+.112*i,-1.14)
 			var radius := p.distance_to(Shell.EYE)*(.0063+.01*exp(-12.*phase))
@@ -296,14 +292,14 @@ func pose(f: Node, dt: float) -> void:
 			light_count+=1
 	score.visible_instance_count = light_count
 	stage.settle()
-	var u := fposmod(f.clock/_cycle,1.)
+	var u := fposmod(f.clock/CYCLE,1.)
 	var energy := exp(-3.48*(f.clock-_swell))
 	var hall = f.gallery
 	var focus := .54+.119*cos(TAU*u)+.32*energy
 	hall.winding = 1.
 	hall.current = f.tide_state
 	if playing:
-		u = fposmod(elapsed/BAR,1.)
+		u = fposmod(elapsed/(2.*BAR),1.)
 		focus = .64+.13*cos(TAU*u)+.19*_pulse+.18*energy
 	hall.animate(f.clock,dt,focus,u,.0,true,f.touched,f.amount,10.,false)
 	_lighting(f)
@@ -321,9 +317,9 @@ func pose(f: Node, dt: float) -> void:
 	elif f.clock-_changed<2.13:
 		f.hint(LABELS[selected]+("空了" if _cleared else "收下你的节奏"))
 	elif playing:
-		if bar in [0,7]:
+		if bar in [0,1,2,16,17,18]:
 			f.hint("敲敲门窗，和它们合奏。再点灯停下")
-		elif bar in [2,5]:
+		elif bar in [5,6,7,23,24,25]:
 			f.hint("点信箱叠加一层声音，长按清空这一层")
 		else:
 			f.hint("")
