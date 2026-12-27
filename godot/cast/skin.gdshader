@@ -8,6 +8,7 @@ uniform float clock;
 uniform float rise;
 uniform float blink;
 uniform float spine_arc;
+uniform float opal = 0.;
 // Orthographic cloth stage. The other cameras use the rest-space mesh.
 uniform bool threaded = false;
 uniform vec4 backbone[33];
@@ -229,5 +230,6 @@ void fragment() {
 	if (part == 0. && abs(s - 214.) < 54. && abs(y + 46.) < 42.) {
 		col = eye(col, vec2(214. - s, y + 46.));
 	}
+	col = mix(col,col*vec3(.78,1.17,1.08)+vec3(.12,.086,.083),opal);
 	ALBEDO = max(vec3(.0), OUTPUT_IS_SRGB ? col : pow(max(col,vec3(.0)), vec3(2.2)));
 }

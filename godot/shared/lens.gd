@@ -3,10 +3,16 @@ extends Camera3D
 ## more world on either axis. Use the same projection for both input paths.
 const BASE := Vector2(1600,900)
 var frame := BASE
+var inspection := 0.:
+	set(value):
+		if is_equal_approx(value,inspection):
+			return
+		inspection = value
+		angle = angle
 var angle := 48.:
 	set(value):
 		angle = value
-		fov = rad_to_deg(2.*atan(tan(deg_to_rad(value*.5))*frame.y/BASE.y))
+		fov = rad_to_deg(2.*atan(tan(deg_to_rad(value*.5))*frame.y/BASE.y/(1.+inspection*.32)))
 
 
 func fit(size: Vector2) -> void:

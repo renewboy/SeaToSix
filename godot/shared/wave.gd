@@ -13,7 +13,8 @@ var _cursor := Vector2(-500,-500)
 var _tip := Vector2.ZERO
 var _age := 0.
 var _look := Vector2.ZERO
-var _before := -1
+var _observing := false
+var _zoom := 0.
 var _paint := ShaderMaterial.new()
 var _fish: Array[MeshInstance3D] = []
 var _splash := ColorRect.new()
@@ -43,6 +44,12 @@ func land(index: int, actor: Node, story: Dictionary) -> void:
 	if index==7:
 		return
 	var previous: Dictionary = story.get("passages",{}).get(index-1,{})
+	# Replaying a floor replaces that floor's bond and route.
+	var bond := .16
+	for i in range(1,index):
+		var saved: Dictionary = story.get("passages",{}).get(i,{})
+		bond = saved.get("trust",bond)
+	tide.trust = bond
 	tide.energy = previous.get("crest",.42)
 	tide.direction = previous.get("direction",Vector2.RIGHT)
 	if index==2:
@@ -61,53 +68,77 @@ func remember(actor: Node, story: Dictionary) -> void:
 		story.passages = {}
 	if floor_no==3 and story.get("supper",{}).get("red",false):
 		tide.trust = minf(1.,tide.trust+.2)
+	if floor_no==2 and actor.rescued_red:
+		tide.trust = minf(1.,tide.trust+.16)
+	var entry := {"crest":tide.energy,"direction":tide.direction,"path":tide.route.duplicate(),
+			"strokes":tide.strokes.duplicate(true),"trust":tide.trust}
 	if floor_no==2:
-		tide.trust = minf(1.,tide.trust+.09)
-	var entry := {"crest":tide.energy,"direction":tide.direction,"path":tide.route.duplicate(),"trust":tide.trust}
-	if floor_no==2:
+		entry["rescued"] = actor.rescued_red
+		entry["sail"] = actor.sail.arrivals
 		entry["course"] = actor.course
 		entry["reach"] = actor.reach
 		entry["clip"] = actor.clip_found
 	story.passages[floor_no] = entry
 
 
+func begin(actor: Node) -> void:
+	actor.wave_result = 0
+	actor.wave_edge = Vector2.ZERO
+	actor.wave_kind = &""
+
+
+func _edge(actor: Node, hand: Vector2) -> Vector2:
+	return hand if actor.wave_edge==Vector2.ZERO else actor.wave_edge
+
+
 func catch_at(actor: Node, p: Vector2) -> void:
 	if not floor_no in range(1,7):
 		return
 	_held = actor.carrying_water()
-	_free = not _held and floor_no in [1,3,4,5] and actor.marker!=Vector2.ZERO
+	_free = not _held and floor_no!=2 and actor.marker!=Vector2.ZERO and actor.wave_kind==&""
 	if floor_no==5 and (actor.grab>=0. or actor.tokens.close>=0):
 		_free = false
 	if floor_no==1 and (actor.street.rolling or actor.street.petting):
 		_free = false
 	_origin = p
 	_cursor = p
+	_observing = true
+	_age = 0.
 	if not _held:
 		return
-	_before = actor.water_step()
-	tide.catch_edge(p)
-	_tip = p
-	_age = 0.
+	_tip = _edge(actor,p)
+	tide.catch_edge(_tip,p)
+	actor.sound.point(_tip)
 
 
-func follow(p: Vector2) -> void:
+func follow(actor: Node, p: Vector2) -> void:
 	_cursor = p
 	if _held:
-		tide.pull(p)
+		var at := _edge(actor,p)
+		tide.pull(at,p)
+		actor.sound.point(at)
 
 
 func send(actor: Node, p: Vector2) -> void:
 	_free = false
+	_observing = false
 	if _held:
-		follow(p)
+		follow(actor,p)
 		_held = false
-		_tip = p
-		tide.release(actor.water_step()!=_before)
+		_tip = tide.position
+		if actor.wave_result==0:
+			tide.cancel()
+		else:
+			tide.release(actor.wave_result>0,actor.wave_kind)
+			actor.sound.transfer(actor.wave_kind,actor.wave_result,tide.energy,_tip)
 
 
 func cancel() -> void:
 	_free = false
 	_held = false
+	_observing = false
+	_zoom = 0.
+	_cursor = Vector2(-500,-500)
 	_look = Vector2.ZERO
 	tide.cancel()
 	hide()
@@ -143,14 +174,22 @@ func flow(actor: Node, idle: float, dt: float) -> void:
 	if not floor_no in range(1,7):
 		return
 	_age += dt
-	if floor_no in [1,3,4,5]:
-		var aim := (_cursor-_origin).limit_length(330.) if _free else Vector2.ZERO
-		_look = _look.lerp(aim,1.-exp(-dt*9.))
-		actor.lens.h_offset = -_look.x*.00017
-		actor.lens.v_offset = _look.y*.00015
+	if floor_no!=2:
+		var inspect := smoothstep(.29,1.24,_age) if _free else .0
+		var aim := (_cursor-_origin).limit_length(445.) if _free else Vector2.ZERO
+		var ease := 1.-exp(-dt*9.)
+		_zoom = lerpf(_zoom,inspect,ease)
+		_look = _look.lerp(aim-(_origin-Vector2(800,450))*.63*inspect,ease)
+		var scale := .00016 if floor_no==3 else .00065
+		actor.lens.h_offset = -_look.x*scale
+		actor.lens.v_offset = _look.y*scale
+		actor.lens.inspection = _zoom
 	var guide: Vector2 = actor.hud.guide if floor_no==2 else actor.marker
 	var red := _red(actor,guide)
-	if tide.advance(dt,idle,_cursor,red,guide) and floor_no not in [4,6]:
+	if _held:
+		follow(actor,_cursor)
+	var hand := _cursor if _observing else Vector2(-500,-500)
+	if tide.advance(dt,idle,hand,red,guide) and floor_no not in [4,6]:
 		actor.sound.point(red)
 		actor.sound.ripple(1.43)
 		if floor_no==2:

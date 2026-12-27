@@ -17,14 +17,7 @@ var _coat: Array[ShaderMaterial] = []
 
 
 func _init() -> void:
-	var mix_noise := FastNoiseLite.new()
-	mix_noise.seed = 3907
-	mix_noise.frequency = .052
-	mix_noise.fractal_octaves = 5
-	mix_noise.fractal_gain = .56
-	var tile := mix_noise.get_seamless_image(384,384,false,false,.137)
-	tile.generate_mipmaps()
-	salt = ImageTexture.create_from_image(tile)
+	salt = preload("res://world/horizon/ripples.res")
 	for i in range(4):
 		var brush := ShaderMaterial.new()
 		brush.shader = SURFACE

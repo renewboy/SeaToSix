@@ -4,6 +4,7 @@ uniform float size;
 uniform float opacity;
 uniform float clock;
 uniform float core;
+uniform vec3 shade;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0],INV_VIEW_MATRIX[1],INV_VIEW_MATRIX[2],MODEL_MATRIX[3]);
 	VERTEX *= size;
@@ -18,6 +19,9 @@ void fragment(){
 	if(core>.9) {
 		float halo = 1.-smoothstep(.07,.57,r);
 		ALBEDO = vec3(.856,.413,.138)*halo+vec3(.42,.34,.18)*glow;
+		if(length(shade)>.001){
+			ALBEDO=shade*(.74*halo+.51*glow)*smoothstep(.18,.34,r)+vec3(.11,.09,.048)*glow;
+		}
 	}
 	ALPHA = opacity;
 }

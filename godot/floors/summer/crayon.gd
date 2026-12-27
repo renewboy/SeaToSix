@@ -149,11 +149,13 @@ class Marks extends Node2D:
 	var current := PackedVector2Array()
 	var color := Color.WHITE
 	var centimetres := -1
+	var retrace := -1.
 
 	func reset() -> void:
 		strokes = []
 		current.clear()
 		centimetres = -1
+		retrace = -1.
 
 	func _wax(points: PackedVector2Array, dye: Color) -> void:
 		if points.size()>=2:
@@ -165,6 +167,16 @@ class Marks extends Node2D:
 	func _draw() -> void:
 		for stroke in strokes:
 			_wax(stroke.points,stroke.color)
+		if retrace>=0.:
+			var path := PackedVector2Array([Vector2(251,681),Vector2(490,572),Vector2(728,506)])
+			if not strokes.is_empty():
+				path = strokes[-1].points
+			var i := roundi((path.size()-1)*retrace)
+			var light := Color("ffd481")
+			if i>0:
+				draw_polyline(path.slice(0,i+1),Color(light,.68),11.,true)
+			draw_circle(path[i],14.,Color(light,.49))
+			draw_circle(path[i],7.,Color("fff8de"))
 		_wax(current,color)
 		if centimetres>=0:
 			var v := Vector2(1121,834-(centimetres-94)*98./6.)

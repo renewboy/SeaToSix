@@ -7,6 +7,9 @@ const IRON := Color("4e4641")
 var sheets := []
 var margin := Vector2.ZERO
 var skitter := 1.
+var skitter_from := 1
+var watched := -1
+var tick := 0.
 var kerchief_loose := 0.0
 var top_left := Vector2.ZERO
 var top_right := Vector2.ZERO
@@ -118,7 +121,9 @@ func refresh() -> void:
 	for i in 3:
 		for end in 2:
 			var peg: Vector2 = sheets[i].peg(end==1)
-			_pin(2*i+end,peg,-0.21*sin(i*2.4+end*1.9+1.),1.09)
+			var index := 2*i+end
+			var twitch := .165*sin(tick*8.8) if watched==index else 0.
+			_pin(index,peg,-0.21*sin(i*2.4+end*1.9+1.)+twitch,1.09)
 	# A spare pair of little pegs scuttles along the top hem. The
 	# weight-bearing clamp stays exactly on its original attachment.
 	for i in 2:
@@ -126,7 +131,9 @@ func refresh() -> void:
 		if clips[8+i].visible:
 			var paw := sin(PI*skitter)
 			var beat := sin(41.*skitter+PI*i)
-			var walk: Vector2 = sheets[0].point(Vector2(.96-.49*paw-(.017+.007*beat)*i,.004))
+			var u := .96-.49*paw-(.017+.007*beat)*i
+			var side := skitter_from%2
+			var walk: Vector2 = sheets[skitter_from/2].point(Vector2(u if side else 1.-u,.004))
 			_pin(8+i,walk,(.45 if i==1 else -.45)+.29*beat,.93*smoothstep(0.,.31,paw))
 	_pin(6,top_left+shift,0.14,0.83)
 	_pin(7,top_right+shift,-0.17,0.83)

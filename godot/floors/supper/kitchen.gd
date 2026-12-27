@@ -13,6 +13,7 @@ const TEA := Color("96572b")
 const IVORY := Color("fff4d2")
 const BRASS := Color("d99944")
 
+var _kettle := Pot.new()
 var leaves := ShaderMaterial.new()
 var glass := ShaderMaterial.new()
 var lace := ShaderMaterial.new()
@@ -88,12 +89,14 @@ func build(table: Node3D, scene: Node) -> void:
 	Ware.part(table,hardware,scene.style("metal",Color.WHITE))
 	Ware.part(table,cloth,scene.style("cloth",Color.WHITE))
 	# The red kettle stands on its own solid tea board.
-	var kettle := Pot.new()
+	await scene.next_frame()
+	var kettle := _kettle
 	kettle.build()
 	table.add_child(kettle)
 	kettle.scale = Vector3.ONE*.467
 	kettle.rotation.y = -.51
 	kettle.position = Vector3(-.431,.054*.467,-.191)
+	await scene.next_frame()
 	var leaf_geo := Ware.Surface.new()
 	var garden := Garden.new(leaf_geo)
 	garden.pot(Vector3.ZERO,Z,.164,Garden.Species.BOUGAINVILLEA,Garden.Form.CLAY,true)
@@ -113,6 +116,7 @@ func build(table: Node3D, scene: Node) -> void:
 		jars.disk(p+U*height,U,.037,.009,TEA,48)
 		jars.disk(p+U*(height+.009),U,.009,.01,TEA,32)
 	Ware.part(table,jars,scene.style("ceramic",Color.WHITE))
+	await scene.next_frame()
 	var curtain := Clay.new()
 	const WIDTH := 140
 	const LENGTH := 36
@@ -131,6 +135,11 @@ func build(table: Node3D, scene: Node) -> void:
 					curtain.quad(index-WIDTH-2,index-1,index,index-WIDTH-1)
 	lace.shader = preload("res://floors/supper/muslin.gdshader")
 	Ware.part(table,curtain,lace).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func whistle(age: float) -> void:
+	var ring := sin(PI*clampf(age/1.44,.0,1.))
+	_kettle.rotation.y = -.51+.037*sin(age*21.)*ring
 
 
 func pose(t: float, breeze: float, sun: float) -> void:

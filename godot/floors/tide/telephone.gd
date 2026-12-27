@@ -170,6 +170,14 @@ func release(p: Vector2) -> void:
 	_stage.sound.cue(&"skip_call")
 
 
+func warm_view() -> void:
+	# Draw both grips and the glass during the load, without advancing
+	# the call, ringing or touching the story's delivery record.
+	show()
+	_clock = 1.
+	_hands(0.)
+
+
 func _hands(dt: float) -> void:
 	# A short, damped swing at the knot follows the last two steps.
 	var walk := _clock

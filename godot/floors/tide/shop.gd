@@ -30,6 +30,7 @@ var curtain := ShaderMaterial.new()
 var wash := ShaderMaterial.new()
 var awnings: Array[Node3D] = []
 var wheels: Array[Node3D] = []
+var spokes: Array[ShaderMaterial] = []
 var bell := Node3D.new()
 var citrus: Array[MeshInstance3D] = []
 var bobbing := -10.
@@ -39,6 +40,36 @@ var _pool := MeshInstance3D.new()
 var _paint := ShaderMaterial.new()
 var garden := Garden.new(planted)
 var lamps: Array[ShaderMaterial] = []
+var orchard := MultiMeshInstance3D.new()
+var spill := MeshInstance3D.new()
+var _bell_time := -20.
+var doorbell := Node3D.new()
+var fan := Node3D.new()
+var balcony := Node3D.new()
+var sleeves := Node3D.new()
+var _look_out := -30.
+const PEG_X := [3.816,4.084,4.356,4.628,5.16]
+var tags: Array[MeshInstance3D] = []
+var stitched := Vector4(-8.,-8.,-8.,-8.)
+var spanners: Array[MeshInstance3D] = []
+var _swung := PackedFloat32Array()
+var _fan_at := -30.
+var _fan_angle := 0.
+var _last_t := 0.
+var hover := -1
+var _nudged := false
+var _cursor := Vector2.INF
+const FAN := 6
+const CHIME := 7
+const NEIGHBOUR := 8
+const CAT := 9
+const ORANGE := 10
+const CRATE := 11
+const SPARROWS := 12
+const KEYS := [&"spanner0",&"spanner1",&"spanner2",&"spanner3",&"spanner4",&"spanner5",
+		&"fan",&"bell",&"neighbour",&"cat",&"orange",&"crate",&"sparrows"]
+var _pressed := -1
+var _down := Vector2.ZERO
 
 
 func _place(mesh: Mesh, paint: Material, parent: Node3D = self) -> MeshInstance3D:
@@ -58,15 +89,222 @@ func _shop_paint() -> ShaderMaterial:
 	return finish
 
 
+func ring_at(p: Vector2,t: float) -> bool:
+	if p.distance_to(owner_stage.at(doorbell.position-U*.17))>58.:
+		return false
+	_bell_time = t
+	_look_out = t
+	owner_stage.sound.point(p)
+	owner_stage.sound.cue(&"little_bell")
+	return true
+
+
+func quiet() -> void:
+	_fan_at = -30.
+	_fan_angle = 0.
+	_last_t = 0.
+	_swung.fill(-30.)
+	_cursor = Vector2.INF
+	hover = -1
+	_nudged = false
+	_pressed = -1
+
+
+func _near(p: Vector2) -> int:
+	if not p.is_finite():
+		return -1
+	if p.distance_to(owner_stage.at(fan.position))<46.:
+		return FAN
+	if p.distance_to(owner_stage.at(doorbell.position-U*.17))<53.:
+		return CHIME
+	if p.distance_to(owner_stage.at(balcony.position+U*.41))<66.:
+		return NEIGHBOUR
+	if p.distance_to(owner_stage.at(owner_stage.creatures.kitten.head.global_position))<108.:
+		return CAT
+	if owner_stage.step in [owner_stage.Step.LIFT,owner_stage.Step.CHOOSE]:
+		if p.distance_to(owner_stage.at(owner_stage.street.orange.position))<48.:
+			return ORANGE
+		if ((p-owner_stage.at(citrus[3].global_position))/Vector2(88.,55.)).length()<1.:
+			return CRATE
+		var birds: Node3D = owner_stage.street.sparrows
+		var u: float = birds.along_wire(owner_stage,p)
+		if p.distance_to(owner_stage.at(birds.line_at(u)+U*.055))<=57.:
+			return SPARROWS
+	var nearest := 42.
+	var note := -1
+	for i in spanners.size():
+		var wrench := spanners[i]
+		var pivot: Vector2 = owner_stage.at(wrench.position)
+		var tip: Vector2 = owner_stage.at(wrench.to_global(Vector3.DOWN*.39))
+		var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p,pivot,tip))
+		if d<nearest:
+			nearest = d
+			note = i
+	return note
+
+
+func brush(p: Vector2, linger: float) -> void:
+	var thing := _near(p)
+	if _pressed>=0 and thing!=_pressed:
+		_pressed = -1
+	if thing!=hover:
+		_nudged = false
+		hover = thing
+	_cursor = p
+	if hover<0 or _nudged or linger<.84:
+		return
+	_nudged = true
+	_pressed = -1
+	match hover:
+		CAT:
+			owner_stage.street.chirrup()
+		ORANGE:
+			owner_stage.street.roll_on()
+		CRATE:
+			splash(owner_stage.clock)
+		SPARROWS:
+			if not owner_stage.street.sparrows.touch(owner_stage,p):
+				return
+		_:
+			_knock(hover,p,owner_stage.clock)
+	owner_stage.trinket.emit(KEYS[hover],true)
+
+
+func nudge(p: Vector2) -> bool:
+	var thing := _near(p)
+	if thing<0 or thing>=CAT:
+		return false
+	_down = p
+	_pressed = thing
+	hover = thing
+	_nudged = false
+	_cursor = p
+	return true
+
+
+func release_nudge(p: Vector2) -> bool:
+	if _pressed<0:
+		return false
+	var slot := _pressed
+	_pressed = -1
+	if p.distance_to(_down)<38.:
+		_knock(slot,_down,owner_stage.clock)
+		touched(slot)
+	return true
+
+
+func touched(slot: int) -> void:
+	hover = slot
+	_nudged = true
+	owner_stage.trinket.emit(KEYS[slot],false)
+
+
+func cancel_nudge() -> void:
+	_pressed = -1
+	_nudged = true
+
+
+func _knock(index: int,p: Vector2,t: float) -> void:
+	owner_stage.sound.point(p)
+	match index:
+		FAN:
+			_fan_at = t
+			owner_stage.sound.cue(&"pin")
+		CHIME:
+			ring_at(p,t)
+		NEIGHBOUR:
+			_look_out = t
+			owner_stage.sound.world(&"shutters",balcony.position)
+		_:
+			_swung[index] = t
+			owner_stage.sound.world(&"pedal",spanners[index].position)
+			owner_stage.sound.ripple(.79+.151*index)
+
+
+func flotilla(t: float, active: bool, charge: float, up: float, reach: float, strength: float,
+		return_x := INF, current := Vector3.ZERO) -> void:
+	var flood := charge*(1.-.89*up)*(1.-reach) if active else 0.
+	orchard.visible = flood>.01
+	spill.visible = orchard.visible
+	if not orchard.visible:
+		return
+	orchard.multimesh.visible_instance_count = 54 if current.x>0. else -1
+	for surface in [orchard,spill]:
+		surface.material_override.set_shader_parameter("swell",Vector3(t,flood,strength))
+		surface.material_override.set_shader_parameter("return_x",return_x if is_finite(return_x) else 8.)
+		surface.material_override.set_shader_parameter("current",current)
+
+
+func _orange_sea() -> void:
+	var fruit := preload("res://floors/tide/pantry.gd").new()
+	fruit.fruit(-U*.078,false,.12,20)
+	var field := MultiMesh.new()
+	field.transform_format = MultiMesh.TRANSFORM_3D
+	field.use_custom_data = true
+	field.mesh = fruit.bake()
+	field.instance_count = 210
+	var seeds := RandomNumberGenerator.new()
+	seeds.seed = 2759
+	var places: Array[Vector2] = []
+	for i in field.instance_count:
+		var place := Vector2.ZERO
+		var best := -1.
+		for attempt in 42:
+			var x := seeds.randf_range(-3.024,1.89)
+			var half := .764-.28*pow(absf((x+.566)/2.46),3.)+.051*sin(5.4*x)
+			var spot := Vector2(x,2.451+.11*sin(2.45*x)+seeds.randf_range(-half,half))
+			var spacing := 1.
+			for other in places:
+				spacing = minf(spacing,spot.distance_squared_to(other))
+				if spacing<=best:
+					break
+			if spacing>best:
+				place = spot
+				best = spacing
+			if best>.034:
+				break
+		places.append(place)
+		var seed_value := seeds.randf()
+		var scale_m := minf(.48+.35*seed_value,sqrt(best)*5.5)
+		var axis := Basis(U,i*2.17).scaled(Vector3.ONE*scale_m)
+		field.set_instance_transform(i,Transform3D(axis,Vector3(place.x,.013,place.y)))
+		field.set_instance_custom_data(i,Color(seed_value,.0,.0))
+	orchard.multimesh = field
+	orchard.custom_aabb = AABB(Vector3(-3.35,-.1,1.39),Vector3(5.75,.67,2.21))
+	var skin := PlaneMesh.new()
+	skin.size = Vector2(5.67,2.254)
+	skin.subdivide_width = 118
+	skin.subdivide_depth = 50
+	spill.mesh = skin
+	spill.position = Vector3(-.57,.011,2.471)
+	for part in [orchard,spill]:
+		var pigment := ShaderMaterial.new()
+		pigment.shader = preload("res://floors/tide/orchard.gdshader")
+		pigment.set_shader_parameter("fruit",part==orchard)
+		pigment.set_shader_parameter("chop",preload("res://world/horizon/ripples.res"))
+		part.material_override = pigment
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.hide()
+
+
 func build(stage: Node3D) -> void:
 	owner_stage = stage
+	add_child(doorbell)
+	add_child(fan)
+	add_child(balcony)
+	add_child(orchard)
+	add_child(spill)
+	doorbell.position = Vector3(-2.47,2.47,.88)
 	metal.finish=Craft.STEEL
 	enamel.finish=Craft.ENAMEL
 	await _building()
 	await stage.next_frame()
 	await _bodega()
+	_life()
+	_orange_sea()
 	await stage.next_frame()
 	_gate()
+	_imprint()
 	await stage.next_frame()
 	await _repair()
 	await stage.next_frame()
@@ -111,6 +349,73 @@ func _letters(words: String, where: Vector3, height: float, ink: Color) -> void:
 	paint.emission_enabled=true
 	paint.emission=ink*.165
 	_place(face,paint).position=where
+
+
+func _life() -> void:
+	# A brass wind bell and its folded red paper tail hang from the awning.
+	var copper := Craft.new()
+	copper.finish = Craft.STEEL
+	copper.rod(Vector3.ZERO,-U*.106,.004,OLD,8)
+	copper.ring(-U*.089,Z,.019,.0038,BRASS,TAU,0.,24)
+	copper.turn(-U*.181,U,PackedVector2Array([Vector2(.068,0),Vector2(.075,.006),
+			Vector2(.072,.014),Vector2(.057,.029),Vector2(.053,.065),Vector2(.041,.079),
+			Vector2(.03,.092),Vector2(0,.098)]),GOLD,36)
+	copper.rod(-U*.117,-U*.287,.003,BRASS,7)
+	copper.disk(-U*.203,U,.024,.027,RED,18)
+	copper.finish = Craft.CANVAS
+	copper.panel(Vector3(-.029,-.277,.002),Vector3(-.041,-.423,.018),
+			Vector3(.018,-.434,-.01),Vector3(.031,-.277,-.002),RED)
+	_place(copper.bake(),_shop_paint(),doorbell)
+	# The fan's steel bracket sits against the upright between the shelves.
+	fan.position = Vector3(-3.241,1.914,.429)
+	var center := fan.position
+	var blades := Craft.new()
+	blades.finish = Craft.ENAMEL
+	for i in 4:
+		var side := X.rotated(Z,PI*.5*i)
+		var turn := Z.cross(side)
+		for j in 12:
+			var a := j/12.
+			var b := (j+1)/12.
+			var p := side*(.018+.12*a)+turn*.038*a*a
+			var q := side*(.018+.12*b)+turn*.038*b*b
+			var near := (turn+Z*.18)*(.012+.04*sin(PI*a))
+			var far := (turn+Z*.18)*(.012+.04*sin(PI*b))
+			blades.panel(p-near,p+near,q+far,q-far,Color("69b9a3"))
+	blades.disk(-Z*.016,Z,.037,.041,CREAM,24)
+	_place(blades.bake(),_shop_paint(),fan)
+	metal.box(center-U*.173-Z*.112,Vector3(.36,.031,.222),OLD)
+	metal.rod(center-U*.179-Z*.087,center-U*.327-Z*.186,.013,OLD,12)
+	for h in [.182,.322]:
+		metal.disk(center-U*h-Z*.187,Z,.022,.024,BRASS,14)
+	metal.rod(center-Z*.086-U*.168,center-Z*.086,.028,OLD,14)
+	metal.disk(center-Z*.102,Z,.059,.082,IRON,30)
+	for i in 4:
+		metal.ring(center+Z*.046,Z,.043+i*.037,.0036,MILK,TAU,0.,48)
+	metal.ring(center-Z*.03,Z,.151,.005,OLD,TAU,0.,48)
+	for j in 14:
+		var tip := X.rotated(Z,j*TAU/14.)
+		metal.rod(center+Z*.046+tip*.02,center+Z*.046+tip*.154,.0026,MILK,6)
+		metal.rod(center+Z*.046+tip*.154,center-Z*.03+tip*.151,.0029,OLD,6)
+	metal.disk(center+Z*.044,Z,.028,.014,RED,24)
+
+
+func _imprint() -> void:
+	var stamp := SubViewport.new()
+	stamp.size = Vector2i(960,166)
+	stamp.disable_3d = true
+	stamp.transparent_bg = true
+	stamp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(stamp)
+	var text := Label.new()
+	text.text = "一楼　铁 皮 涨 潮"
+	text.size = Vector2(stamp.size)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text.add_theme_font_override("font",preload("res://ui/display.ttf"))
+	text.add_theme_font_size_override("font_size",107)
+	stamp.add_child(text)
+	curtain.set_shader_parameter("imprint",stamp.get_texture())
 
 
 func _cabinet(center: Vector3, size: Vector2, stain: Color) -> void:
@@ -218,8 +523,6 @@ func _bodega() -> void:
 			metal.rod(end+Z*.088,end-U*.103-Z*.16,.012,DARK,7)
 	wood.box(Vector3(-3.241,1.58,.216),Vector3(.065,2.25,.096),GREEN)
 	wood.box(Vector3(-3.241,2.381,.215),Vector3(1.85,.072,.093),GREEN)
-	wood.box(Vector3(-2.803,2.546,.228),Vector3(.745,.234,.044),Color("a83b28"))
-	_letters("冰 饮",Vector3(-2.803,2.531,.269),.165,IVORY)
 	var crate := Vector3(-1.998,0,.851)
 	_crate(crate,1.096,.469)
 	_patch(crate+U*.469,.551,.302)
@@ -227,7 +530,10 @@ func _bodega() -> void:
 	for j in 2:
 		var pos := Vector3(-3.09-j*.81,0,.564)
 		await owner_stage.next_frame()
-		_crate(pos,.721,.418+j*.266)
+		if j==0:
+			_crate(pos,.721,.418)
+		else:
+			_cooler(pos)
 		for n in 3:
 			for m in 2:
 				var p := pos + X*(n-1)*.208 + Z*(m-.5)*.203 + U*(.418+j*.266)
@@ -250,6 +556,22 @@ func _bodega() -> void:
 	var planter := Vector3(-2.846,0,1.196)
 	garden.pot(planter,Z,.193,Garden.Species.DAISY,Garden.Form.INDIGO,true)
 	_patch(planter,.263,.246)
+
+
+func _cooler(p: Vector3) -> void:
+	_patch(p,.485,.464)
+	enamel.box(p+U*.337,Vector3(.742,.596,.577),MILK)
+	enamel.box(p+U*.362+Z*.286,Vector3(.69,.438,.034),GREEN)
+	enamel.box(p+U*.64,Vector3(.764,.064,.592),DARK)
+	enamel.box(p+U*.672,Vector3(.757,.024,.584),CREAM)
+	_letters("冰 饮",p+U*.338+Z*.324,.176,IVORY)
+	metal.rod(p+Vector3(-.143,.586,.342),p+Vector3(.143,.586,.342),.015,BRASS,16,-1.,true)
+	for side: float in [-1.,1.]:
+		metal.rod(p+Vector3(.128*side,.586,.285),p+Vector3(.128*side,.586,.342),.011,BRASS,12)
+		for s: float in [-1.,1.]:
+			metal.disk(p+X*.316*side+Z*.219*s,U,.031,.06,DARK,16)
+	for i in 12:
+		metal.box(p+Vector3((i-5.5)*.024,.092,.29),Vector3(.012,.035,.007),DARK)
 
 
 const IVORY := Color("fff0c2")
@@ -276,6 +598,9 @@ func splash(t: float, side := 1.) -> void:
 func _buoys(t: float) -> void:
 	var dt := t-bobbing
 	if dt>3.8 and not _pool.visible:
+		var swell := .088 if owner_stage.holding and owner_stage.step==owner_stage.Step.CHOOSE else .0
+		for fruit in citrus:
+			fruit.rotation.z = swell*sin(t*4.12+fruit.position.x*11.)
 		return
 	var flow := smoothstep(.0,.47,dt)*(1.-smoothstep(2.31,3.78,dt))
 	_pool.visible = flow>.001
@@ -365,9 +690,15 @@ func _repair() -> void:
 		var handle := OLD if j%2 else Color("879695")
 		metal.disk(p-Z*.064,Z,.019,.116,BRASS,16)
 		metal.disk(p+Z*.044,Z,.026,.012,MILK,18)
-		metal.ring(p-U*.022+Z*.018,Z,.035,.012,MILK)
-		metal.rod(p-U*.055+Z*.018,p-U*h+Z*.018,.022,handle,14)
-		metal.ring(p-U*(h+.042)+Z*.018,Z,.045,.015,MILK,4.63,.812,44)
+		var tool := Craft.new()
+		tool.finish = Craft.STEEL
+		tool.ring(-U*.022,Z,.035,.012,MILK)
+		tool.rod(-U*.055,-U*h,.022,handle,14)
+		tool.ring(-U*(h+.042),Z,.045,.015,MILK,4.63,.812,44)
+		var wrench := _place(tool.bake(),_shop_paint())
+		wrench.position = p+Z*.018
+		spanners.append(wrench)
+		_swung.append(-30.)
 	for j in 2:
 		var p := Vector3(2.561+j*.464,1.875,.283+j*.144)
 		metal.rod(p-Z*.36,p+Z*.067,.019,BRASS,16,-1.0,true)
@@ -391,6 +722,32 @@ func _repair() -> void:
 	await _bike()
 
 
+func _rays(center: Vector3, radius: float) -> void:
+	var wires := Batch.new()
+	for i in 28:
+		var angle := TAU*i/28.
+		var dir := X.rotated(Z,angle)
+		var root := Z*(.024 if i%2 else -.024)
+		var tip := dir*(radius-.041)
+		for j in 19:
+			var u := j/18.
+			var p := root.lerp(tip,u)
+			for k in 5:
+				var n := Z.rotated(dir,TAU*k/5.)
+				wires.vertex(p+n*.0037,n,Color.WHITE,Vector2.ZERO,Vector2(angle,u))
+				if j:
+					var a := wires.vertices.size()-1
+					var b := a-k+(k+1)%5
+					wires.quad(a-5,a,b,b-5)
+	var surface := ShaderMaterial.new()
+	surface.shader = preload("res://floors/tide/spokes.gdshader")
+	var star := _place(wires.bake(),surface)
+	star.position = center
+	star.extra_cull_margin = 6.
+	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spokes.append(surface)
+
+
 func _bike() -> void:
 	for i in 3:
 		await owner_stage.next_frame()
@@ -402,10 +759,7 @@ func _bike() -> void:
 		rim.finish=Craft.STEEL
 		rim.ring(Vector3.ZERO,Z,radius-.031,.014,Color("bdd1c2"),TAU,0.,80)
 		rim.ring(Vector3.ZERO,Z,radius-.043,.007,BRASS)
-		for j in 28:
-			var n := X.rotated(Z,TAU*j/28.0)
-			var end := n*(radius-.041)
-			rim.rod(Z*(.024 if j%2 else -.024),end,.0037,Color("b5b4a5"),5)
+		_rays(center,radius)
 		rim.disk(-Z*.049,Z,.041,.098,DARK)
 		rim.disk(Z*.042,Z,.027,.02,MILK)
 		rim.rod(X*(radius-.162),X*(radius-.071),.019,GOLD,10,-1,true)
@@ -518,7 +872,11 @@ func _upstairs() -> void:
 		var p := Vector3(x,4.764,.008)
 		_cabinet(p,Vector2(1.356,1.65),GREEN)
 		wood.box(p+Z*.108,Vector3(.063,1.627,.094),GREEN)
+		if i==2:
+			_window(p)
 		for j in 14:
+			if i==2 and j<10:
+				continue
 			wood.box(p+U*((j-6.5)*.112)+Z*.088,Vector3(1.30,.085,.048),OLD.darkened(.07*sin(j)))
 		var foot := p-U*.9175+Z*.293
 		var plants := [Garden.Species.ROSETTE,Garden.Species.CITRUS,Garden.Species.SPIDER,Garden.Species.DAISY,Garden.Species.SPIDER]
@@ -537,11 +895,86 @@ func _upstairs() -> void:
 	wood.rod(Vector3(3.66,3.635,1.085),Vector3(6.42,3.635,1.085),.04,Color("b39556"),20,-1,true)
 	for j in 8:
 		wood.disk(Vector3(3.82+.348*j,3.635,1.085),X,.045,.019,Color("855e36"),16)
-	for x: float in [4.323,4.581,5.16]:
+	for x: float in PEG_X:
 		for side: float in [-1.,1.]:
 			wood.rod(Vector3(x,3.558,1.085+.044*side),Vector3(x+.032,3.738,1.085+.026*side),.015,WOOD,8,-1,true)
 		metal.rod(Vector3(x+.021,3.669,1.038),Vector3(x+.021,3.669,1.134),.011,DARK,12,-1,true)
+	_stitches()
 	sunshade()
+
+
+func _stitches() -> void:
+	var flag := Batch.new()
+	for j in 21:
+		for k in 13:
+			var uv := Vector2(k/12.,j/20.)
+			var hem := smoothstep(.85,1.,uv.y)*.057*(1.-absf(uv.x*2.-1.))
+			var fold := sin(uv.x*PI*3.)*uv.y*.011
+			flag.vertex(Vector3((uv.x-.5)*.224,-.374*uv.y+hem,fold),Z,Color.WHITE,uv)
+			if j and k:
+				var id := flag.vertices.size()-1
+				flag.quad(id-14,id-1,id,id-13)
+	var fabric := flag.bake()
+	for i in 4:
+		var ink := ShaderMaterial.new()
+		ink.shader = preload("res://floors/tide/tags.gdshader")
+		ink.set_shader_parameter("design",i)
+		ink.set_shader_parameter("tint",[Color("267c99"),Color("419773"),Color("c54533"),Color("dc7e23")][i])
+		ink.set_shader_parameter("fabric",preload("res://materials/cotton_jersey_diff_1k.jpg"))
+		var tag := _place(fabric,ink)
+		tag.position = Vector3(PEG_X[i]+.001,3.576,1.107)
+		tag.extra_cull_margin = .15
+		tag.hide()
+		tags.append(tag)
+
+
+func fly_tags(t: float, marks: Dictionary) -> void:
+	for i in tags.size():
+		tags[i].visible = marks.has(i)
+		if tags[i].visible:
+			var hang := smoothstep(.0,.52,t-stitched[i])
+			tags[i].material_override.set_shader_parameter("air",Vector2(t,hang))
+
+
+func _window(p: Vector3) -> void:
+	# In the backlit transom only the profile and the rolled-up sleeve catch light.
+	var glow := Batch.new()
+	glow.box(p-U*.195+Z*.032,Vector3(1.304,1.23,.016),Color.WHITE)
+	var ochre := StandardMaterial3D.new()
+	ochre.albedo_color = Color("d09866")
+	ochre.emission_enabled = true
+	ochre.emission = Color("efa05e")*.49
+	_place(glow.bake(),ochre)
+	balcony.position = p+Vector3(-.32,-.832,.071)
+	balcony.add_child(sleeves)
+	sleeves.position = Vector3(.154,.331,.013)
+	var person := Craft.new()
+	person.finish = Craft.CANVAS
+	var cloth := Color("4e5650")
+	var hair := Color("40312d")
+	var face := Color("9c5f42")
+	person.turn(Vector3.ZERO,U,PackedVector2Array([Vector2(.13,0),Vector2(.17,.14),Vector2(.174,.29),
+			Vector2(.158,.334),Vector2(.06,.376),Vector2(.046,.418)]),cloth,32)
+	person.turn(.351*U,U,PackedVector2Array([Vector2(.04,0),Vector2(.042,.07),Vector2(.062,.082),
+			Vector2(.083,.125),Vector2(.082,.21),Vector2(.058,.238),Vector2(0,.251)]),face,28)
+	person.turn(.503*U,U,PackedVector2Array([Vector2(.087,0),Vector2(.094,.042),
+			Vector2(.069,.091),Vector2(0,.105)]),hair,28)
+	person.disk(.053*X+.509*U,U,.115,.009,hair,28)
+	person.rod(Vector3(.054,.485,.018),Vector3(.101,.469,.011),.019,face,10,.009)
+	var shirt := Craft.new()
+	shirt.finish = Craft.CANVAS
+	shirt.rod(Vector3.ZERO,X*.113-U*.073,.055,cloth,20,.048,true)
+	shirt.rod(X*.107-U*.073,X*.157-U*.098,.033,face,16,.025,true)
+	shirt.rod(X*.157-U*.098,X*.266+U*.061,.026,face,16,.018,true)
+	shirt.turn(X*.267+U*.064,Vector3(.36,.83,0.),PackedVector2Array([Vector2(.016,-.014),Vector2(.034,.024),
+			Vector2(.027,.066),Vector2(.013,.084),Vector2(0,.087)]),face,20)
+	_place(person.bake(),_shop_paint(),balcony)
+	_place(shirt.bake(),_shop_paint(),sleeves)
+	balcony.scale.z = .146
+	for i in 4:
+		wood.box(p-U*(.15+.188*i)+Z*.129,Vector3(1.314,.021,.052),GREEN)
+	for side: float in [-1.,1.]:
+		wood.box(p+Vector3(.559*side,-.194,.12),Vector3(.153,1.203,.087),Color("e6b979"))
 
 
 func sunshade() -> void:
@@ -560,7 +993,31 @@ func sunshade() -> void:
 		enamel.box(p+Z*.911-U*.458,Vector3(.151,.141,.017),tint)
 
 
-func pose(t: float, wave: Vector3, lift: float, active: String, power: float, up: float, reach: float) -> void:
+func pose(t: float, wave: Vector3, lift: float, active: String, power: float, up: float, reach: float, reverse := -1.) -> void:
+	var swing := t-_bell_time
+	var dt := clampf(t-_last_t,.0,.1)
+	_last_t = t
+	var push := exp(-1.07*maxf(0.,t-_fan_at))
+	var bell_pull := 0.
+	if hover==CHIME:
+		bell_pull = clampf((_cursor.x-owner_stage.at(doorbell.position).x)*.008,-.22,.22)
+	doorbell.rotation.z = .035*sin(t*2.9)+.67*sin(11.6*swing)*exp(-2.3*swing)+.064*power*sin(6.*t)
+	doorbell.rotation.z += .24*push*sin(6.4*t)+bell_pull
+	_fan_angle += dt*(6.22+23.*push+float(hover==FAN)*6.8)
+	fan.rotation.z = _fan_angle+.79*sin(t*3.5)+.68*power
+	for i in spanners.size():
+		var age := maxf(0.,t-_swung[i])
+		var ring := sin((9.5+.47*i)*age)*exp(-2.76*age)
+		var lean := .051*sin(t*4.2) if hover==i else 0.
+		spanners[i].rotation.z = .174*ring+lean
+	var answer := t-_look_out
+	var greeting := smoothstep(.0,.45,answer)*(1.-smoothstep(3.,3.84,answer))
+	if hover==NEIGHBOUR:
+		greeting = maxf(greeting,.46)
+	if active=="wire":
+		greeting = maxf(greeting,power)
+	balcony.position.x = -.629+.043*sin(t*1.83)+.049*greeting
+	sleeves.rotation.z = -.69+greeting*(1.04+.44*sin(t*8.31))
 	_buoys(t)
 	wash.set_shader_parameter("air",Vector2(t,lift))
 	curtain.set_shader_parameter("swell",Vector4(wave.x,wave.y,lift,t))
@@ -568,9 +1025,17 @@ func pose(t: float, wave: Vector3, lift: float, active: String, power: float, up
 		shader.set_shader_parameter("weather",Vector2(t,lift))
 	for i in 3:
 		var amount := smoothstep(i*.3,i*.3+.35,power)
+		if reverse>=0.:
+			amount = passing(reverse,i)
 		var flapping := amount if active=="awning" else 0.0
-		var preview := float(active=="awning" and i==0)*(1.-smoothstep(.1,.41,power))
+		var preview := float(active=="awning" and i==0 and reverse<0.)*(1.-smoothstep(.1,.41,power))
 		awnings[i].pose(t,preview,flapping*(1.-up))
 		var spin := amount if active=="wheels" else 0.0
 		wheels[i].rotation.z = -spin*4.94 - spin*up*5.71
-	bell.rotation.z = .13*sin(t*18.) if active=="wheels" and power<.16 else 0.
+		spokes[i].set_shader_parameter("turn",wheels[i].rotation.z)
+	bell.rotation.z = .13*sin(t*18.) if active=="wheels" and power<.16 and (reverse<0. or passing(reverse,0)>.13) else 0.
+
+
+func passing(front: float,i: int) -> float:
+	var d := front-(2.-i)
+	return smoothstep(-.36,.21,d)*(1.-smoothstep(.76,1.54,d))

@@ -1,4 +1,7 @@
 extends Node3D
+signal discovery(id: int)
+signal trinket(key: StringName, lingered: bool)
+var unlocked: Dictionary = {}
 ## The journey owns the presentation layer. Chapters only work in logical pixels.
 const StageKit := preload("res://shared/stage.gd")
 var lens := preload("res://shared/lens.gd").new()
@@ -14,6 +17,12 @@ var can_prepare: Callable
 var clock := 0.
 var memory: Dictionary = {}
 var tide_state: RefCounted
+## Gesture outcome and the projected point where the material takes the wave.
+## The director resets these on press. An exploratory gesture can be neutral.
+var wave_result := 0
+var wave_edge := Vector2.ZERO
+var wave_kind := &""
+var immediate_hint := false
 var completed := false
 var instruction := ""
 var marker := Vector2.ZERO
@@ -90,7 +99,19 @@ func build() -> void:
 	pass
 
 
+func preview_count() -> int:
+	return 0
+
+
+func prepare_view(_frame: int) -> void:
+	pass
+
+
 func tick(_dt: float) -> void:
+	pass
+
+
+func observe(_p: Vector2, _linger: float) -> void:
 	pass
 
 

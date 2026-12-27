@@ -4,6 +4,7 @@ uniform float clock;
 uniform float depth;
 uniform float tilt;
 uniform float basin;
+uniform vec4 caustics;
 uniform vec2 focus;
 uniform vec2 bow;
 uniform float launch;
@@ -65,5 +66,14 @@ void fragment(){
 	result+=vec3(.61,.88,.915)*launch*max(0.,circle)*.47;
 	result *= 1.-.37*smoothstep(.767,.995,r);
 	result += gold*exp(-abs(r-.988)*192.)*(.46+.27*crest);
+	if(caustics.w>.0){
+		vec2 center = q-vec2(-.101,.04);
+		float theta = (atan(center.y,center.x)+PI)*3./TAU;
+		float lock = theta<1.?caustics.x:theta<2.?caustics.y:caustics.z;
+		float sigil = 1.-smoothstep(.012,.034,abs(length(center)-.239));
+		float arc = smoothstep(.015,.044,fract(theta))*(1.-smoothstep(.955,.984,fract(theta)));
+		result *= 1.-.43*caustics.w;
+		result += arc*sigil*mix(vec3(.31,.54,.62),vec3(1.,.69,.23),lock)*caustics.w*(.53+.41*lock);
+	}
 	ALBEDO=result;
 }

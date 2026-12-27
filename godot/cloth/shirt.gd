@@ -104,14 +104,17 @@ func _at(distance: float) -> Vector2:
 	return path.sample_baked(distance,true)
 
 
-func fly(t: float, power: float, reach: float, start: Vector2, end: Vector2, clock: float) -> void:
+func fly(t: float, power: float, reach: float, start: Vector2, end: Vector2, clock: float,
+		entry_length: float, exit_length: float) -> void:
 	animal.visible = t>=0. and t<4.51
 	if not animal.visible:
 		return
 	_route(power,reach)
 	var tuck := smoothstep(.0,1.11,t)
 	var open := smoothstep(3.29,4.51,t)
-	var scale_px := lerpf(1.17,.315,tuck*(1.-open))
+	var entry_scale := entry_length*.001
+	var exit_scale := exit_length*.001
+	var scale_px := lerpf(lerpf(entry_scale,.315,tuck),exit_scale,open)
 	var at_cuff := path.get_closest_offset(CUFF)
 	var at_neck := path.get_closest_offset(COLLAR)
 	progress = at_cuff+clampf((t-1.11)/1.05,-1.,1.)*(at_neck-at_cuff)
@@ -119,10 +122,10 @@ func fly(t: float, power: float, reach: float, start: Vector2, end: Vector2, clo
 		progress = lerpf(at_neck,path.get_baked_length(),1.-pow(1.-clampf((t-2.16)/1.34,0.,1.),1.54))
 	for i in SAMPLES:
 		var s := i*1000./(SAMPLES-1)
-		var q := progress-s*lerpf(1.17,.315,tuck)
+		var q := progress-s*lerpf(entry_scale,.315,tuck)
 		var p := _at(q)
 		var dir := (_at(q+3.)-_at(q-3.)).normalized()
-		p = (start-Vector2(1.17*s,0.)).lerp(p,tuck).lerp(end-Vector2(1.17*s,0.),open)
+		p = (start-Vector2(entry_scale*s,0.)).lerp(p,tuck).lerp(end-Vector2(exit_scale*s,0.),open)
 		dir = Vector2.RIGHT.lerp(dir,tuck).lerp(Vector2.RIGHT,open).normalized()
 		samples[i] = Vector4(p.x,-p.y,dir.x,-dir.y)
 	snout = Vector2(samples[0].x,-samples[0].y)

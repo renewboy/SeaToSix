@@ -34,7 +34,7 @@ void fragment() {
 	glass *= .7+.41*mist+.17*fog;
 	glass += vec3(.38,.622,.748)*(.43*shine+bead*.47);
 	glass += vec3(.59,.72,.76)*pow(max(0.,1.-dot(NORMAL,VIEW)),3.);
-	glass *= .42+.37*light+.23*invitation;
+	glass *= .063+.72*light+.38*invitation;
 	glass += vec3(.53,.92,1.)*(.63*wave+.14*ring+.48*exp(-age*2.9));
 	ALBEDO = OUTPUT_IS_SRGB ? glass : pow(max(glass,vec3(.0)),vec3(2.2));
 	float clearing = smoothstep(.08,.76,inside-.12*salt+.05*mist);

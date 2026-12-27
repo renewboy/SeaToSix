@@ -3,11 +3,19 @@ render_mode cull_disabled, specular_disabled;
 
 uniform float tide;
 uniform bool inside;
+uniform float coast;
+uniform sampler2D cliffs : source_color, repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 p;
 varying vec3 n;
 varying vec3 world;
 void vertex(){
 	p = VERTEX;
+	if (inside && coast>.0) {
+		float a = atan(p.z,p.x+.00001);
+		float y = (.23+.15*sin(a*7.)+.07*sin(16.*a)+.036*sin(39.*a));
+		VERTEX.y = mix(p.y,.121+(p.y-.121)*max(.03,y),coast);
+		VERTEX.xz *= 1.+.022*sin(19.*a)*coast;
+	}
 	n = normalize(mat3(MODEL_MATRIX)*NORMAL);
 	world = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
@@ -73,9 +81,20 @@ void fragment(){
 		cream = mix(vec3(.655,.776,.888),vec3(1.,.972,.843),smoothstep(-.08,.8,h));
 		cream += .021*brush;
 	}
+	if(!inside){
+		float plaque = (1.-smoothstep(.698,.781,abs(a-1.341)))*smoothstep(.058,.069,s)*(1.-smoothstep(.099,.11,s));
+		ink *= 1.-plaque;
+	}
 	float lip = line(y-.1367,.00072);
 	vec3 gl = mix(cream,indigo,ink);
 	gl = mix(gl,vec3(.96,.65,.22),lip);
+	if (inside && coast>.0) {
+		vec3 rock = texture(cliffs,vec2(a*8.,66.*s)).rgb;
+		vec3 edge = mix(vec3(.163,.336,.396),vec3(.328,.439,.248),smoothstep(.123,.136,s));
+		edge += .26*rock+.035*brush;
+		edge += vec3(.65,.46,.22)*lip*.52;
+		gl = mix(gl,edge,coast);
+	}
 	vec3 norm = normalize(n);
 	vec3 ray = reflect(normalize(world-CAMERA_POSITION_WORLD),norm);
 	float sky = smoothstep(-.1,.8,ray.y);

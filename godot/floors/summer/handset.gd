@@ -25,6 +25,26 @@ var _flex := ShaderMaterial.new()
 var _finish: ShaderMaterial
 var _clock := 0.
 var _answer := -10.
+var _ring_at := -10.
+
+
+func peep(t: float) -> void:
+	_ring_at = t
+
+
+func hit(stage: Node, p: Vector2) -> bool:
+	# Follow the projected case and the receiver as the camera approaches.
+	var centre: Vector2 = stage.at(_body.to_global(Y*.042))
+	var base_edge: Vector2 = stage.at(_body.to_global(Vector3(.12,.042,.0)))
+	var base_radius := centre.distance_to(base_edge)
+	if ((p-centre)/Vector2(base_radius+18.,.77*base_radius+14.)).length()<=1.:
+		return true
+	if not _cradle.visible:
+		return false
+	var a: Vector2 = stage.at(_receiver.to_global(Vector3(-.107,-.018,0.)))
+	var b: Vector2 = stage.at(_receiver.to_global(Vector3(.107,-.018,0.)))
+	var nearest := Geometry2D.get_closest_point_to_segment(p,a,b)
+	return nearest.distance_to(p)<a.distance_to(b)*.239+12.
 
 
 func build(stage: Node) -> void:
@@ -262,6 +282,7 @@ func poke() -> void:
 func pose(t: float, years: float) -> void:
 	if t<_clock:
 		_answer = -10.
+		_ring_at = -10.
 	_clock = t
 	var elapsed := t-_answer
 	var swell := smoothstep(.04,.81,years)
@@ -285,5 +306,11 @@ func pose(t: float, years: float) -> void:
 	_switch.position.y = .011*smoothstep(0.,.12,lift)
 	_receiver.position = REST+Vector3(.021*lean,.113*lift,.061*lean)
 	_receiver.rotation = Vector3(-1.03,.11,.27)*lean
+	var notice := maxf(0.,t-_ring_at)
+	var shake := sin(notice*76.)*exp(-notice*4.6)*(1.-lift)
+	_receiver.position.y += absf(shake)*.011
+	_body.rotation.y += .051*shake
+	var spin := .24*sin(notice*10.)*exp(-notice*3.)
+	_dial.basis = (Basis(X,atan(SLOPE))*Basis(Y,spin)).scaled(Vector3.ONE*maxf(.001,wheel))
 	_flex.set_shader_parameter("pull",_receiver.transform*JACK-REST-JACK)
 	_flex.set_shader_parameter("swing",.004*sin(16.*elapsed)*lift*exp(-1.34*elapsed))

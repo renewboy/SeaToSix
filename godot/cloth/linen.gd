@@ -103,6 +103,20 @@ func hem() -> Vector2:
 	return point(Vector2(0.5, 1.0))
 
 
+# The neighbouring pieces have different heights, pegs and hemlines. Solve
+# for a shared screen-space ordinate on each draped edge, above the rolled hem.
+func edge_at_y(edge: float, y: float) -> float:
+	var lo := 0.
+	var hi := 1.
+	for i in 8:
+		var mid := (lo+hi)*.5
+		if point(Vector2(edge,mid)).y<y:
+			lo = mid
+		else:
+			hi = mid
+	return point(Vector2(edge,(lo+hi)*.5)).x
+
+
 ## Evaluates the same projected surface as drape() in cotton.gdshader.
 func point(uv: Vector2) -> Vector2:
 	var pins: Vector2 = PINS[_kind]

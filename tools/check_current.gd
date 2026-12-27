@@ -47,12 +47,15 @@ func check_school() -> void:
 		q.advance(.025,.0,red,red,next)
 		separation = maxf(separation,(q.swim(0)-first).distance_to(q.swim(2)-late))
 	require(separation>14.,"Leaders and the patched tail travelled in lockstep")
-	q.release(true)
+	q.release(true,&"cotton")
 	var power := q.energy
 	var bond := q.trust
 	require(q.route.size()==1 and power>.68 and q.direction.y<0.,"Cast lost strength or direction")
+	require(q.strokes.size()==1 and q.strokes[0].kind==&"cotton","Missing contact material")
+	var points: PackedVector2Array = q.strokes[0].points
+	require(points.size()>4 and points[0]==red and points[-1]==next,"Incomplete contact curve")
 	q.moor()
-	require(q.trust==bond and q.energy==power,"The next room lost the current")
+	require(q.trust==bond and q.energy==power and q.strokes.is_empty(),"The next room lost the current")
 	print("Shoal | one greeting | affinity ",bond," | crest ",power)
 
 
@@ -62,6 +65,23 @@ func run() -> void:
 	book.set_process(false)
 	book.chapter.set_process(false)
 	await process_frame
+	book._mount(2)
+	book.chapter.set_process(false)
+	for tick in 90:
+		book.chapter._frame(1./60.)
+		book._process(1./60.)
+	var initial := book.wave.tide.trust
+	var pos: Vector2 = book.chapter.late_fish
+	for down in [true,false]:
+		var tap := InputEventScreenTouch.new()
+		tap.position = pos+book.margin
+		tap.index = 1
+		tap.pressed = down
+		root.push_input(tap,true)
+		for frame in (3 if down else 96):
+			book.chapter._frame(1./60.)
+			book._process(1./60.)
+	require(book.contact_id==-1 and not book.held and book.wave.tide.trust==initial,"Lifted finger greeted the red fish")
 	for i in [1,3,4,5,6]:
 		book._mount(i)
 		var actor: Node = book.chapter
@@ -80,6 +100,15 @@ func run() -> void:
 		book._fit()
 		actor.advance(1.28)
 		book._process(.05)
+		if i==3:
+			var start: float = actor.lens.fov
+			book._down(Vector2(320,140))
+			book._drag(Vector2(192,239))
+			for frame in 100:
+				book._process(1./60.)
+			require(actor.lens.fov<start-5. and absf(actor.lens.h_offset)>.001,"Holding blank space did not look closer")
+			book._abort()
+			require(is_equal_approx(actor.lens.fov,start) and actor.lens.h_offset==0.,"Cancel did not restore framing")
 		await process_frame
 	book._mount(0)
 	require(book.wave.tide.trust==.16 and book.memory.is_empty(),"New game did not start fresh")

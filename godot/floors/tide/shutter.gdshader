@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D weather : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D imprint : filter_linear,repeat_disable;
 uniform vec4 swell;
 varying vec3 metal;
 varying float curl;
@@ -67,8 +68,13 @@ void fragment() {
 	vec3 faded=mix(vec3(.398,.589,.585),vec3(.852,.779,.614),smoothstep(.07,2.55,p.y));
 	vec3 cool=mix(vec3(.055,.235,.329),vec3(.067,.583,.643),smoothstep(-.27,.24,d));
 	vec3 paint=mix(faded,cool,max(max(stripe,edge),.67*fine));
-	float emboss=print_mark(p-vec2(-.068,2.118));
+	float emboss=print_mark(p-vec2(-1.045,2.118));
 	paint=mix(paint,vec3(.18,.377,.387),emboss*clamp(.592+.481*rough-.51*drip,.05,.73));
+	vec2 address=(p-vec2(.475,2.116))*vec2(1./2.486,-1./.43)+.5;
+	float letters=texture(imprint,address).a;
+	float offset=texture(imprint,address-vec2(.003,.021)).a;
+	paint=mix(paint,vec3(.959,.873,.661),offset*.82);
+	paint=mix(paint,mix(vec3(.044,.208,.237),vec3(.069,.31,.32),rough),letters*(1.-.27*age));
 	paint*=.82+.26*grain.r+.091*drip;
 	float bare=smoothstep(.51,.73,age+.19*band);
 	paint=mix(paint,vec3(.508,.255,.136)*(.78+.35*rough),bare*.58);

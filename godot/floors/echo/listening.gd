@@ -16,6 +16,9 @@ const COPPER := Color("c8a168")
 
 const LAMP := Vector3(-1.49,3.58,-4.34)
 var bell := Chime.new()
+var sway := 0.
+var _let_go := -10.
+var _throw := 0.
 var parlour := Node3D.new()
 var lamp := Node3D.new()
 var through := -20.
@@ -236,14 +239,29 @@ func strike(stage: Node, p: Vector2, kind: int, t: float) -> Vector3:
 	return source
 
 
+func release_bell(t: float) -> void:
+	_let_go = t
+	_throw = sway
+	sway = 0.
+
+
+func rewind() -> void:
+	_let_go = -10.
+	_throw = 0.
+	sway = 0.
+
+
 func animate(t: float, focus: float, left: bool, right: bool) -> void:
+	var spring := maxf(.0,t-_let_go)
+	bell.rotation.z = .41*(sway+_throw*cos(spring*9.2)*exp(-1.77*spring)*float(t>=_let_go))
 	_through(t)
-	var bell_age: float = t-times[6]
-	var door_age: float = t-times[5]
-	var age: float = t-times[where]
-	glass.set_shader_parameter("age",t-times[4])
+	var bell_age: float = t-times[6] if t>=times[6] else 9.
+	var door_age: float = t-times[5] if t>=times[5] else 9.
+	var age: float = t-times[where] if where>=0 else 9.
+	glass.set_shader_parameter("age",t-times[4] if t>=times[4] else 9.)
 	glass.set_shader_parameter("light",focus)
 	glass.set_shader_parameter("invitation",.54+.46*sin(t*3.) if left else 0.)
+	bell.visible = focus>.02 or left or right or bell_age<2.4 or age<1.43
 	bell.ring(bell_age,.69*exp(-1.14*bell_age))
 	_light.light_energy = 2.29*exp(-age*4.)
 	for i in _door_glints.size():

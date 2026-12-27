@@ -15,6 +15,7 @@ enum { TILE, STONE = 3, IVORY, GREEN, IRON, GLASS, INTERIOR, WOOD, FABRIC, ZINC,
 const Terrace := preload("res://world/architecture/terrace.gd")
 const Rooms := preload("res://world/architecture/rooms.gd")
 const FINISH := preload("res://world/architecture/weather.gdshader")
+static var _weather_map: ImageTexture
 
 var sites: Array[Dictionary] = []
 var _rooms := Rooms.new()
@@ -51,14 +52,15 @@ func setup(side_filter := 0, first_bay := 0, last_bay := WEST.size()) -> void:
 				_normal = -side
 				_seed = fposmod(0.727 * bay + floor_id * 0.372 + 0.112 * side, 1.0)
 				_build(site, floor_id == rise - 1)
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.045
-	noise.fractal_octaves = 5
-	var marks := noise.get_seamless_image(384, 384)
-	marks.generate_mipmaps()
+	if not _weather_map:
+		var noise := FastNoiseLite.new()
+		noise.frequency = 0.045
+		noise.fractal_octaves = 5
+		var marks := noise.get_seamless_image(384,384)
+		marks.generate_mipmaps()
+		_weather_map = ImageTexture.create_from_image(marks)
 	_weathered.shader = FINISH
-	var paper := ImageTexture.create_from_image(marks)
-	_weathered.set_shader_parameter("weather", paper)
+	_weathered.set_shader_parameter("weather", _weather_map)
 	_weathered.set_shader_parameter("plaster_color", preload("res://materials/white_plaster_rough_01_diff_1k.jpg"))
 	_weathered.set_shader_parameter("plaster_bump", preload("res://materials/white_plaster_rough_01_nor_gl_1k.jpg"))
 	_weathered.set_shader_parameter("plaster_rough", preload("res://materials/white_plaster_rough_01_rough_1k.jpg"))
@@ -78,7 +80,7 @@ func setup(side_filter := 0, first_bay := 0, last_bay := WEST.size()) -> void:
 	_brass.clear()
 
 	_windows.shader = preload("res://world/architecture/glass.gdshader")
-	_windows.set_shader_parameter("weather", paper)
+	_windows.set_shader_parameter("weather", _weather_map)
 	_windows.render_priority = 4
 	_batch(_glazing, _glass_color, BoxMesh.new(), _windows, true)
 	_terraces.clear()

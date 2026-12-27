@@ -47,7 +47,7 @@ func build(stage: Node) -> void:
 	house.add_child(line)
 	line.rotation.y = -house.rotation.y
 	# The west elevation is turned across the window. Its face is at x = -5.83.
-	line.position = Vector3(-5.83,0.,-33.08)
+	line.position = Vector3(-5.83,0.,-35.25)
 	_laundry(stage,line,13.13,[Color("fff1cb"),Color("ce5835"),Color("588a8e")])
 	_laundry(stage,line,16.15,[Color("e7b842"),Color("ffe2bf"),Color("6888ad")])
 

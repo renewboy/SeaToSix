@@ -22,33 +22,74 @@ var enamel := Batch.new()
 var paper := Batch.new()
 var brass := Batch.new()
 var _garden := ShaderMaterial.new()
+var mail: Array[MeshInstance3D] = []
+var notes := Vector3(-8.,-8.,-8.)
+var pointed := -1
+var peek := Vector3(-8.,-8.,-8.)
+var door_leaf := Node3D.new()
+var _room_light := OmniLight3D.new()
+var _panel := Batch.new()
+var _lock := Batch.new()
+var _key := Batch.new()
 var listening := preload("res://floors/echo/listening.gd").new()
 
 
 func build(parent: Node3D, floor_node: Node) -> void:
 	_stairs(parent)
+	await floor_node.next_frame()
 	_entry()
+	await floor_node.next_frame()
 	_pipe()
+	await floor_node.next_frame()
 	listening.build(parent,wood,metal,brass,stone)
+	await floor_node.next_frame()
 	_letterboxes(parent)
+	await floor_node.next_frame()
 	_planter(parent,Vector3(-1.835,.778,-3.247))
 	_sandal(Vector3(-1.53,.778,-2.851),-.29)
 	_sandal(Vector3(-1.309,.778,-2.857),-.06)
-	var containers := [plaster,wood,metal,stone,rubber,enamel,paper,brass]
-	var names := ["Plaster","Wood","Metal","Stone","Rubber","Enamel","Paper","Brass"]
+	var containers := [plaster,wood,metal,stone,rubber,enamel,paper,brass,_panel,_lock,_key]
+	var names := ["Plaster","Wood","Metal","Stone","Rubber","Enamel","Paper","Brass","Door","Knob","Latch"]
+	door_leaf.position = Vector3(1.732,1.813,-1.982)
+	parent.add_child(door_leaf)
+	parent.add_child(_room_light)
+	_room_light.position = Vector3(1.696,1.741,-3.025)
+	_room_light.omni_range = 1.32
+	_room_light.light_color = Color("ffb55d")
+	_room_light.light_energy = 0.
 	var paints := [parent.patina.material(0),parent.patina.material(1),
 		parent.patina.material(2),parent.patina.material(3),
 		floor_node.style("rubber",Color.WHITE),floor_node.style("ceramic",Color.WHITE),
-		floor_node.style("cloth",Color.WHITE),floor_node.style("metal",Color("ffdeaf"))]
+		floor_node.style("cloth",Color.WHITE),floor_node.style("metal",Color("ffdeaf")),
+		parent.patina.material(1),floor_node.style("metal",Color("ffdeaf")),parent.patina.material(2)]
 	for i in containers.size():
 		var part := MeshInstance3D.new()
+		if i%2==0:
+			await floor_node.next_frame()
 		part.name = "Stairwell_"+names[i]
 		part.mesh = containers[i].bake()
 		part.material_override = paints[i]
-		parent.add_child(part)
+		if i>=8:
+			part.position = -door_leaf.position
+			door_leaf.add_child(part)
+		else:
+			parent.add_child(part)
 
 
 func sway(t: float, power: float) -> void:
+	for i in 3:
+		var since := t-notes[i]
+		var u := smoothstep(.0,.53,since)*(1.-smoothstep(2.17,2.98,since))
+		var tease := sin(PI*clampf((t-peek[i])/1.44,.0,1.))
+		u = maxf(u,.44*tease)
+		if i==pointed: u = maxf(u,.152+.037*sin(t*4.3))
+		mail[i].visible = u>.001
+		mail[i].rotation.z = -.64*u+.12*u*sin(9.1*since)
+		mail[i].scale = Vector3(maxf(.003,u),1.,1.)
+	var age: float = t-listening.times[5]
+	var open := smoothstep(.0,.56,age)*(1.-smoothstep(1.54,2.94,age))
+	door_leaf.rotation.y = open*.274
+	_room_light.light_energy = open*(1.71+.18*sin(t*7.))
 	_garden.set_shader_parameter("weather",Vector2(t,power*.62))
 
 
@@ -137,7 +178,7 @@ func _entry() -> void:
 	metal.ring(Vector3(1.888,2.186,-4.25),Vector3.RIGHT,.068,.012,IRON)
 	# A solid wood door, recessed panels, lintel, bronze escutcheon and faded red paper.
 	var center := Vector3(1.864,1.813,-2.56)
-	wood.box(center,Vector3(.103,2.343,1.334),Color("5c4332"))
+	_panel.box(center,Vector3(.103,2.343,1.334),Color("5c4332"))
 	for j in [-1.,1.]:
 		wood.box(center+Vector3(-.061,0,j*.644),Vector3(.15,2.484,.147),Color("714933"))
 		wood.box(center+Vector3(-.142,0,j*.627),Vector3(.026,2.448,.029),Color("a16b45"))
@@ -145,37 +186,45 @@ func _entry() -> void:
 	for y in [-.593,.494]:
 		var span := .427 if y<0 else .535
 		for z in [-.477,.477]:
-			wood.box(center+Vector3(-.061,y,z),Vector3(.041,span*2,.039),Color("906144"))
+			_panel.box(center+Vector3(-.061,y,z),Vector3(.041,span*2,.039),Color("906144"))
 		for edge in [-1.,1.]:
-			wood.box(center+Vector3(-.061,y+span*edge,0),Vector3(.041,.039,.98),Color("996342"))
+			_panel.box(center+Vector3(-.061,y+span*edge,0),Vector3(.041,.039,.98),Color("996342"))
 	for z in [-.531,.531]:
-		wood.box(center+Vector3(-.069,0,z),Vector3(.045,2.214,.028),Color("6f472f"))
+		_panel.box(center+Vector3(-.069,0,z),Vector3(.045,2.214,.028),Color("6f472f"))
 	for y in [-.585,.512]:
 		var span := .373 if y<0 else .461
 		for sign_value in [-1.,1.]:
-			wood.box(center+Vector3(-.054,y+span*sign_value,0),Vector3(.029,.034,.837),Color("744629"))
-			wood.box(center+Vector3(-.054,y,.413*sign_value),Vector3(.029,span*2.,.032),Color("754937"))
+			_panel.box(center+Vector3(-.054,y+span*sign_value,0),Vector3(.029,.034,.837),Color("744629"))
+			_panel.box(center+Vector3(-.054,y,.413*sign_value),Vector3(.029,span*2.,.032),Color("754937"))
 	# The mortise plate sits over a hardwood stile. Screws align with the key barrel.
 	var lock := center+Vector3(-.102,-.116,-.503)
-	wood.box(lock+Vector3(.021,0.,0.),Vector3(.066,.313,.157),OAK,.01)
-	brass.box(lock+Vector3(-.006,0.,0.),Vector3(.038,.28,.121),Color("b4814f"),.012)
+	_panel.box(lock+Vector3(.021,0.,0.),Vector3(.066,.313,.157),OAK,.01)
+	_lock.box(lock+Vector3(-.006,0.,0.),Vector3(.038,.28,.121),Color("b4814f"),.012)
 	var shaft := lock+Vector3(-.022,.041,0)
-	brass.turn(shaft,Vector3.LEFT,PackedVector2Array([
+	_lock.turn(shaft,Vector3.LEFT,PackedVector2Array([
 		Vector2(.068,0),Vector2(.069,.013),Vector2(.061,.024),Vector2(.032,.029),
 		Vector2(.027,.047),Vector2(.056,.066),Vector2(.061,.084),Vector2(.057,.099),
 		Vector2(.044,.111),Vector2(.021,.121),Vector2(0,.122)]),Color("c49d6c"),56)
-	brass.ring(shaft+Vector3.LEFT*.015,Vector3.LEFT,.067,.004,Color("ffcf87"))
+	_lock.ring(shaft+Vector3.LEFT*.015,Vector3.LEFT,.067,.004,Color("ffcf87"))
 	var key := lock+Vector3(-.021,-.071,0)
-	brass.disk(key,Vector3.LEFT,.024,.012,Color("e2c88c"))
-	metal.disk(key+Vector3.LEFT*.012,Vector3.LEFT,.009,.003,BLACK,24)
-	metal.box(key+Vector3(-.013,-.011,0.),Vector3(.004,.021,.009),BLACK)
+	_lock.disk(key,Vector3.LEFT,.024,.012,Color("e2c88c"))
+	_key.disk(key+Vector3.LEFT*.012,Vector3.LEFT,.009,.003,BLACK,24)
+	_key.box(key+Vector3(-.013,-.011,0.),Vector3(.004,.021,.009),BLACK)
 	for y in [-.116,.114]:
 		for z in [-.039,.039]:
-			brass.screw(lock+Vector3(-.026,y,z),Vector3.LEFT,.007,Color("f5da9f"),y*3.+z*11.)
+			_lock.screw(lock+Vector3(-.026,y,z),Vector3.LEFT,.007,Color("f5da9f"),y*3.+z*11.)
 	for h in [-.875,.609,.913]:
 		brass.disk(center+Vector3(-.132,h,.578),Vector3.UP,.018,.153,Color("ac7b4b"),28)
 	# A fading paper cut with a pair of fish. The outside edge curls off the varnish.
 	_paper_cut(center+Vector3(-.057,.494,0.))
+	# A sliver of a warm entry with a shoe shelf is visible behind the moving leaf.
+	for i in 6:
+		wood.box(center+Vector3(.055,-.889+.323*i,0.),Vector3(.009,.301,1.23),Color("d27e35"))
+	for y in [.798,1.072,1.337]:
+		wood.box(Vector3(1.901,y,-2.91),Vector3(.043,.027,.412),OAK)
+	for j in 2:
+		var toe := Vector3(1.89,1.161,-3.016+j*.146)
+		wood.rod(toe,toe+Vector3.BACK*.089,.064,IVORY,16)
 	wood.box(center+Vector3(-.11,1.277,0),Vector3(.219,.093,1.487),Color("835835"),.01)
 	for k in range(-5,6):
 		wood.box(center+Vector3(-.091,1.474,k*.117),Vector3(.064,.361,.035),Color("72442f"))
@@ -194,12 +243,12 @@ func _paper_cut(p: Vector3) -> void:
 		var w := front.cross(v)
 		var tip := p+v*.344
 		var next := p+w*.344
-		paper.panel(p,tip,tip.lerp(next,.5)+front*.006,next,red)
-		paper.rod(p+v*.301+front*.009,p+w*.301+front*.009,.0035,gold,9)
-		paper.rod(p+v*.286+front*.009,p+w*.286+front*.009,.0023,gold,8)
+		_panel.panel(p,tip,tip.lerp(next,.5)+front*.006,next,red)
+		_panel.rod(p+v*.301+front*.009,p+w*.301+front*.009,.0035,gold,9)
+		_panel.rod(p+v*.286+front*.009,p+w*.286+front*.009,.0023,gold,8)
 		for j in range(4):
 			var a := p+v*(.247-j*.018)+front*.008
-			paper.disk(a,front,.005,.004,gold,16)
+			_panel.disk(a,front,.005,.004,gold,16)
 	for side in [-1.,1.]:
 		var prev := p
 		var last_inner := p
@@ -211,24 +260,24 @@ func _paper_cut(p: Vector3) -> void:
 			var m := p+front*.013+dir*.119
 			var width := (.052-.017*t)*sin(PI*t)
 			if i>0:
-				paper.rod(prev,m,.0035,gold,9)
+				_panel.rod(prev,m,.0035,gold,9)
 			prev = m
 			var edge := p+front*.012+dir*(.119+width)
 			var inside := p+front*.012+dir*(.119-width)
 			if i > 0:
-				paper.panel(last_inner,inside,edge,last_outer,gold)
+				_panel.panel(last_inner,inside,edge,last_outer,gold)
 			if i==5:
-				paper.disk(m+front*.005,front,.011,.003,red,20)
+				_panel.disk(m+front*.005,front,.011,.003,red,20)
 			last_inner = inside
 			last_outer = edge
 		var turn: float = side*PI*.5+.23+2.36
 		var tail := Vector3.UP.rotated(front,turn)
 		for k in [-1.,1.]:
 			var point: Vector3 = prev+front.cross(tail)*.048+tail*(k*.031)
-			paper.rod(prev,point,.005,gold,9)
+			_panel.rod(prev,point,.005,gold,9)
 	var peephole := p+Vector3.LEFT*.015
-	brass.disk(peephole,front,.031,.019,Color("dbbd80"))
-	metal.disk(peephole+front*.019,front,.017,.004,BLACK)
+	_lock.disk(peephole,front,.031,.019,Color("dbbd80"))
+	_key.disk(peephole+front*.019,front,.017,.004,BLACK)
 
 
 func _pipe() -> void:
@@ -311,13 +360,48 @@ func _letterboxes(parent: Node3D) -> void:
 		plaque.position = door+Vector3(.025,.032,.0)
 		plaque.rotation.y = PI*.5
 		parent.add_child(plaque)
-		if i==1:
-			var a := door+Vector3(.018,.089,-.076)
-			var b := door+Vector3(.018,.089,.076)
-			var c := door+Vector3(.063,.054,.071)
-			var d := door+Vector3(.063,.054,-.081)
-			paper.panel(a,b,c,d,IVORY)
-			paper.rod(a.lerp(d,.76),b.lerp(c,.76),.0016,RUST,7)
+		var tab := door+Vector3(.017,.094,.0)
+		paper.box(tab,Vector3(.018,.006,.149),IVORY)
+		paper.box(tab+Vector3(.008,0,.0),Vector3(.003,.008,.149),RUST)
+		# A folded letter slips from each slot. The pen marks differ by household.
+		var envelope := Batch.new()
+		var a := Vector3(0.,0.,-.077)
+		var b := Vector3(0.,0.,.077)
+		var c := Vector3(.176,0.,.077)
+		var d := Vector3(.176,0.,-.077)
+		envelope.panel(a,b,c,d,IVORY)
+		for side in [-1.,1.]:
+			var colour: Color = [TEAL,RUST,Color("315b88")][i]
+			var origin := Vector3(.125,side*.001,.0)
+			envelope.rod(a,origin,.00177,colour,8)
+			envelope.rod(b,origin,.00177,colour,8)
+			envelope.rod(c,origin,.00081,colour,6)
+			envelope.rod(d,origin,.00081,colour,6)
+			for mark in range(i+1):
+				envelope.ring(origin+Vector3(0.,0.,(mark-.5*i)*.028),Vector3.UP,.011,.002,colour,TAU,.0,16)
+		var flap := MeshInstance3D.new()
+		flap.mesh = envelope.bake()
+		flap.position = door+Vector3(.014,.09,.0)
+		var parchment := StandardMaterial3D.new()
+		parchment.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		parchment.vertex_color_use_as_albedo = true
+		parchment.cull_mode = BaseMaterial3D.CULL_DISABLED
+		flap.material_override = parchment
+		flap.visible = false
+		parent.add_child(flap)
+		mail.append(flap)
+
+
+func mailbox(stage: Node, p: Vector2) -> int:
+	var best := 63.
+	var index := -1
+	for i in 3:
+		var slot: Vector2 = stage.at(mail[i].position)
+		var d := p.distance_to(slot+Vector2(0,35))
+		if d<best:
+			best = d
+			index = i
+	return index
 
 
 func _planter(parent: Node3D, p: Vector3) -> void:

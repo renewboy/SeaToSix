@@ -17,7 +17,7 @@ var fabric: Array[ShaderMaterial]=[]
 var stage: Node3D
 
 
-func _jelly() -> Batch:
+func _jelly(with_strands: bool) -> Batch:
 	var bell := Batch.new()
 	for j in 21:
 		var v := j/20.
@@ -32,6 +32,8 @@ func _jelly() -> Batch:
 				var k := j*56+i
 				var next := j*56+(i+1)%56
 				bell.quad(k-56,k,next,next-56)
+	if not with_strands:
+		return bell
 	for i in 13:
 		var u := TAU*i/13.
 		var p := Vector3(.229*cos(u),0,.229*sin(u))
@@ -71,11 +73,12 @@ func build(owner_floor: Node3D) -> void:
 	add_child(kitten)
 	await kitten.build(owner_floor)
 	await owner_floor.next_frame()
-	var jelly := _jelly().bake()
+	var dome := _jelly(false).bake()
+	var jelly := _jelly(true).bake()
 	var manta := _manta().bake()
 	for i in 8:
 		var node := MeshInstance3D.new()
-		node.mesh=jelly if i<5 else manta
+		node.mesh=dome if i<3 else (jelly if i<5 else manta)
 		var paint := ShaderMaterial.new()
 		paint.shader=preload("res://floors/tide/drift.gdshader")
 		paint.set_shader_parameter("manta",i>=5)
@@ -86,13 +89,20 @@ func build(owner_floor: Node3D) -> void:
 		fabric.append(paint)
 
 
-func pose(t: float, paw: float, route: String, power: float, rise: float, reach: float) -> void:
+func pose(t: float, paw: float, route: String, power: float, rise: float, reach: float,
+		reverse := -1., duet := -1.) -> void:
 	kitten.pose(t,paw,stage.crest,kitten.interest)
 	for i in swimmers.size():
 		var active := (i<5 and route=="wheels") or (i>=5 and route=="awning")
 		var j := i if i<5 else (i-5)
 		var root_id := mini(j,2)
 		var amount := smoothstep(.08+.276*root_id,.28+.275*root_id,power) if active else 0.0
+		if i>=5 and duet>=0.:
+			amount = smoothstep(.08+.276*root_id,.28+.275*root_id,duet)
+		if reverse>=0. and active:
+			amount = stage.shop.passing(reverse-.45,(j-3)) if j>=3 else stage.shop.passing(reverse,root_id)
+		if i<3:
+			stage.shop.spokes[i].set_shader_parameter("uncurl",amount)
 		swimmers[i].visible=amount>.001
 		if amount<=.001:
 			continue
@@ -110,3 +120,8 @@ func pose(t: float, paw: float, route: String, power: float, rise: float, reach:
 		swimmers[i].position=pos
 		swimmers[i].rotation=Vector3(.14,.31*sin(t*.81+i),.14*sin(t+i))
 		swimmers[i].scale=Vector3.ONE*amount*(1.-.88*reach)*((.76-.068*j) if i<5 else (.51+.071*j))
+		if i<3:
+			var spokes: ShaderMaterial = stage.shop.spokes[i]
+			spokes.set_shader_parameter("clock",t)
+			spokes.set_shader_parameter("crown",pos-origin)
+			spokes.set_shader_parameter("hull",swimmers[i].basis)

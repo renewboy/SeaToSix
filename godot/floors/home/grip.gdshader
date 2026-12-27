@@ -2,12 +2,16 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D pigment : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D pores : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D jersey : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 yoke;
 uniform vec3 pose; // hand scale, squeeze, childhood blend
 uniform int digit;
+uniform vec4 lower_arm;
 uniform bool nail;
 uniform bool phone_hold = false;
 uniform mat4 handset;
 uniform vec2 pickup;
+uniform vec3 pad_axis = vec3(-.665,.67,-.331);
 varying vec3 local;
 varying float contact;
 
@@ -96,22 +100,97 @@ vec3 cradle(vec3 p, vec3 v) {
 	return transpose(mat3(handset))*(q-handset[3].xyz);
 }
 
-vec3 bend(vec3 v) {
-	vec3 p = v;
-	if (v.x < .087) p = hand(v);
-	// Fixed wrist-to-elbow calibration, approximately 27 cm for an adult.
-	float arm = max(0.,p.x-.078);
-	p.x += 1.025*arm*smoothstep(.0,.13,arm);
-	p.z += arm*.079;
-	p = (p-PINCH)*pose.x;
-	// Shorter phalanges and a rounder palm share the same pad origin.
-	// Preserve the wrist length that carries the forearm out of the frame.
-	if(!phone_hold && pose.z>0.) {
-		float palm=1.-smoothstep(-.17,.103,v.x);
-		p.x*=1.-.156*pose.z*palm;
-		p.yz*=1.+pose.z*palm*vec2(.063,.13);
+// Rest-space cross-sections from Pinch. The narrowest wrist ring lies at
+// x=.078. Map the proximal rings onto the forearm and the turn at the elbow.
+vec3 forearm(vec3 v, float youth, vec3 wrist) {
+	float t = (v.x-.078)/.186;
+	float b = clamp(t,0.,1.);
+	float length_m = lower_arm.w;
+	vec3 lower = lower_arm.xyz;
+	vec3 upper = normalize(vec3(.77,-.58,.29));
+	float turn = clamp((t-.83)/.344,0.,1.);
+	float wrist_turn = clamp(t/.22,0.,1.);
+	vec3 axis = mix(vec3(1.,0.,0.),lower,wrist_turn);
+	axis = normalize(mix(axis,upper,turn));
+	vec3 y = normalize(cross(vec3(0.,0.,1.),axis));
+	vec3 z = cross(axis,y);
+	float before = min(t,.22)*(1.-.5*wrist_turn);
+	float after = max(0.,t-.83)-min(max(0.,t-.83),.344)*(1.-.5*turn);
+	vec3 centre = wrist+length_m*(lower*t+(vec3(1.,0.,0.)-lower)*before+(upper-lower)*after);
+	// The extensor belly is fuller on the thumb side. Both epicondyles
+	// are exposed again as the muscle narrows towards the elbow.
+	float belly = exp(-11.*(b-.639)*(b-.639))*smoothstep(.0,.36,b);
+	float triceps = smoothstep(1.,1.34,t);
+	float rim = exp(-104.*(t-1.)*(t-1.));
+	float squeeze = clamp((pose.y-.78)*5.,0.,1.);
+	vec2 radius = vec2(.0264,.0321)+vec2(.0082,.0067)*smoothstep(.0,.81,b);
+	radius += vec2(.0075,.007)*belly*(1.+.09*squeeze);
+	radius += vec2(.001,.0034)*rim + vec2(.0094,.006)*triceps;
+	radius *= mix(vec2(1.),vec2(.832,.841),youth);
+	vec2 scan = vec2(.145+.0035*t,-.0182-.014*t);
+	vec2 scan_radius = vec2(.0795,.097)+vec2(.039,.032)*smoothstep(.36,2.03,t);
+	vec2 q = (v.yz-scan)/scan_radius;
+	float twist = .26*smoothstep(.0,1.,t);
+	q = cos(twist)*q+sin(twist)*vec2(-q.y,q.x);
+	q *= radius*(1.+.072*belly*q.y);
+	q += vec2(.0034,.0027)*belly;
+	if (v.x>.295) {
+		// The cuff encircles the upper arm. Fold over its hem, then let
+		// the cotton gather in the crook, opening out at the shoulder.
+		float cloth = smoothstep(.296,.306,v.x);
+		float sleeve = smoothstep(.304,.458,v.x);
+		float seam = 1.-smoothstep(.003,.009,abs(v.x-.312));
+		float angle = atan(q.y,q.x+.0001);
+		float fold = sin(8.*angle+4.5*sleeve)+.45*cos(13.*angle-6.*sleeve);
+		q *= 1.+cloth*(.19+.054*seam+.036*fold)+sleeve*(.22+.076*fold);
+		centre += yoke*smoothstep(.324,.447,v.x);
 	}
-	if (phone_hold) p = cradle(p,v);
+	return centre + y*q.x + z*q.y;
+}
+
+vec3 pinch(vec3 p) {
+	// Opposing pad normals fitted to the first three millimetres of skin.
+	// The same local rotation acts on both pads, about the fixed contact.
+	float r = length(p);
+	if (r>=.028) return p;
+	vec3 start = normalize(vec3(-.665,.67,-.331));
+	vec3 end = normalize(mix(start,pad_axis,1.-smoothstep(.007,.028,r)));
+	vec3 k = cross(start,end);
+	vec3 q = cross(k,p);
+	p += q+cross(k,q)/(1.+dot(start,end));
+	// Soft tissue makes contact over the pad, not at just one vertex.
+	// The opposing surfaces retain a thin wedge for the double hem.
+	float pressure = smoothstep(.75,.99,pose.y);
+	float touch = 1.-smoothstep(.0038+.001*pressure,.0103,r);
+	float side = digit==INDEX ? 1. : -1.;
+	float depth = dot(p,end);
+	p += (side*mix(.00015,.000085,pressure)-depth)*touch*end;
+	return p;
+}
+
+vec3 bend(vec3 v) {
+	vec3 p = v.x<.087 ? hand(v) : v;
+	if (phone_hold) {
+		float arm = max(0.,p.x-.078);
+		p.x += 1.025*arm*smoothstep(.0,.13,arm);
+		p.z += arm*.079;
+		return cradle((p-PINCH)*pose.x,v);
+	}
+	vec3 scale_m = vec3(1.-.096*pose.z,1.+.021*pose.z,1.+.059*pose.z)*pose.x;
+	p = (p-PINCH)*scale_m;
+	if (v.x>.012) {
+		vec3 wrist = (vec3(.078,.145,-.0182)-PINCH)*scale_m;
+		vec3 arm = forearm(v,pose.z,wrist);
+		float blend = smoothstep(.012,.144,v.x);
+		p = mix(p,arm,blend);
+		// Integrate the change in axial spacing through the wrist. The
+		// tangent stays continuous on both sides of the narrowest ring.
+		float dx = v.x-.078;
+		float waist = clamp(dx+.066,.0,.132);
+		float spacing = waist*waist/.264 + max(.0,dx-.066);
+		p.x += (spacing-dx*blend)*(lower_arm.w/.186-scale_m.x);
+	}
+	if (digit==INDEX || digit==THUMB) p = pinch(p);
 	return p;
 }
 
@@ -156,4 +235,19 @@ void fragment() {
 	ROUGHNESS = nail ? .405 : .658+.06*grain;
 	SPECULAR = nail ? .34 : .151;
 	EMISSION = skin*vec3(.646,.613,.599)+rim*vec3(.076,.046,.031);
+	if (local.x>.294 && !phone_hold) {
+		float seam = smoothstep(.295,.302,local.x);
+		vec2 hem = vec2(local.x-.302,local.z+.34*local.y);
+		float weave = texture(jersey,hem*vec2(2.6,1.8)).r;
+		vec3 cotton = mix(vec3(.20,.47,.498),vec3(.896,.775,.561),pose.z);
+		float stripes = 1.-smoothstep(.002,.003,abs(local.x-.316));
+		stripes += 1.-smoothstep(.0009,.0018,abs(local.x-.323));
+		cotton = mix(cotton,vec3(.078,.294,.321),stripes);
+		float stitch = (1.-smoothstep(.0005,.0013,abs(local.x-.31)))*step(0.,sin(1210.*hem.y));
+		cotton *= .71+.54*weave+.16*stitch;
+		float occlusion = 1.-.22*exp(-pow((local.x-.298)*167.,2.));
+		ALBEDO = mix(ALBEDO,cotton*.72,seam)*occlusion;
+		EMISSION = mix(EMISSION,cotton*.346,seam)*occlusion;
+		ROUGHNESS = .84;
+	}
 }

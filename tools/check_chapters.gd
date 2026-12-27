@@ -141,7 +141,7 @@ func replay_ending() -> void:
 	await await_camera()
 	check(book._shot.lens.tide.sequence==[5,4,3,2],"Replay lost a visited floor")
 	book._skip = true
-	advance(3.2)
+	advance(book._shot.seconds/4.5+.17)
 	check(book.epilogue and not book.changing,"Accelerated descent stuck")
 	check(book.memory.summer==record.summer and book.memory.supper==record.supper,"Reprise changed a memory")
 	check(book.memory.rhythm==record.rhythm and book.chapter.route==record.route,"Replay changed the beat or the shop")

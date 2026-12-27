@@ -106,14 +106,15 @@ func row(left: Vector3, shelf: int) -> void:
 		i += 1
 
 
-func fruit(p: Vector3, ripe: bool, seed_value: float) -> void:
+func fruit(p: Vector3, ripe: bool, seed_value: float, sides := 40) -> void:
 	var radius := .088+.004*sin(seed_value*2.78)
 	var shape := []
-	for i in 21:
-		var a := i*PI/20.
-		shape.append(Vector2(sin(a)*(1.+.033*sin(a*7.)),.5-.5*cos(a)-.085*smoothstep(.81,1.,i*.05)))
+	var rows := sides/2
+	for i in rows+1:
+		var a := i*PI/rows
+		shape.append(Vector2(sin(a)*(1.+.033*sin(a*7.)),.5-.5*cos(a)-.085*smoothstep(.81,1.,a/PI)))
 	var tint := Color("da4724") if ripe else Color("f9b42c")
-	_turn(p,radius,radius*1.895,shape,tint.lightened(.074*sin(seed_value*6.1)),FRUIT,seed_value,seed_value,40)
+	_turn(p,radius,radius*1.895,shape,tint.lightened(.074*sin(seed_value*6.1)),FRUIT,seed_value,seed_value,sides)
 	var stem := p+U*radius*1.731
 	rod(stem,stem+U*.021,.005,JADE,6,.003)
 	for j in (4 if ripe else 1):

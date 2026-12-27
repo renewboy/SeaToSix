@@ -17,7 +17,16 @@ func verify(condition: bool, label: String) -> void:
 func run() -> void:
 	stage = Stage.new()
 	root.add_child(stage)
-	# A shortcut can skip directly from the silent title into the bedroom.
+	stage.enter(0)
+	verify(Stage.COVER.loop and stage.piano.playing and stage.piano.stream==Stage.COVER,"Cover music did not loop")
+	stage._process(1.4)
+	var close_db := stage.piano.volume_db
+	stage.sea_view(1.)
+	stage._process(1.4)
+	verify(stage.piano.volume_db<close_db-3.5 and stage._sea.volume_db> -1.,"Bay did not ease the cover music back")
+	stage.set_muted(true)
+	verify(AudioServer.is_bus_mute(0),"Cover mute")
+	stage.set_muted(false)
 	stage.leave()
 	await process_frame
 	stage.queue_free()
@@ -94,6 +103,20 @@ func run() -> void:
 	await process_frame
 	stage=Stage.new()
 	root.add_child(stage)
+	stage.enter(3)
+	stage.cue(&"horn")
+	await create_timer(1.52).timeout
+	verify(stage.motif.playing and stage.motif.stream==Stage.CHANNEL,"The horn cut off the crossing phrase")
+	stage.cue(&"sunrise")
+	await create_timer(.92).timeout
+	verify(stage.piano.playing and stage.piano.stream==Stage.SETTING and not stage.motif.playing,"Sunset music handoff")
+	stage.cue(&"sticks")
+	await create_timer(2.35).timeout
+	verify(not stage.piano.playing,"Kitchen score continued after the reveal")
+	stage.queue_free()
+	await process_frame
+	stage=Stage.new()
+	root.add_child(stage)
 	stage.enter(6)
 	stage.cue(&"welcome")
 	stage.cue(&"listen")
@@ -113,6 +136,30 @@ func run() -> void:
 	stage.cue(&"fold")
 	await create_timer(2.46).timeout
 	verify(not stage.piano.playing,"fold closes score")
+	stage.queue_free()
+	await process_frame
+	stage = Stage.new()
+	root.add_child(stage)
+	stage.enter(4)
+	for song in Stage.PERFORMANCES:
+		var track: AudioStream = Stage.PERFORMANCES[song][0]
+		stage.cue(song)
+		verify(stage.piano.stream==track and stage._performing,"No performance for "+song)
+		verify(not track.loop,"Performance looped at its end")
+		stage.set_muted(true)
+		stage.cue(&"show_stop")
+		stage._process(.26)
+		verify(not stage.piano.playing and not stage._performing,"Interrupted score survived")
+		stage.set_muted(false)
+	stage.cue(&"spout")
+	verify(stage._effects.any(func(fx): return fx.stream==Stage.SPOUT and fx.playing),"No fountain breath")
+	stage.cue(&"fly_home")
+	verify(stage.piano.stream==Stage.ASCENT and stage.piano.playing,"Missing flight score")
+	stage.cue(&"sheet_pass")
+	verify(stage.motif.stream==Stage.BILLOW and stage.motif.playing,"Missing cotton pass")
+	stage.leave(.14)
+	stage.cue(&"hall_show")
+	verify(stage.piano.stream==Stage.ASCENT,"Music restarted while leaving")
 	stage.queue_free()
 	await create_timer(.26).timeout
 	print("Audio checks ",failures," failures")

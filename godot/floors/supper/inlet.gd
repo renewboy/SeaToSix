@@ -13,13 +13,14 @@ const HONEY := Color("ffb243")
 const VOLCANO := Vector3(-2.27,0.,-3.84)
 const RING := Vector3(-2.29,0.,.10)
 const HINGE := Vector3(0.,.57,-4.62)
-const LID := Vector3(6.12,.74,-2.17)
+const LID := Vector3(6.12,.062,-2.17)
 const KNOB := 3.81
 const PAPER := Vector3(-5.7,.11,-5.89)
 const START := Vector3(-5.32,0.,.12)
 const END := Vector3(6.45,0.,-1.41)
 const SPECTRUM := preload("res://world/horizon/ripples.res")
 
+var pools := preload("res://floors/supper/pools.gd").new()
 var water := ShaderMaterial.new()
 var steam := ShaderMaterial.new()
 var bubbles := ShaderMaterial.new()
@@ -46,23 +47,31 @@ func build(room: Node) -> void:
 	glaze.shader = preload("res://floors/supper/glaze.gdshader")
 	glaze.set_shader_parameter("tide",.55)
 	glaze.set_shader_parameter("inside",true)
+	glaze.set_shader_parameter("cliffs",preload("res://materials/rock_face_03_diff_1k.jpg"))
 	var edge := Ware.part(self,Ware.china(),glaze,-U*12.1)
 	edge.scale = Vector3(71.,100.,39.)
 	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sheet := PlaneMesh.new()
-	sheet.size = Vector2(26.,14.)
+	sheet.size = Vector2(29.,23.)
 	sheet.subdivide_width = 176
-	sheet.subdivide_depth = 104
+	sheet.subdivide_depth = 154
 	var tide := MeshInstance3D.new()
 	tide.mesh = sheet
+	tide.custom_aabb = AABB(Vector3(-117.,-1.5,-38.),Vector3(234.,1.8,76.))
 	water.shader = preload("res://floors/supper/inlet.gdshader")
 	water.set_shader_parameter("waves",SPECTRUM)
 	water.set_shader_parameter("boil",Vector2(VOLCANO.x,VOLCANO.z))
 	tide.material_override = water
 	tide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tide)
+	await room.next_frame()
 	_archipelago(room)
+	await room.next_frame()
+	add_child(pools)
+	pools.build(room)
+	await room.next_frame()
 	_hardware(room)
+	await room.next_frame()
 	_volcano(room)
 
 
@@ -275,6 +284,8 @@ func pose(t: float, hull: Vector3, red: Vector3, heat: float, raft: float, openi
 	bubbles.set_shader_parameter("heat",maxf(heat,secret))
 	steam.set_shader_parameter("clock",t)
 	steam.set_shader_parameter("heat",maxf(.15,maxf(heat,cover)))
+	pools.animate(t)
+	water.set_shader_parameter("port",pools.ripples)
 	water.set_shader_parameter("clock",t)
 	water.set_shader_parameter("hull",Vector2(hull.x,hull.z))
 	water.set_shader_parameter("red",Vector2(red.x,red.z))

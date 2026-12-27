@@ -150,8 +150,9 @@ func _arch() -> void:
 
 func animate(t: float, focus: float, flash: float, flight: float) -> void:
 	var open := smoothstep(.73,.98,flight)
-	_aureole.set_shader_parameter("shine",.36+.28*focus+.61*open+.53*flash)
+	_aureole.set_shader_parameter("shine",.013+.61*focus+.61*open+.53*flash)
 	_hinge.rotation.y = open*.69 + flash*.048
-	_bulb.light_energy = 1.29 + .29*focus + 2.4*flash + .05*sin(t*3.21)
-	_spill.light_energy = .131 + .45*open + .56*flash
-	_dye.albedo_color = Color("ffb94c").lerp(Color("ffe5ab"),minf(1.,open+flash))
+	_bulb.light_energy = .016 + 1.56*focus + 2.4*flash + .05*sin(t*3.21)
+	_spill.light_energy = .005 + .136*focus + .45*open + .56*flash
+	_dye.albedo_color = Color("ffb94c").lerp(Color("ffe5ab"),minf(1.,open+flash))*(.044+.956*maxf(open,focus))
+	_cream.albedo_color = Color("fff8ce")*(.049+.951*maxf(open,focus))

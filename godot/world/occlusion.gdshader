@@ -4,6 +4,8 @@ uniform sampler2D view_color : hint_screen_texture, repeat_disable, filter_neare
 uniform sampler2D distance_map : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float influence : hint_range(0,2) = 1.0;
 uniform float mist : hint_range(0,1) = 1.0;
+// Position and strength of the character's local skin scattering.
+uniform vec4 skin_scatter = vec4(0.);
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -58,10 +60,17 @@ void fragment() {
 			ao += contribution(diff,n,0.097,0.12+1.47*rr);
 			spoke = mat2(vec2(-0.737369,0.67549),vec2(-0.67549,-0.737369))*spoke;
 		}
-		ao = min(0.56,ao*influence*0.118);
+		vec3 world = (INV_VIEW_MATRIX * vec4(p,1.)).xyz;
+		float shade = influence;
+		if (skin_scatter.w > 0.) {
+			vec3 offset = world-skin_scatter.xyz;
+			float skin = 1.-smoothstep(.010,.026,dot(offset,offset));
+			shade *= 1.-skin*skin_scatter.w;
+		}
+		ao = min(0.56,ao*shade*0.118);
 		color *= 1. - vec3(1.02,0.94,0.83)*ao;
 		float far_wall = smoothstep(5.,60.,-p.z);
-		float height = (INV_VIEW_MATRIX * vec4(p,1.)).y;
+		float height = world.y;
 		vec3 horizon = mix(vec3(.67,.727,.813),vec3(1.,.781,.564),smoothstep(1.,19.,height));
 		float fade = mist * (0.043*smoothstep(1.5,13.,-p.z) + 0.268*far_wall);
 		color = mix(color, horizon, fade);

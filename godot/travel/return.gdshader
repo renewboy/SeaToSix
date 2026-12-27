@@ -13,6 +13,7 @@ uniform sampler2D later : source_color, filter_linear, repeat_disable;
 uniform float across;
 uniform float swell_time;
 uniform vec4 centres;
+uniform vec4 wake;
 
 vec3 pool(sampler2D scene, int kind, vec2 p) {
 	if (kind==0) return arriving(p);
@@ -54,6 +55,16 @@ void fragment(){
 		centre=mix(start,stop,across);
 		centre.y-=sin(PI*across)*71.;
 		float dist=length(pixel-centre);
+		// A curved capillary front refracts the actual object underneath.
+		// Trailing splashes are spaced like the two leaders and the red tail.
+		vec2 v=wake.xy;
+		vec2 rel=pixel-centre;
+		vec2 q=vec2(dot(v,rel),dot(vec2(-v.y,v.x),rel));
+		float span=24.+19.*wake.z;
+		float crest=q.x+q.y*q.y/(span*1.7)-6.;
+		float foam=bell(q.y/span)*bell(crest/5.);
+		float wash=bell(q.y/(span*1.2))*bell((crest+14.)/24.);
+		p+=v*(.0037*foam-.0019*wash);
 		float front=1.91*across-.34-p.y-.097*sin(4.*p.x+1.3*swell_time)-.02*sin(23.*p.x-3.*swell_time);
 		float edge=bell(front*6.);
 		vec2 offset=vec2(.0013*sin(p.y*65.),.004*cos(dist*.033-6.*swell_time))*edge;
@@ -62,6 +73,15 @@ void fragment(){
 		else if(ratio>.999) c=pool(later,later_kind,p);
 		else c=mix(pool(earlier,earlier_kind,p+offset),pool(later,later_kind,p-offset),ratio);
 		c+=vec3(.036,.086,.086)*edge;
+		c=mix(c,vec3(.085,.53,.59),.34*wash);
+		c+=vec3(.67,.91,.85)*foam*(.68+.22*sin(q.y*.59+9.*swell_time));
+		for(int j=0;j<3;j++){
+			float k=float(j);
+			float lag=29.+22.*k+(j==2?35.-27.*wake.w:0.);
+			vec2 fish=q+vec2(lag,10.*sin(5.6*swell_time-k*1.7));
+			float little=bell(length(fish/vec2(6.,2.6)));
+			c+=little*(j==2?vec3(1.,.32,.12):vec3(.72,.97,.96));
+		}
 	}
 	vec2 d=pixel-centre;
 	float r=length(d);

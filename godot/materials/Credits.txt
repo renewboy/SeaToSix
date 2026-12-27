@@ -19,3 +19,10 @@ wood_table_001_diff_1k.jpg, wood_table_001_nor_gl_1k.jpg
 Rock Face 03 — Dario Barresi and Rico Cilliers
 https://polyhaven.com/a/rock_face_03
 rock_face_03_diff_1k.jpg, rock_face_03_nor_gl_1k.jpg, rock_face_03_rough_1k.jpg
+
+Character texture processing
+
+summer_skin.png is derived from the game's original grandmother model.
+Offline facial texture restoration used GFPGAN v1.3 by Tencent ARC.
+https://github.com/TencentARC/GFPGAN
+GFPGAN is released under Apache License 2.0.

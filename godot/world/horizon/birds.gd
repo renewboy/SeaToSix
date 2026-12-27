@@ -17,16 +17,21 @@ const ROUTES := [
 ]
 
 var _paint := ShaderMaterial.new()
+static var _feathers: ImageTexture
+static var _shape: ArrayMesh
 
 
 func setup() -> void:
 	_paint.shader = FEATHERS
-	_paint.set_shader_parameter("plumage",_flight_feathers())
+	if not _feathers:
+		_feathers = _flight_feathers()
+		_shape = _gull()
+	_paint.set_shader_parameter("plumage",_feathers)
 	var flock := MultiMesh.new()
 	flock.transform_format = MultiMesh.TRANSFORM_3D
 	flock.use_custom_data = true
 	flock.use_colors = true
-	flock.mesh = _gull()
+	flock.mesh = _shape
 	flock.instance_count = ROUTES.size()
 	multimesh = flock
 	material_override = _paint

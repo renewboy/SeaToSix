@@ -23,6 +23,7 @@ var _wheels: Array[Node3D] = []
 var _impeller: Node3D
 var _mat: Node3D
 var _clock := 0.
+var parts: Array[Node3D] = []
 var _hits := PackedFloat32Array([-8.,-8.,-8.])
 
 
@@ -45,19 +46,23 @@ func build(stage: Node) -> void:
 		_leaves.append(leaf)
 		var back := _node(leaf,Vector3.ZERO)
 		back.rotation.x = PI
+		var today := _node(leaf,Vector3.ZERO)
+		var summer := _node(back,Vector3.ZERO)
+		parts.append(today)
+		parts.append(summer)
 		match i:
 			0:
 				_stage.block(leaf,Vector3.ZERO,Vector3(1.793,1.986,.12),WOOD,"wood",.025)
-				_shop(leaf,false)
-				_shop(back,true)
+				_shop(today,false)
+				_shop(summer,true)
 			1:
 				_stage.block(leaf,Vector3.ZERO,Vector3(1.79,1.68,.104),Color("d8b989"),"plaster",.028)
-				_air(leaf)
-				_weave(back)
+				_air(today)
+				_weave(summer)
 			2:
 				_stage.block(leaf,Vector3.ZERO,Vector3(1.914,1.102,.08),MINT,"wood",.031)
-				_road(leaf,false)
-				_road(back,true)
+				_road(leaf,today,false)
+				_road(back,summer,true)
 	pose(0.,0.)
 
 
@@ -211,6 +216,7 @@ func _shop(root: Node3D, old: bool) -> void:
 	g.box(Vector3(-.29,-.64,.507),Vector3(.874,.264,.017),BLUE if old else GREEN)
 	for i in 3:
 		var stick := _node(root,Vector3(-.553+.26*i,-.43,.376))
+		stick.name = "Sweet"+str(i)
 		_sticks.append(stick)
 		var color: Color = [RED,BRASS,MINT][i]
 		_stage.block(stick,Y*.226,Vector3(.171,.315,.114),color,"ceramic",.04)
@@ -280,6 +286,7 @@ func _air(root: Node3D) -> void:
 	shell.indices = static_indices
 	_stage.piece(machine,shell.bake(),Vector3.ZERO,_stage.style("ceramic",Color.WHITE))
 	_impeller = _finish(machine,fan,"metal",Condenser.THROAT)
+	_impeller.name = "Impeller"
 	var g := Craft.new()
 	for i in 9:
 		g.box(Vector3(0,.744-.186*i,.056),Vector3(1.74,.009,.009),Color("9c7953"))
@@ -302,6 +309,7 @@ func _weave(root: Node3D) -> void:
 			pole.ring(p+X*x*s,X,.063,.012,BRASS,TAU,0,21)
 	_finish(root,pole)
 	_mat = _node(root,p)
+	_mat.name = "Bamboo"
 	var g := Craft.new()
 	for i in 44:
 		var q := -Y*(.077+.0297*i)
@@ -321,7 +329,7 @@ func _weave(root: Node3D) -> void:
 	_finish(_mat,g)
 
 
-func _road(root: Node3D, bike: bool) -> void:
+func _road(frame: Node3D, root: Node3D, bike: bool) -> void:
 	var g := Craft.new()
 	g.box(Vector3(0,-.494,.259),Vector3(1.891,.104,.481),INK)
 	for i in 4:
@@ -332,8 +340,9 @@ func _road(root: Node3D, bike: bool) -> void:
 	for i in 10:
 		g.box(Vector3(-.862+.192*i,-.32,.044),Vector3(.047,.213,.031),MILK)
 	g.box(Vector3(0,-.237,.047),Vector3(1.912,.037,.033),MILK)
-	_finish(root,g)
-	var center := Vector3(0,-.443,.274)
+	_finish(frame,g)
+	root.position = Vector3(0,-.443,.274)
+	var center := Vector3.ZERO
 	var r := .301 if bike else .178
 	var half := .48 if bike else .555
 	for sign_x: float in [-1.,1.]:
@@ -354,6 +363,7 @@ func _road(root: Node3D, bike: bool) -> void:
 		w.disk(-Z*.031,Z,.024,.077,BRASS,14)
 		w.rod(X*(r*.47)+Z*.019,X*(r*.776)+Z*.019,.012,RED,8,-1,true)
 		_wheels.append(_finish(root,w,"metal",at))
+		_wheels[-1].name = "WheelL" if sign_x<0. else "WheelR"
 	if bike:
 		_bicycle(root,center)
 	else:

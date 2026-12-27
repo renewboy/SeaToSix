@@ -8,7 +8,7 @@ const IRON := Color("294849")
 const CERAMIC := Color("b7c8aa")
 const BLACK := Color("2d2530")
 const CREAM := Color("f5e2b8")
-const POSITIONS := [.145,.247,.787]
+const POSITIONS := [.145,.411,.787]
 var flock: Array[Node3D] = []
 var heads: Array[Node3D] = []
 var wings: Array[Node3D] = []
@@ -126,6 +126,7 @@ func build(host: Node3D) -> void:
 
 func reset() -> void:
 	elapsed = 10.
+	rest_line()
 	pose(.0,.0)
 
 
@@ -138,13 +139,50 @@ func rise(host: Node3D, u: float) -> void:
 func touch(host: Node3D, p: Vector2) -> bool:
 	if elapsed<2.27:
 		return false
-	var a: Vector2 = host.at(_line(.0))
-	var b: Vector2 = host.at(_line(1.))
-	var u := clampf((p-a).dot(b-a)/maxf(1.,(b-a).length_squared()),.0,1.)
+	var u := along_wire(host,p)
 	if p.distance_to(host.at(_line(u)+Y*.055))>57.:
 		return false
 	rise(host,u)
 	return true
+
+
+func along_wire(host: Node3D, p: Vector2) -> float:
+	var a: Vector2 = host.at(_line(.0))
+	var b: Vector2 = host.at(_line(1.))
+	var value := clampf((p-a).dot(b-a)/maxf(1.,(b-a).length_squared()),.04,.96)
+	var x: float = host.at(_line(value)).x
+	return clampf(value+(p.x-x)/(b.x-a.x),.04,.96)
+
+
+func line_at(u: float) -> Vector3:
+	return _line(u)
+
+
+func rest_line() -> void:
+	cable.set_shader_parameter("load",Vector3.ZERO)
+
+
+func conduct(t: float, start: float, front: float, bow: float, power: float, up: float, energy: float) -> void:
+	# The weight and the three pairs of feet sample the same bowed line.
+	var depth := -.65*bow
+	cable.set_shader_parameter("load",Vector3(front,depth,(.34+.66*power)*(1.-up)))
+	var towards := 1. if start<=.56 else -1.
+	var run := clampf((power*3.-1.)*.5,0.,1.)
+	for i in flock.size():
+		var u: float = POSITIONS[i]
+		var x := (u-start)*towards
+		var wake := smoothstep(x-.12,x+.105,(front-start)*towards)*smoothstep(.28,.45,power)
+		var jump := wake*(1.-smoothstep(.15+.17*i,.64+.17*i,up))
+		var pull := minf(u/front,(1.-u)/(1.-front))*depth
+		var stride := sin(19.*t+float(i)*1.8)
+		var height := (.41+.21*i+.31*energy+.08*stride)*jump
+		var reach := towards*(.16+.27*run)*jump
+		flock[i].position = _line(u)+Vector3(reach,pull+height,.29*jump)
+		flock[i].rotation.y = lerpf(flock[i].rotation.y,.0 if towards>0. else PI,jump)
+		heads[i].rotation.z = -.3*bow+.18*stride*jump
+		for j in 2:
+			var side := float(2*j-1)
+			wings[2*i+j].rotation = Vector3(-side*stride*1.11*jump,side*1.39*jump,.15)
 
 
 func pose(t: float, dt: float) -> void:

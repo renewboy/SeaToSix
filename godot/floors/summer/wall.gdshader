@@ -1,9 +1,13 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
+uniform sampler2D lettering : filter_linear, repeat_disable;
 uniform sampler2D crayon : source_color,filter_linear;
 uniform sampler2D lime : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D tooth : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform float exposed;
+uniform vec2 chalk_from;
+uniform float awakening;
+uniform float sleeping;
 uniform vec2 pressure;
 uniform bool face_sheet;
 varying float reverse;
@@ -99,6 +103,13 @@ void fragment(){
 	float contact=1.;
 	if(face_sheet){
 		vec3 inked = motif(UV,fibre);
+		vec2 panel = (UV-vec2(.5,.451))/vec2(.745,.11);
+		float frame = max(abs(panel.x)*.99,abs(panel.y)*.89);
+		float border = 1.-smoothstep(.497,.506,frame);
+		float rule = ink(frame-.475,.005);
+		inked = mix(inked,vec3(.988,.852,.575),.91*border);
+		inked = mix(inked,vec3(.328,.201,.124),rule*.69);
+		inked = mix(inked,vec3(.23,.088,.049),texture(lettering,panel+.5).a*border);
 		vec3 glue = vec3(.90,.766,.523) + .255*(chalk-.47);
 		glue=mix(glue,(inked+vec3(.23,.16,.09))*.91,.21);
 		float paste = smoothstep(.061,.162,pos.z);
@@ -110,6 +121,18 @@ void fragment(){
 		contact*=1.-.18*smoothstep(.479,.5,abs(UV.x-.5));
 	} else {
 		color=texture(crayon,UV).rgb*(.797+.34*chalk.g+.084*(fibre-.5));
+		vec2 red = vec2(246.,683.)/1200.;
+		vec2 gap = UV-red;
+		vec2 shoot = (red-chalk_from);
+		float u = clamp(dot(UV-chalk_from,shoot)/max(.00001,dot(shoot,shoot)),0.,1.);
+		float advance = smoothstep(.0,1.16,awakening);
+		float glow = 1.-smoothstep(1.16,2.6,awakening);
+		vec2 track = chalk_from+shoot*u+vec2(.005,.036)*sin(PI*u);
+		float track_light = exp(-308.*length(track-UV))*glow*exp(-6.*abs(advance-u));
+		float glint = exp(-54.*length(gap))*glow*advance;
+		float shade=1.-smoothstep(.046,.076,length(gap*vec2(.8,1.6)));
+		color=mix(color,mix(vec3(.49,.38,.28),color,.22),shade*sleeping*.7);
+		color+=vec3(1.,.55,.17)*(glint*1.6+.72*track_light);
 		float under=opening(UV.x)-UV.y;
 		contact=1.-.63*exp(-abs(under-.028)*30.)*(1.-smoothstep(.995,1.055,exposed));
 		contact*=1.-.205*smoothstep(.436,.5,abs(UV.x-.5));

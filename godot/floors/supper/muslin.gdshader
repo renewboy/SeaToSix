@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled,unshaded;
 uniform float clock;
+uniform float night;
 varying float angle;
 void vertex() {
 	float gust = sin(clock*1.27-2.5*UV.y+1.4*UV.x);
@@ -14,5 +15,6 @@ void fragment(){
 	float warp = 1.-smoothstep(.036,.22,abs(fract(UV.x*130.)-.5));
 	float cast = .72+.18*angle+.085*sin(UV.x*32.+UV.y*1.33);
 	ALBEDO = mix(vec3(.86,.81,.78),vec3(1.,.872,.696),cast) * cast + vec3(.21,.11,.08);
+	ALBEDO*=mix(vec3(1.),vec3(.47,.77,1.06),night);
 	ALPHA = .56+.23*angle+.26*hem+.122*warp;
 }

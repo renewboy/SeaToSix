@@ -19,6 +19,13 @@ uniform vec4 mending;
 uniform float tension;
 uniform float tap;
 uniform float answer;
+uniform float title_strength;
+uniform float gathered;
+uniform float contact;
+uniform sampler2D sampler_art : source_color, filter_linear, repeat_disable, hint_default_transparent;
+uniform float sewn_in = 0.;
+uniform float first_wave = 1.;
+uniform sampler2D lettering : filter_linear,repeat_disable;
 
 vec3 cloth_at(vec2 uv){
 	float t=uv.y;
@@ -28,7 +35,8 @@ vec3 cloth_at(vec2 uv){
 	vec3 pt=mix(a,b,t);
 	float span=sin(PI*u);
 	float flatness=mending.z*(1.-smoothstep(.22,.54,t));
-	float soften=1.-.93*flatness;
+	float panel = title_strength*smoothstep(.42,.67,t);
+	float soften=(1.-.93*flatness)*(1.-panel*.96);
 	pt.x+=memory*(u-.5)*.68*sin(PI*t)*(1.-flatness);
 	float arch=sin(PI*t);
 	float weight=1.-fold;
@@ -40,10 +48,11 @@ vec3 cloth_at(vec2 uv){
 	bite += .008*sin(12.*angle+reach*16.)*exp(-9.*reach)*smoothstep(.0,.038,reach);
 	float slack = .016*sin(27.*u+3.*t+1.8*clock)+.004*sin(64.*u-7.*t-clock);
 	float ripple = .017*sin(21.*t-2.4*clock+4.*u)+.019*cos(10.*u-2.*t+clock);
-	float gathered = sin(36.*u+9.*t+2.*sin(t*5.+u*7.))*.018;
-	pt.y += weight*(arch*(high*(.38+.053*cos(7.*u)*(1.-taut)*soften) + slack*soften*(1.-taut)) - bite*(1.-taut) + span*(ripple+gathered)*soften*(1.-taut));
+	float gathers = sin(36.*u+9.*t+2.*sin(t*5.+u*7.))*.018;
+	pt.y += weight*(arch*(high*(.38+.053*cos(7.*u)*(1.-taut)*soften) + slack*soften*(1.-taut)) - bite*(1.-taut) + span*(ripple+gathers)*soften*(1.-taut));
 	pt.x += weight*arch*soften*(.035*sin(clock+5.*t)+.025*sin(t*7.));
 	pt.z += weight*span*soften*(.03*cos(clock*1.6+5.*u)+.019*sin(14.*u+3.*t));
+	pt.y += panel*(.061-.101*smoothstep(.665,.984,t))*smoothstep(.06,.25,span);
 	vec2 offset = (vec2(t)-train.xz)*vec2(5.,6.);
 	pt.y += weight*arch*(1.-.88*taut)*dot(train.yw,exp(-offset*offset));
 	float seam = abs(u-.5);
@@ -109,12 +118,17 @@ void fragment(){
 		float outline = 1.-smoothstep(.0036-footprint,.0036+footprint,gap);
 		float satin = (1.-smoothstep(-.004,.003,min(oval,tail)))*(.64+.24*cos(409.*(p.x+.4*p.y)));
 		vec3 floss = i==2?vec3(.841,.085,.037):vec3(.042,.262,.388);
-		flax=mix(flax,floss,clamp(outline+.65*satin,0.,1.));
+		flax=mix(flax,floss,clamp(outline+.65*satin,0.,1.)*first_wave);
 	}
 	energy *= 1.-neat;
 	float free_tail = 1.-smoothstep(.044,.094,length((UV-repair)*vec2(1.,.6)));
 	energy *= 1.-free_tail*.62*(1.-memory);
 	vec3 water=mix(flax,sea,energy);
+	vec2 sampler_uv=(UV-vec2(.052,.058))/vec2(.896,.5);
+	vec4 collected=texture(sampler_art,sampler_uv);
+	float yarn_light=.79+.18*cos(15.*UV.x+21.*UV.y)+.085*cos(719.*UV.x+235.*UV.y);
+	water=mix(water,collected.rgb/max(.02,collected.a)*yarn_light,
+		collected.a*sewn_in*(1.-fold)*(.84-.48*memory));
 	vec4 dye=texture(fish,UV);
 	vec2 under = UV-mending.xy;
 	float covering = smoothstep(-.01,.013,under.x)*(1.-smoothstep(.013,.031,abs(under.y)))*(1.-smoothstep(.029,.039,under.x));
@@ -151,6 +165,15 @@ void fragment(){
 	vec2 knot = (UV-repair)*vec2(1.,.62);
 	EMISSION += departure * exp(-46.*length(knot)) * vec3(1.,.57,.17);
 	EMISSION += mending.z*exp(-34.*length(under-vec2(.033*mending.w,.023*(1.-mending.w))))*vec3(.77,.36,.06)*(.19+.32*tension);
+	vec2 title = (UV-vec2(.5,.846))/vec2(.48,.128)+.5;
+	float coverage = texture(lettering,title).a*title_strength;
+	float seam_light = .67+.26*sin(417.*UV.x+217.*UV.y);
+	vec3 embroidery = vec3(.034,.216,.315)*seam_light;
+	ALBEDO = mix(ALBEDO,embroidery,coverage);
+	EMISSION = mix(EMISSION,embroidery*.38,coverage);
+	vec2 hand = min(vec2(UV.x,UV.y),vec2(1.-UV.x,UV.y));
+	float pinch = exp(-12.*length(hand));
+	EMISSION += vec3(.96,.51,.193)*pinch*gathered*(.61+.29*sin(4.*clock)+contact);
 	vec2 glow_at = (UV-vec2(.07,.05))*vec2(.86,1.);
 	float halo = exp(-7.*length(glow_at));
 	EMISSION += vec3(1.,.81,.37)*halo*(tap*2.2+answer*.68);

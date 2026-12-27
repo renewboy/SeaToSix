@@ -46,6 +46,19 @@ var winding := 0.
 var current: RefCounted
 var following := HUB
 var secret := -12.
+var grip := 0.
+var bend := Vector3.ZERO
+var _letters: Array[Label3D] = []
+var _ticks: Array[MeshInstance3D] = []
+var lamps: Array[MeshInstance3D] = []
+var staff := MultiMeshInstance3D.new()
+var returning := -1.
+var tracer := -1.
+var ring_at := -10.
+var _runs := PackedVector3Array()
+var _count := [0,0,0]
+var _replying := [false,false,false]
+var _last := [-9.,-9.,-9.]
 var _sun: DirectionalLight3D
 var _room: Environment
 var _shine := OmniLight3D.new()
@@ -59,6 +72,22 @@ func path(which: int, u: float) -> Vector3:
 			return HUB.lerp(Vector3(-2.04,2.34,-3.77),u) + Vector3.UP*(.072*sin(PI*u))
 		_:
 			return HUB.lerp(Vector3(1.46,2.186,-4.25),u) + Vector3.UP*(.087*sin(PI*u))
+
+
+func locate(stage: Node, p: Vector2, radius: float) -> float:
+	var best := radius
+	var u := -1.
+	for i in _runs.size():
+		var q: Vector2 = stage.at(_runs[i])
+		var d := p.distance_to(q)
+		if d<best:
+			u = float(i)/144.
+			best = d
+	return u
+
+
+func trace_point(u: float) -> Vector3:
+	return _runs[roundi(144.*u)]
 
 
 func _mesh(geometry: Surface, mat: Material) -> MeshInstance3D:
@@ -76,6 +105,8 @@ func build(floor_node: Node) -> void:
 	_room = floor_node.environment
 	var shell := Shell.new()
 	await shell.wind(floor_node)
+	for i in 145:
+		_runs.append(Shell.spiral(i*Shell.END/144.,.913,-.35))
 	_lines.shader = ETCH
 	_lines.set_shader_parameter("plaster",PLASTER)
 	_lines.set_shader_parameter("fleck",STONE)
@@ -83,11 +114,14 @@ func build(floor_node: Node) -> void:
 	rooms.extra_cull_margin = 3.
 	rooms.name = "SpiralRooms"
 	await floor_node.next_frame()
-	landing.build(self,floor_node)
+	await landing.build(self,floor_node)
 	for branch in 3:
 		await floor_node.next_frame()
 		_rail(branch)
 	_make_fish()
+	_inscription()
+	preload("res://floors/echo/concert.gd").build(self)
+	await floor_node.next_frame()
 	_lamp(floor_node)
 	_shine.light_color = Color("ffa748")
 	_shine.omni_range = 1.15
@@ -115,6 +149,57 @@ func build(floor_node: Node) -> void:
 		_waves.append(glow)
 		_when.append(-8.)
 		_gain.append(0.)
+
+
+func _inscription() -> void:
+	# Consecutive letters catch the same silver pulse across the well.
+	var words := "整栋楼是一枚海螺"
+	for i in words.length():
+		var glyph := Label3D.new()
+		glyph.font = preload("res://ui/display.ttf")
+		glyph.text = words[i]
+		glyph.font_size = 96
+		glyph.pixel_size = .00181
+		glyph.outline_size = 6
+		glyph.outline_modulate = Color("0a2944")
+		glyph.visible = false
+		var u := (i-3.5)/3.5
+		glyph.position = Shell.ray(Vector2(945.+u*183.,383.-48.*u*u),3.41)
+		glyph.rotation = Vector3(TILT,0.,.47*u)
+		add_child(glyph)
+		_letters.append(glyph)
+	# Short-lived beads count each burst, including a possible fourth response.
+	for i in 8:
+		var mark := _quad(.249)
+		mark.material_override.set_shader_parameter("glint",true)
+		mark.visible = false
+		_ticks.append(mark)
+	for i in 3:
+		var lamp := _quad(1.)
+		lamp.material_override.set_shader_parameter("glint",true)
+		lamp.hide()
+		lamps.append(lamp)
+
+
+func _inscribe(t: float, flight: float) -> void:
+	for i in _letters.size():
+		var age := t-discovered-.83-.081*i
+		var a := smoothstep(.0,.47,age)*(1.-smoothstep(2.21,3.4,age))*(1.-flight)
+		var letter := _letters[i]
+		letter.visible = a>.01
+		if letter.visible:
+			letter.modulate = Color(.87,.969,1.,a)
+			letter.outline_modulate = Color(.01,.038,.097,a*.77)
+	for side in [1,2]:
+		var age: float = t-_last[side]
+		for j in 4:
+			var bead := _ticks[(side-1)*4+j]
+			bead.visible = j<_count[side] and age<1.28 and flight<.1
+			if bead.visible:
+				var u := .34+.133*j
+				bead.position = path(side,1.14-u if _replying[side] else u)+Vector3(0,.128,.037)
+				bead.material_override.set_shader_parameter("gain",(1.-smoothstep(.74,1.28,age))*(.73+.27*exp(-age*5.)))
+				bead.material_override.set_shader_parameter("hue",Vector3(1.,.83,.43) if _replying[side] else Vector3(.6,.94,1.))
 
 
 func _quad(size: float) -> MeshInstance3D:
@@ -173,6 +258,18 @@ func quiet() -> void:
 	unlocked = [true,false,false]
 	discovered = -12.
 	winding = 0.
+	returning = -1.
+	tracer = -1.
+	ring_at = -10.
+	landing.notes = Vector3(-8.,-8.,-8.)
+	landing.peek = Vector3(-8.,-8.,-8.)
+	for lamp in lamps: lamp.hide()
+	if staff.multimesh: staff.multimesh.visible_instance_count = 0
+	bend = Vector3.ZERO
+	_count.fill(0)
+	_last.fill(-9.)
+	_replying.fill(false)
+	landing.listening.rewind()
 	secret = -12.
 	landing.listening.times.fill(-10.)
 	landing.listening.where = -1
@@ -182,11 +279,17 @@ func quiet() -> void:
 
 
 func ping(t: float, branch: int, u: float, returning: bool, gain: float) -> void:
+	if branch>0:
+		if _replying[branch]!=returning or t-_last[branch]>.93 or _count[branch]>=4:
+			_count[branch] = 0
+		_count[branch] += 1
+		_replying[branch] = returning
+		_last[branch] = t
 	_pulse[branch] = t
 	_tubes[branch].set_shader_parameter("origin",u)
 	_tubes[branch].set_shader_parameter("reply",1.0 if returning else 0.0)
 	_tubes[branch].set_shader_parameter("gain",gain)
-	if returning and branch==2:
+	if returning and branch>0:
 		_response = t
 		_power = gain
 	sound_wave(t,path(branch,u),returning,gain,branch)
@@ -196,7 +299,7 @@ func sound_wave(t: float, at: Vector3, returning: bool, gain: float, kind: int) 
 	var ring := _waves[_index]
 	_when[_index] = t
 	_gain[_index] = gain
-	var warmth := kind==5 or kind==6 or (kind==2 and returning)
+	var warmth := kind==5 or kind==6 or returning
 	_colour = Vector3(1.,.627,.239) if warmth else Vector3(.509,.884,1.)
 	_prior = _source
 	_source = Vector4(at.x,at.y,at.z,t)
@@ -249,6 +352,7 @@ func _visit(t: float) -> void:
 func animate(t: float, _dt: float, focus: float, front: float, flight: float, forking: bool,
 		held: int, amount: float, jump_age: float, answered: bool) -> void:
 	_visit(t)
+	_inscribe(t,flight)
 	var age := t-_source.w
 	var after := exp(-2.65*age)
 	var previous := t-_prior.w
@@ -256,36 +360,41 @@ func animate(t: float, _dt: float, focus: float, front: float, flight: float, fo
 	listening.animate(t,focus,forking and not unlocked[1],forking and not unlocked[2])
 	patina.reveal(Vector4(_source.x,_source.y,_source.z,age),
 		Vector4(_prior.x,_prior.y,_prior.z,previous),_colour,
-		exp(-3.*(t-listening.times[5]))+.43*float(forking and not unlocked[2]))
+		exp(-3.*maxf(.0,t-listening.times[5]))*float(t>=listening.times[5])+.43*float(forking and not unlocked[2]))
 	landing.sway(t,focus)
 	patina.light(focus)
-	var twinkle := exp(-maxf(0.,jump_age)*4.)
+	var twinkle := exp(-maxf(0.,jump_age)*4.) if answered else 0.
 	_stars.material_override.set_shader_parameter("age",t)
-	_stars.material_override.set_shader_parameter("gain",.08+focus*.97+after*.4)
+	_stars.material_override.set_shader_parameter("gain",.012+focus*.97+after*.4)
 	_lines.set_shader_parameter("shell",winding)
 	_lines.set_shader_parameter("reply",Vector2(t-_response,_power))
 
 	_lines.set_shader_parameter("tide",focus)
+	var traced := tracer if returning<0. else 1.-returning
+	var bright := exp(-1.82*(t-ring_at)) if returning<0. else .93
+	_lines.set_shader_parameter("trace",Vector2(.081+.919*traced,bright))
 	_lines.set_shader_parameter("front",front)
 	_lines.set_shader_parameter("clock",t)
 	_lines.set_shader_parameter("flash",twinkle)
 	_lines.set_shader_parameter("arrival",flight)
 	_house.animate(t,focus,twinkle,flight)
 	# Follow the last silver wave, first up the shaft, then toward the light.
+	var opening := smoothstep(.03,.88,winding)*(1.-smoothstep(.88,1.,winding))
 	var dolly := smoothstep(.05,.993,flight)
 	_eye.position = EYE + Vector3(.381,.811,-1.284)*dolly
 	_eye.position += Vector3(.014*sin(t*.34),.009*cos(t*.475),0.)
 	var bearing := _eye.position.direction_to(_house.position)
 	var aim := Basis.looking_at(bearing,Vector3.UP)
 	_eye.basis = Basis(Vector3.RIGHT,TILT).slerp(aim,dolly*.91)
-	_eye.angle = lerpf(54.,30.2,dolly)
+	_eye.basis *= Basis(Vector3.BACK,-.128*opening)*Basis(Vector3.RIGHT,.067*opening)
+	_eye.angle = lerpf(54.-4.7*opening,30.2,dolly)
 	_eye.force_update_transform()
 	_lantern.material_override.set_shader_parameter("age",t)
-	_lantern.material_override.set_shader_parameter("gain",.19+.68*focus+.32*flight+twinkle*.94)
-	_sun.light_energy = .028+.31*focus+.117*after
-	_room.ambient_light_energy = .059+.17*focus
-	_flood.light_energy = .064+.69*focus+1.43*exp(-3.3*(t-_pulse[0]))+.64*exp(-3.1*(t-_pulse[1]))
-	_hint_glow.light_energy = .109+.87*focus+1.71*exp(-3.7*(t-_pulse[2]))
+	_lantern.material_override.set_shader_parameter("gain",.036+.83*focus+.32*flight+twinkle*.94)
+	_sun.light_energy = .002+.351*focus+.019*after
+	_room.ambient_light_energy = .0015+.236*focus
+	_flood.light_energy = .004+.76*focus+1.43*exp(-3.3*(t-_pulse[0]))+.64*exp(-3.1*(t-_pulse[1]))
+	_hint_glow.light_energy = .004+.87*focus+1.71*exp(-3.7*(t-_pulse[2]))
 	for i in 3:
 		var mat := _tubes[i]
 		mat.set_shader_parameter("age",t-_pulse[i])
@@ -294,8 +403,8 @@ func animate(t: float, _dt: float, focus: float, front: float, flight: float, fo
 		var highlight := .79 if ready else 0.
 		mat.set_shader_parameter("ambient",focus)
 		mat.set_shader_parameter("ready",float(ready))
-		if answered:
-			highlight = .88 if i==2 else .0
+		mat.set_shader_parameter("grip",grip)
+		mat.set_shader_parameter("bend",bend if held==i else Vector3.ZERO)
 		mat.set_shader_parameter("glow",highlight)
 		mat.set_shader_parameter("clock",t)
 	for i in _waves.size():
@@ -305,25 +414,31 @@ func animate(t: float, _dt: float, focus: float, front: float, flight: float, fo
 		if live:
 			_waves[i].material_override.set_shader_parameter("age",delta)
 			_waves[i].material_override.set_shader_parameter("gain",_gain[i])
-	var reveal := maxf(smoothstep(.12,.74,focus),after)
 	var lift := smoothstep(.01,.62,jump_age) if answered else 0.
 	for i in 3:
 		var fish := _fish[i]
 		var red := i == 2
 		var p := HUB+Vector3(.394*i-.472,.531+.078*sin(t*1.64+i*1.3),.051)
 		var roll := .21+.139*sin(t*1.73+i)
-		var size := .47+.53*reveal
+		var size := smoothstep(.0,.37,jump_age-.24-.09*i) if answered else 0.
 		var away := false
 		if red:
 			p = HUB+Vector3(.029+.122*sin(t*1.33),.163+.063*sin(1.91*t),.123)
-			p += Vector3(.71,.49,-.37)*lift
+			p += Vector3(.0,.42,-.21)*lift
 			if answered:
 				p.y += .297*sin(PI*clampf(jump_age/.71,0.,1.))
 			roll += .55*twinkle
-			size = maxf(reveal,smoothstep(.0,.22,jump_age) if answered else 0.)
+			size = smoothstep(.0,.18,jump_age) if answered else 0.
 		else:
-			p = p.lerp(path(2,.64+.25*i)+Vector3(0.,.21+.047*sin(2.2*t+i),.21),smoothstep(.09,.64,winding))
-		if flight > 0.:
+			var delta := Vector3(.098*cos(1.75*t+i*PI),.069*sin(2.2*t+i),-.16*lift)
+			p += delta*lift
+		if returning>=0.:
+			var u := smoothstep(.04,.84,returning-.056*i)
+			var spiral := Shell.spiral((1.-u)*Shell.END,.784,-.67)
+			p = spiral.lerp(path(2,1.-smoothstep(.79,1.,returning)),smoothstep(.86,1.,u))
+			roll = PI+.74*sin(u*Shell.END)
+			size = maxf(size,smoothstep(.02,.24,returning-.09*i))
+		elif flight > 0.:
 			var u := clampf((flight-.069*i)/.86,0.,1.)
 			var s := Shell.END*u
 			var destination := Shell.spiral(s,.787,-.72)
@@ -346,13 +461,13 @@ func animate(t: float, _dt: float, focus: float, front: float, flight: float, fo
 		if red:
 			following = p
 			_shine.position = p + Vector3.BACK*.122
-			_shine.light_energy = (.34+1.27*twinkle+.21*after)*(1.-flight)
+			_shine.light_energy = (.34+1.27*twinkle+.21*after)*(1.-flight)*size
 			for j in _trailing.size():
 				var mote := _trailing[j]
 				var delay := j*.035
 				var offset := Vector3(-delay,.023*sin(t*6.1-j*.73)-delay*.22,0.)
 				mote.position = p+offset.rotated(Vector3.BACK,roll)
-				mote.visible = not away
+				mote.visible = fish.visible
 				var alpha := 1.-.88*size+.19*sin(t*4.15-j*.6)+twinkle*.36
 				if j>0:
 					alpha *= (1.-j*.116)*(.71+.36*twinkle)

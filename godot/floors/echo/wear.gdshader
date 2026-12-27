@@ -101,13 +101,13 @@ void fragment() {
 	float signal = sounding(wave)+.68*sounding(previous);
 	float broadside = smoothstep(1.46,1.72,site.x);
 	float aperture = (material_id==1 ? broadside*door : 0.);
-	ALBEDO = dye*(.73+.27*power+.42*signal);
+	ALBEDO = dye*(.26+.74*power+.88*signal);
 	ROUGHNESS = wet;
 	METALLIC = conductor;
 	float edge = pow(clamp(1.-abs(dot(NORMAL,VIEW)),0.,1.),3.);
 	float halo = exp(-length(site-vec3(-.354,1.643,-3.12))*1.3);
-	EMISSION = dye*vec3(.042,.075,.116) + vec3(.081,.169,.24)*edge*(1.-wet)
+	EMISSION = (dye*vec3(.042,.075,.116) + vec3(.081,.169,.24)*edge*(1.-wet))*(.059+.94*power)
 		+ vec3(.035,.127,.169)*halo*power
-		+ timbre*(.31+.54*edge+.22*rim)*signal
+		+ timbre*(.61+.79*edge+.45*rim)*signal
 		+ vec3(.279,.114,.031)*aperture*(.21+1.7*rim+.22*value);
 }

@@ -61,9 +61,12 @@ func run() -> void:
 	await process_frame
 	var offset := book.margin
 	advance_street(.4)
+	var theme = book.chapter.sound.COVER
+	check(book.chapter.sound.piano.stream==theme and book.chapter.sound.piano.playing,"Missing cover score")
 	await snapshot("cover")
 	click(offset+book.screen.SHORE)
 	advance_street(17.)
+	check(book.chapter.sound.piano.stream==theme and book.chapter.sound.piano.playing,"View cut the cover score")
 	await snapshot("sea")
 	check(book.chapter.looking and book.chapter.navigation.visible and book.chapter.navigation.modulate.a>.7,"Missing return prompt")
 	click(Vector2(115,60),true)
@@ -80,7 +83,9 @@ func run() -> void:
 	await snapshot("directory")
 	click(offset+Vector2(83,61))
 	check(not book.screen.menu,"Close directory")
-	for index in [1,1,2,3,4,5,6]:
+	var routes := ["wheels","awning","wire","fruit"]
+	var route_index := 0
+	for index in [1,1,1,1,2,3,4,5,6]:
 		book._mount(index)
 		var level: Node = book.chapter
 		level.set_process(false)
@@ -111,8 +116,9 @@ func run() -> void:
 		for issue in Planters.inspect(level,label):
 			check(false,issue)
 		var test = load("res://floors/%s/playtest.gd"%[label]).new()
-		if index==1 and book.memory.has("first_route"):
-			test.route = "awning"
+		if index==1:
+			test.route = routes[route_index]
+			route_index+=1
 		if index==6:
 			check(level.beats.size()==4,"Echo intervals not received")
 			if level.beats.size()==4:
@@ -121,11 +127,10 @@ func run() -> void:
 		test.run(level)
 		check(level.completed,label+" did not finish")
 		if index==1:
-			book.memory["first_route"] = true
 			check(book.memory.route==test.route,"Missing return path")
 		await snapshot(label+"_end")
 		print(label," · ",level.completed)
-	for branch in ["wheels","awning"]:
+	for branch in routes:
 		book.memory.route = branch
 		book._mount(6,true)
 		book.chapter.set_process(false)

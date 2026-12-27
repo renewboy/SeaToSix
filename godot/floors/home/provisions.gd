@@ -15,6 +15,7 @@ var blind := Node3D.new()
 var apron := Node3D.new()
 var h
 var room: Node3D
+var fruit := ShaderMaterial.new()
 
 
 func _init(stage):
@@ -72,6 +73,8 @@ func furniture() -> void:
 		trim.rod(Vector3(-.984,y,1.129),Vector3(1.081,y,1.129),.0054,TEAL,10)
 	h.piece(room,trim.bake(),Vector3.ZERO,h.style("metal",Color.WHITE))
 	await h.next_frame()
+	_sleeping_mat()
+	await h.next_frame()
 	_melon()
 	await h.next_frame()
 	_fan()
@@ -115,6 +118,49 @@ func cabinet() -> void:
 	timber(Vector3(1.542,1.997,.27),Vector3(1.116,.067,.522))
 	timber(Vector3(1.542,2.042,.27),Vector3(1.151,.035,.564),DARK)
 	_school_shelf()
+	await h.next_frame()
+	_sewing_box()
+
+
+func _sleeping_mat() -> void:
+	var ribs := Clay.new()
+	var ties := Clay.new()
+	# Woven bindings follow the split bamboo from the headboard to the foot.
+	for i in 76:
+		var shade := Color("b37f44").lerp(Color("f1ca8c"),.44+.16*sin(13.7*i)+.09*cos(5.*i))
+		var mid := Vector3(.05,.794,1.166+.0188*i)
+		ribs.box(mid,Vector3(2.019,.005,.0182),shade)
+	for i in 12:
+		var centre := Vector3(-.927+.177*i,.797,1.871)
+		ties.box(centre,Vector3(.002,.001,1.419),DARK)
+		ties.box(centre+X*.003,Vector3(.001,.001,1.419),MILK)
+	for side in [-1.,1.]:
+		ties.box(Vector3(.05,.795,1.871+.723*side),Vector3(2.052,.008,.031),TEAL)
+		ties.box(Vector3(.05+1.011*side,.795,1.871),Vector3(.031,.009,1.457),TEAL)
+	h.piece(room,ribs.bake(),Vector3.ZERO,h.style("wood",Color.WHITE,.43))
+	h.piece(room,ties.bake(),Vector3.ZERO,h.style("cloth",Color.WHITE))
+
+
+func _sewing_box() -> void:
+	# The bobbins sit in a lacquered tray on the right of the fan.
+	var tray := Clay.new()
+	var silk := Clay.new()
+	var at := Vector3(1.792,1.267,.337)
+	tray.box(at+Y*.008,Vector3(.347,.016,.227),DARK)
+	for s in [-1.,1.]:
+		tray.box(at+Vector3(.168*s,.026,0),Vector3(.011,.052,.228),OAK)
+		tray.box(at+Vector3(0,.026,.108*s),Vector3(.328,.052,.011),OAK)
+	for i in 8:
+		var p := at+Vector3(-.118+.079*(i%4),.016,.044 if i<4 else -.044)
+		var dye: Color = [Color("b94131"),MILK,TEAL,Color("46516d")][i%4]
+		var dy := .087+.019*sin(i*3.45)+.022*float(i>=4)
+		tray.disk(p,Y,.035,.009,OAK,20)
+		tray.disk(p+Y*dy,Y,.035,.008,BRASS,20)
+		silk.disk(p+Y*.009,Y,.029,dy-.009,dye,24)
+		for j in 9:
+			silk.ring(p+Y*(.012+(dy-.017)*j/9.),Y,.029,.001,dye.darkened(.18),TAU,0,18)
+	h.piece(room,tray.bake(),Vector3.ZERO,h.style("wood",Color.WHITE))
+	h.piece(room,silk.bake(),Vector3.ZERO,h.style("cloth",Color.WHITE))
 
 
 func _book_row(x: float, y: float) -> void:
@@ -287,9 +333,8 @@ func _melon() -> void:
 		var q := normal.cross(X).normalized().rotated(normal,j*2.412)
 		var seed := center+normal*.0068+q*(.073+.051*absf(sin(j*5.1)))
 		h.oval(room,seed,Vector3(.0045,.007,.0036),h.style("rubber",Color("391a14"))).rotation.z = sin(j*2.1)
-	var flesh := ShaderMaterial.new()
-	flesh.shader=preload("res://floors/home/melon.gdshader")
-	h.piece(room,cut.bake(),Vector3.ZERO,flesh)
+	fruit.shader=preload("res://floors/home/melon.gdshader")
+	h.piece(room,cut.bake(),Vector3.ZERO,fruit)
 
 
 func bring_melon() -> Node3D:

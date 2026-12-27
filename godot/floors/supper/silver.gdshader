@@ -4,6 +4,7 @@ uniform float turn;
 uniform float through;
 uniform sampler2D inlet_view : filter_linear, repeat_disable;
 uniform float clock;
+uniform float glint;
 uniform sampler2D waves : repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 world;
 varying vec3 n;
@@ -77,5 +78,5 @@ void fragment(){
 		metal *= .72;
 		metal += vec3(.18,.115,.07)*smoothstep(.88,.99,UV.x);
 	}
-	ALBEDO=metal+(.18+.06*r.y)*vec3(1.,.87,.62)*pow(1.-abs(dot(v,normalize(n))),3.);
+	ALBEDO=metal+vec3(.45,.34,.146)*glint+(.18+.06*r.y)*vec3(1.,.87,.62)*pow(1.-abs(dot(v,normalize(n))),3.);
 }

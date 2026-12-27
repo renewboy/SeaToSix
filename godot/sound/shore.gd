@@ -1,6 +1,7 @@
 extends Node
 ## One soundstage follows its chapter. The journey fades it before unmounting it.
 const SURF := preload("res://sound/courtyard.mp3")
+const COVER := preload("res://sound/cover.mp3")
 const SCORE := preload("res://sound/sea_light.mp3")
 const CALL := preload("res://sound/call.mp3")
 const CLOTH := preload("res://sound/billow.wav")
@@ -9,6 +10,15 @@ const TOSS := preload("res://sound/toss.wav")
 const DROP := preload("res://sound/water.wav")
 const HARBOUR := preload("res://sound/harbour.mp3")
 const HOME := preload("res://sound/home.mp3")
+const PERFORMANCES := {
+	&"street_show": [preload("res://sound/shows/street.mp3"),-5.2],
+	&"pod_show": [preload("res://sound/shows/pod.mp3"),-9.5],
+	&"harbour_show": [preload("res://sound/shows/harbour.mp3"),-4.],
+	&"hall_show": [preload("res://sound/shows/hall.mp3"),-6.]
+}
+const SPOUT := preload("res://sound/shows/spout.mp3")
+const BILLOW := preload("res://sound/shows/cloth.mp3")
+const ASCENT := preload("res://sound/shows/ascent.mp3")
 const SEA := preload("res://sound/sea.mp3")
 const FAN := preload("res://sound/fan.mp3")
 const PENCIL := preload("res://sound/detail/pencil.mp3")
@@ -36,6 +46,17 @@ const LINES := {
 	&"where": preload("res://sound/detail/where.mp3"),
 }
 const LANE := preload("res://sound/detail/lane.mp3")
+const WINDOWS := preload("res://sound/detail/windows.mp3")
+const CHANNEL := preload("res://sound/detail/channel.mp3")
+const SETTING := preload("res://sound/detail/setting.mp3")
+const SEWN := preload("res://sound/detail/sewn.mp3")
+const FINGERS := preload("res://sound/detail/fingers.wav")
+const HEM := preload("res://sound/detail/hem.wav")
+const SPRAY := preload("res://sound/detail/spray.wav")
+const POUR := preload("res://sound/detail/pour.wav")
+const GLASS_TAP := preload("res://sound/detail/glass_tap.wav")
+const THREAD := preload("res://sound/detail/thread.wav")
+const TOGETHER := preload("res://sound/detail/together.wav")
 const GUITAR := preload("res://sound/detail/guitar.mp3")
 const GLASS := preload("res://sound/detail/glass.mp3")
 const KEYS := preload("res://sound/detail/keys.mp3")
@@ -66,6 +87,7 @@ var _duck_line := 0.
 var _touch := .5
 var _room: AudioStreamPlayer
 var _pencil: AudioStreamPlayer
+var _sketch: AudioStreamMP3
 var _chalk := 0.
 var _paper: AudioStreamPlayer
 var _effects: Array[AudioStreamPlayer2D] = []
@@ -86,19 +108,22 @@ var _listening := false
 var _memory := -1.
 var _call_back := -1.
 var _recognised := false
+var _sailing := false
+var _motif_end := INF
 var _fan: AudioStreamPlayer3D
 var _whale_time := -1.
 var _home_pitch := .96
 var _score_end := INF
 var _call_end := INF
+var _performing := false
+var _beat_time := 0.
+var _audio_cursor := 0.
+var _cursor_at := 0.
 
 
-# Web Audio decodes these long clips on first use. Do that work during the
-# existing load, before the lens reaches the sea and the first score cue.
-static func warm_bay() -> void:
-	for sound: AudioStream in [SURF,SEA,FAN,HARBOUR,SCORE,CALL,HOME,LANE,GUITAR,GLASS,KEYS]+LINES.values():
-		if not AudioServer.is_stream_registered_as_sample(sound):
-			AudioServer.register_stream_as_sample(sound)
+# Register one long clip per frame while the browser's loader is visible.
+const STARTUP := [COVER,SURF,SEA,FAN,HARBOUR,SCORE,CALL,HOME,LANE,GUITAR,GLASS,KEYS,WINDOWS,
+	CHANNEL,SETTING,SEWN,LINES[&"where_phone"],LINES[&"big_surf"],LINES[&"no_sea"],LINES[&"carry_sea"]]
 
 
 func _ready() -> void:
@@ -106,6 +131,7 @@ func _ready() -> void:
 	# a replay. A finger crossing a threshold repeatedly cannot pile up voices.
 	surf = _voice(SURF)
 	piano = _voice(SCORE)
+	piano.finished.connect(_music_ended)
 	breath = _voice(CALL)
 	_sea = _voice(SEA)
 	_room = _voice(FAN)
@@ -148,7 +174,11 @@ func enter(index: int, ending := false, in_transit := false) -> void:
 	_age = 0.
 	if index==1 or ending:
 		_start(_lane)
-	if index in [1,3] or ending:
+	elif index in [3,5,6]:
+		_lane.stream = WINDOWS
+		_lane.volume_db = -58.
+		_lane.play(3.57*index)
+	if index in [0,1,3] or ending:
 		_start(surf)
 	if index!=4:
 		_start(_sea)
@@ -184,6 +214,8 @@ func passing(destination: int) -> void:
 func start_scene_music() -> void:
 	if _ending:
 		_score(HARBOUR,0.,.96,-4.,5.12)
+	elif _floor==0:
+		_score(COVER,0.,1.,-8.5)
 	elif _floor==3:
 		_score(HARBOUR,11.1,.914,-6.)
 
@@ -191,6 +223,9 @@ func start_scene_music() -> void:
 func begin() -> void:
 	# The alley and free-look camera share the same continuous sound bed.
 	_floor = 2
+	if _lane.stream!=WINDOWS:
+		_lane.stream = WINDOWS
+		_start(_lane)
 	_start(surf)
 	_start(_sea)
 	piano.stop()
@@ -225,12 +260,33 @@ func sea_view(amount: float) -> void:
 func _score(stream: AudioStream, start: float, rate: float, db: float, seconds := INF) -> void:
 	if _leaving:
 		return
+	_performing = false
 	piano.stream = stream
 	piano.pitch_scale = rate
 	piano.volume_db = db-16.
 	score_target = db
 	_score_end = _age+seconds
 	piano.play(start)
+
+
+func _music_ended() -> void:
+	_performing = false
+
+
+func show_time(fallback: float) -> float:
+	if not _performing or not piano.playing or DisplayServer.get_name()=="headless" or not get_parent().is_processing():
+		return fallback
+	# Sample playback may expose no position on Web. Keep the beat moving
+	# with the scene clock in that case and never play an accent twice.
+	var position := piano.get_playback_position()
+	if position>_audio_cursor:
+		_audio_cursor = position
+		_cursor_at = fallback
+	var t := position
+	if _audio_cursor<=.001 or fallback-_cursor_at>.35:
+		t = _audio_cursor+(fallback-_cursor_at)
+	_beat_time = maxf(_beat_time,t)
+	return _beat_time
 
 
 func music() -> void:
@@ -247,7 +303,21 @@ func point(at: Vector2) -> void:
 	_touch = clampf(at.x/1600.,.04,.96)
 
 
+func transfer(kind: StringName, result: int, power: float, at: Vector2) -> void:
+	point(at)
+	if _leaving or _floor==4 or _ending or kind==&"":
+		return
+	if kind==&"gather" and result>0:
+		_hit(HEM,-10.)
+	elif result<0:
+		var back := GRIP if kind in [&"linen",&"cotton",&"kerchief",&"thread",&"fold"] else FINGERS
+		_hit(back,-20.+power*4.,.81+.12*power,.24)
+	elif power>.43 and kind in [&"red",&"kerchief",&"swim",&"shirt",&"wheels",&"awning",&"skiff"]:
+		_hit(FINGERS,-25.+power*8.,.89+.27*power,.27)
+
+
 func _phrase(stream: AudioStream, db: float, speed := 1.) -> void:
+	_motif_end = INF
 	motif.stream = stream
 	motif.pitch_scale = speed
 	motif.volume_db = db
@@ -397,13 +467,25 @@ func ripple(tone := 1.) -> void:
 func cue(event: StringName, value := 1.) -> void:
 	if _leaving:
 		return
+	if PERFORMANCES.has(event):
+		var part: Array = PERFORMANCES[event]
+		motif.stop()
+		_score(part[0],.0,1.,part[1])
+		piano.volume_db = score_target
+		_beat_time = 0.
+		_audio_cursor = 0.
+		_cursor_at = 0.
+		_performing = true
+		return
 	if LINES.has(event):
 		_speak(event)
 		if event==&"carry_sea":
 			_phrase(GUITAR,-7.)
 		return
-	if event==&"horn":
-		_score_end = _age+1.4
+	if event==&"horn" and _floor==3 and not _sailing:
+		_sailing = true
+		_phrase(CHANNEL,-8.)
+		_score_end = _age+2.6
 	if FOLEY.has(event):
 		var fx: Array = FOLEY[event]
 		_hit(fx[0],fx[1],fx[2],.46)
@@ -411,6 +493,52 @@ func cue(event: StringName, value := 1.) -> void:
 			_hit(FOLEY[&"boil"][0],-12.,.86)
 		return
 	match event:
+		&"show_stop":
+			if _performing:
+				_performing = false
+				_score_end = _age+.24
+		&"spout":
+			_hit(SPOUT,-11.5,clampf(value,.81,1.18),.21)
+		&"sheet_pass":
+			_phrase(BILLOW,-8.)
+		&"fly_home":
+			_score(ASCENT,0.,1.,-3.)
+		&"cup":
+			_hit(GLASS_TAP,-12.,.95)
+		&"glint":
+			_hit(FINGERS,-14.,1.09)
+		&"sunrise":
+			_score(SETTING,0.,1.,-6.)
+			_motif_end = _age+.81
+		&"return_paper":
+			_hit(EDGE,-11.,.87)
+		&"return_draw":
+			if not _sketch:
+				_sketch = PENCIL.duplicate() as AudioStreamMP3
+				_sketch.loop = false
+			_hit(_sketch,-13.,.91)
+		&"return_steam":
+			_hit(FOLEY[&"steam"][0],-12.,.96)
+			_hit(STICKS,-13.,.92)
+		&"return_onion":
+			_hit(POUR,-12.,.91)
+			_hit(SPOON,-15.,.83)
+		&"wire", &"return_wire":
+			_bell_route = false
+			_hit(FOLEY[&"sparrows"][0],-9. if _ending else -7.,.94)
+			_hit(HEM,-15.,1.23)
+		&"buoys", &"return_buoys":
+			_bell_route = false
+			_hit(FOLEY[&"fruit"][0],-9.,.95)
+			_hit(POUR,-12.,1.15)
+		&"fluke":
+			_hit(SPRAY,-12.,.93)
+		&"little_bell":
+			_hit(preload("res://sound/detail/shopbell.wav"),-11.)
+		&"thread":
+			_hit(THREAD,-11.)
+		&"ebb":
+			_phrase(SEWN,-8.)
 		&"familiar":
 			# A second voice is heard only when the player lingers. Draw the
 			# existing score down before the new phrase takes the foreground.
@@ -442,11 +570,12 @@ func cue(event: StringName, value := 1.) -> void:
 			_hit(SHELL,-12.,1.09)
 		&"bridge":
 			_hit(STICKS,-11.,1.18)
-			_phrase(GLASS,-6.)
+			if not motif.playing:
+				_phrase(GLASS,-7.)
 		&"skiff":
 			_hit(DROP,-11.,.89)
 		&"home_touch":
-			_hit(preload("res://sound/fold.wav"),-9.,.91)
+			_hit(TOGETHER,-8.,.93)
 			_phrase(KEYS,-7.)
 		&"gate":
 			line.stop()
@@ -470,6 +599,7 @@ func cue(event: StringName, value := 1.) -> void:
 		&"sticks":
 			_hit(STICKS,-6.,1.06)
 			_score_end = _age+2.25
+			_motif_end = _age+1.58
 		&"plate":
 			_hit(SPOON,-10.,.73)
 		&"shell":
@@ -505,7 +635,7 @@ func cue(event: StringName, value := 1.) -> void:
 		&"fold":
 			_whale_time = -1.
 			_score_end = _age+2.34
-			_hit(GRIP,-9.,.855)
+			_hit(preload("res://sound/fold.wav"),-10.,.98)
 
 
 func _level(v: Node, target: float, dt: float, speed := 8.) -> void:
@@ -524,7 +654,18 @@ func _process(dt: float) -> void:
 		line.volume_db = -11.
 	_duck_line = move_toward(_duck_line,float(line.playing),dt*(14. if line.playing else 2.8))
 	if _lane.playing:
-		_level(_lane,-10.-4.*_duck_line,dt,2.)
+		var neighbours := -10.
+		if _lane.stream==WINDOWS:
+			neighbours = -11.-14.*_camera if _floor==2 else -13.
+			if _floor==5:
+				neighbours = -16.+9.*smoothstep(.26,.91,_exposure)
+			if _floor==6:
+				neighbours = -24. if _listening or _memory>=0. else -16.
+		_level(_lane,neighbours-6.*_duck_line,dt,2.)
+	if motif.playing and _age>=_motif_end-.8:
+		_level(motif,SILENT,dt,9.)
+		if _age>=_motif_end:
+			motif.stop()
 	_duck = maxf(0.,_duck-dt)
 	if _whale_time>=0. and _age>=_whale_time:
 		_whale_time = -1.
@@ -536,13 +677,15 @@ func _process(dt: float) -> void:
 			breath.volume_db = move_toward(breath.volume_db,SILENT,dt*82.)
 	if piano.playing:
 		var under := 4. if breath.playing else 3.*smoothstep(0.,.33,_duck)
+		if _performing:
+			under*=.32
 		if motif.playing:
 			under = maxf(under,10.)
 		if _age >= _score_end:
 			piano.stop()
 		else:
 			var release := 41.*smoothstep(_score_end-1.36,_score_end,_age) if is_finite(_score_end) else 0.
-			_level(piano,score_target-under-release-4.*_camera-7.*_duck_line,dt,14.)
+			_level(piano,score_target-under-release-4.*_camera-7.*_duck_line,dt,2.9 if _floor==0 else 14.)
 	if _floor==5:
 		if _chalk>.01:
 			_start(_pencil)
@@ -567,7 +710,10 @@ func _process(dt: float) -> void:
 	var air := -10.
 	var sea := -12.
 	var room := -12.
-	if _ending or _floor==1:
+	if _floor==0:
+		air = -14.+6.*_camera
+		sea = -13.+13.*_camera
+	elif _ending or _floor==1:
 		air = -5.
 		sea = -10.
 	elif _floor==2:

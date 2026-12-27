@@ -70,7 +70,7 @@ func sample(a: Node, b: Node, mat: ShaderMaterial, u: float) -> void:
 	var origin: Vector3 = b.room.position+PRINT
 	var pose := origin+Vector3.BACK*depth
 	pose.x += -.41*drift+.086*face
-	pose.y += -.236*face
+	pose.y += (_end.origin.y-origin.y)*face
 	var target := origin.lerp(b.room.position+Vector3(0,1.042,0),face)
 	target.x -= .071*drift
 	b.lens.look_at_from_position(pose,target)

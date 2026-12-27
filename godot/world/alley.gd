@@ -22,6 +22,7 @@ var contact: ShaderMaterial
 func setup() -> void:
 	view.size = Vector2i(1600,900)
 	view.own_world_3d = true
+	view.audio_listener_enable_3d = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	view.msaa_3d = Viewport.MSAA_2X
 	add_child(view)

@@ -25,6 +25,7 @@ static func ray(p: Vector2, depth: float) -> Vector3:
 static func spiral(s: float, radius := 1., relief := 0.) -> Vector3:
 	var angle := 2.24-s
 	var r := 501.*exp(-SPREAD*s)*radius
+	r *= 1.+.031*sin(s*2.31)+.019*cos(s*3.47)
 	var p := CENTER + Vector2(cos(angle)*1.312,sin(angle)*.899)*r
 	var depth := 5.3*exp(.128*s)+relief
 	return ray(p,maxf(1.8,depth))
@@ -47,7 +48,7 @@ func wind(stage: Node) -> void:
 	var divisions := 378
 	var stride := (END-last)/divisions
 	for i in divisions:
-		if i%48==0:
+		if i%16==0:
 			await stage.next_frame()
 		var s := -1.52 + i*stride
 		var t := s+stride
@@ -161,6 +162,12 @@ func _casement(s: float, rng: RandomNumberGenerator) -> void:
 	line(spiral(s,1.231,depth-.02),spiral(s,1.48,depth-.02),.014,CHALK)
 	line(spiral(s-.08,1.413,depth-.03),spiral(s+.08,1.413,depth-.03),.013,CHALK)
 	var open := rng.randf_range(.11,.32)
+	if rng.randf()>.51:
+		var warm := Color("ffd996")
+		var lintel := spiral(s,1.309,1.396)
+		line(lintel,spiral(s,1.35,1.392),.019,warm)
+		line(spiral(s-.031,1.343,1.391),spiral(s+.031,1.343,1.391),.023,warm)
+		line(spiral(s-.083,1.485,1.351),spiral(s+.083,1.485,1.351),.023,warm)
 	for side in [-1.,1.]:
 		var a := spiral(s+.081*side,1.233,depth)
 		var b := spiral(s+.081*side,1.476,depth)

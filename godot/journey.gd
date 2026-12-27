@@ -26,6 +26,7 @@ var rooms: Dictionary[int,Room] = {}
 var _active: Room
 var _curtain: JavaScriptObject
 var _boot := 0
+var _audio_index := 0
 var _people: SubViewport
 var _transit := CanvasLayer.new()
 var _preview := SubViewport.new()
@@ -34,6 +35,7 @@ var _primed := ""
 var _shot: Shot
 var _next: Room
 var _building: Room
+var _paper_room: Script
 var _requested := 0
 var _age := 0.
 var _wait := 0.
@@ -44,6 +46,19 @@ var _settling := 0.
 var _handoff := false
 var _sounded := false
 var _story_move := false
+var collection := preload("res://shared/achievements.gd").new()
+var sampler := preload("res://ui/embroidery.gd").new()
+var pointer := preload("res://ui/pointer.gd").new()
+var bonus := 0
+var _next_bonus := 0
+var _summer_pass := false
+var _album_warm := false
+var _fork := false
+var _book_menu := false
+var _keepsake_memory := {}
+var _stitch_view := SubViewport.new()
+var _pattern := preload("res://ui/stitch_art.gd").new()
+var _inside := true
 var wave := preload("res://shared/wave.gd").new()
 
 
@@ -56,6 +71,26 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(wave)
 	layer.add_child(screen)
+	layer.add_child(sampler)
+	layer.add_child(pointer)
+	_stitch_view.size = Vector2i(1536,768)
+	_stitch_view.disable_3d = true
+	_stitch_view.transparent_bg = true
+	_stitch_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_stitch_view)
+	_stitch_view.add_child(_pattern)
+	screen.collection = collection
+	sampler.extras = collection.extras
+	collection.restore()
+	collection.changed.connect(_redraw_stitches)
+	collection.extras_changed.connect(_refresh_extras)
+	collection.extras.earned_now.connect(screen.new_extra)
+	collection.earned_now.connect(screen.newly_sewn)
+	sampler.close_requested.connect(_dismiss)
+	sampler.page_changed.connect(collection.opened)
+	sampler.revisit.connect(_revisit)
+	sampler.reward.connect(_reward)
+	_redraw_stitches()
 	_preview.size = Vector2i(8,8)
 	_preview.disable_3d = true
 	_preview.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -65,31 +100,59 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		_curtain = JavaScriptBridge.get_interface("SeaCurtain")
 		if _curtain:
+			_boot = 4
 			_curtain.progress(.62)
 	_reserve(2)
 	_mount(0)
+	get_window().size_changed.connect(_fit)
 	if _curtain:
 		_curtain.progress(.72)
-	_reserve(1)
-	rooms[1].view.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_prime("shore")
-	if _curtain:
-		_curtain.progress(.86)
-		preload("res://sound/shore.gd").warm_bay()
-		_people = People.new()
-		add_child(_people)
-		_people.prime()
-		_boot = 5
 		chapter.set_process(false)
 	else:
-		rooms[1].warm = true
-	get_window().size_changed.connect(_fit)
+		_reserve(1)
+		_prime("shore")
+
+
+func _launch() -> void:
+	match _boot:
+		4:
+			_reserve(1)
+			rooms[1].view.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_curtain.progress(.78)
+		3:
+			_prime("shore")
+			rooms[1].actor.phone_call.warm_view()
+			rooms[1].view.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_people = People.new()
+			add_child(_people)
+			_people.prime()
+			_curtain.progress(.83)
+		2:
+			var clips := preload("res://sound/shore.gd").STARTUP
+			var sound: AudioStream = clips[_audio_index]
+			if not AudioServer.is_stream_registered_as_sample(sound):
+				AudioServer.register_stream_as_sample(sound)
+			_audio_index+=1
+			_curtain.progress(.83+.16*_audio_index/clips.size())
+			if _audio_index<clips.size():
+				return
+		1:
+			rooms[1].actor.phone_call.reset()
+			_people.queue_free()
+			_people = null
+			_curtain.reveal()
+			if number==0:
+				chapter.sound.enter(0)
+			chapter.set_process(true)
+	_boot-=1
 
 
 func _fit() -> void:
 	var frame := get_viewport().get_visible_rect().size
 	margin = (frame-Vector2(1600,900))*.5
 	wave.offset_frame = margin
+	pointer.position = margin
+	sampler.fit(margin)
 	screen.position = margin
 	screen.fit_frame(margin)
 	screen.edges = margin
@@ -116,10 +179,19 @@ func _reserve(key: int, paced := false) -> void:
 	match key:
 		1: source = Coda
 		2: source = Street
+		5:
+			if not _paper_room:
+				_paper_room = load("res://floors/summer/summer.gd")
+			source = _paper_room
 		_:
 			var name: String = CHAPTERS[key]
 			source = load("res://floors/%s/%s.gd" % [name,name])
 	room.build(self,source,key==2,paced,_budget)
+	room.actor.unlocked = collection.earned
+	room.actor.discovery.connect(_grant.bind(room.actor))
+	room.actor.trinket.connect(_trinket.bind(room.actor))
+	if room.street:
+		room.actor.sea_visit.connect(_seaside.bind(room.actor))
 	rooms[key] = room
 	if paced:
 		_building = room
@@ -128,6 +200,8 @@ func _reserve(key: int, paced := false) -> void:
 
 
 func _budget() -> bool:
+	if _album_warm:
+		return true
 	if changing:
 		return _shot==null and (not _loading or _wait>.28)
 	if held or screen.menu or idle<.45:
@@ -151,6 +225,8 @@ func _prime(label: String) -> void:
 func _release_except(key: int) -> void:
 	# The harbour and alley are also the ending and the cover.
 	for slot in rooms.keys():
+		if slot==6 and key==5 and bonus==7:
+			continue
 		# Dormant visited sets retain their mesh resources for the return trip.
 		if slot in [3,4,5] and memory.get("passages",{}).has(slot):
 			if rooms[slot]!=_active and slot!=key:
@@ -164,7 +240,14 @@ func _release_except(key: int) -> void:
 
 func _service_preparation() -> void:
 	if _building:
-		if not _building.actor.built:
+		if not _building.actor.built or not _budget():
+			return
+		# A first WebGL draw can wait synchronously on the GPU compiler.
+		# Assemble meshes during play, reserve first draws for the animated
+		# loading curtain. Revisited rooms have already paid this cost.
+		if _curtain and not changing and not _album_warm:
+			return
+		if not _building.warm_materials():
 			return
 		var index: int = rooms.find_key(_building)
 		if _building.flush==0 and index==4:
@@ -175,10 +258,38 @@ func _service_preparation() -> void:
 		return
 	if changing or epilogue or not _budget():
 		return
-	_prime(CAMERAS[number])
+	_prime("summerwind" if bonus==7 and number==6 else CAMERAS[number])
 	# Spend idle frames on one adjacent room only. The gesture always wins.
 	if is_processing() and number in [2,3,4,5] and not rooms.has(number+1) and idle>1.35:
+		# The mural draws a separate 2D viewport as soon as it enters the
+		# tree. Load its resources now and attach it under the curtain.
+		if _curtain and number==4:
+			if not _paper_room:
+				_paper_room = load("res://floors/summer/summer.gd")
+			return
 		_reserve(number+1,true)
+
+
+func _warm_summer() -> bool:
+	# The climb never stops for another loading curtain. Prepare both
+	# sets under the same fish while the first view is still hidden.
+	_album_warm = true
+	for n in [5,6]:
+		if not rooms.has(n):
+			if not _building:
+				_reserve(n,true)
+			return false
+		var room := rooms[n]
+		if not room.warm:
+			var fraction: float = room.actor.batches/(room.actor.batches+8.)
+			if room.actor.built:
+				fraction = .73+.17*room.warm_fraction()+.1*room.flush/(6.+room.actor.preview_count())
+			else:
+				fraction *= .73
+			_curtain.progress(lerpf(.04,.997,(n-5+fraction)*.5))
+			return false
+	_album_warm = false
+	return true
 
 
 func _activate(room: Room, index: int, visible: bool) -> void:
@@ -196,7 +307,14 @@ func _activate(room: Room, index: int, visible: bool) -> void:
 	else:
 		if index in [1,RETURN]:
 			actor.returning = index==RETURN
-		actor.enter_room(memory)
+		actor.enter_room(_keepsake_memory if _next_bonus>0 else memory)
+	if _next_bonus==7:
+		if index==6:
+			actor.prepare_childhood()
+		else:
+			actor.start_childhood()
+	elif _next_bonus>0:
+		actor.start_reward()
 	actor.set_process(false)
 
 
@@ -204,10 +322,16 @@ func _arrive(room: Room, index: int) -> void:
 	_active = room
 	chapter = room.actor
 	scene = room.scene
+	bonus = _next_bonus
+	_next_bonus = 0
+	screen.bonus = bonus
 	epilogue = index==RETURN
 	number = mini(6,index)
 	if index==0:
 		memory.clear()
+		_keepsake_memory.clear()
+		if _boot==0:
+			chapter.sound.enter(0)
 	idle = 0.
 	screen.epilogue = epilogue
 	screen.current = number
@@ -218,11 +342,21 @@ func _arrive(room: Room, index: int) -> void:
 		chapter.hud.show()
 		chapter._frame(0.)
 	room.present(true)
-	wave.land(index,chapter,memory)
+	wave.land(index,chapter,_keepsake_memory if bonus>0 else memory)
 	if index==6:
-		chapter.invite()
-	if index==1:
-		chapter.open_call()
+		_redraw_stitches()
+	if bonus==7 and index==6:
+		chapter.start_childhood()
+	elif not bonus:
+		collection.visit(index)
+		if index==6:
+			chapter.invite()
+		if index==1:
+			if _fork:
+				chapter.revisit_fork()
+			else:
+				chapter.open_call()
+	_fork = false
 	chapter.set_process(true)
 	_fit()
 	_release_except(_key_for(index))
@@ -249,19 +383,25 @@ func _mount(index: int, ending := false) -> void:
 
 
 func _abort() -> void:
+	pointer.up()
 	if _street():
 		chapter._cancel()
 	else:
 		chapter.cancel()
 	wave.cancel()
-	if number in [1,3,4,5]:
+	if number in [1,3,4,5,6] and not epilogue:
 		chapter.lens.h_offset = 0.
 		chapter.lens.v_offset = 0.
+		chapter.lens.inspection = 0.
 	held = false
 	contact_id = -1
 
 
 func next_floor() -> void:
+	if bonus>0:
+		if bonus==7 and chapter.completed:
+			go(6,7) if number==5 else go(0)
+		return
 	if epilogue:
 		go(0)
 	elif number==6:
@@ -271,13 +411,26 @@ func next_floor() -> void:
 		go(number+1)
 
 
-func go(index: int) -> void:
+func go(index: int, special := 0, fork := false) -> void:
 	if changing or _boot>0:
 		return
 	_abort()
+	if sampler.visible:
+		sampler.dismiss()
+	screen.quiet = false
+	_next_bonus = special
+	_fork = fork
+	_summer_pass = (special==7 and index==5) or (bonus==7 and index==0)
+	if special>0 and not (special==7 and bonus==7 and number==5 and index==6):
+		_keepsake_memory = {}
+	if number==1 and index==2 and bonus==0 and special==0:
+		chapter.prepare_ascent()
 	screen.menu = false
 	scene.process_mode = Node.PROCESS_MODE_INHERIT
 	var key := _key_for(index)
+	if _summer_pass and index==5 and rooms.get(key)==_active:
+		# Keep the old street alive until the hem has covered the lens.
+		rooms.erase(key)
 	if rooms.get(key)==_active:
 		_mount(mini(index,6),index==RETURN)
 		return
@@ -290,12 +443,18 @@ func go(index: int) -> void:
 	_sounded = false
 	_handoff = false
 	var complete: bool = chapter.phase==chapter.Phase.PLAY if _street() else chapter.completed
-	if complete and number in range(1,7) and not epilogue:
+	if number==1:
+		complete = chapter.can_ascend()
+	if complete and number in range(1,7) and not epilogue and not bonus:
 		wave.remember(chapter,memory)
 	_story_move = index==number+1 and not epilogue and (number==0 or complete)
+	if bonus or special:
+		_story_move = bonus==7 and special==7 and number==5 and index==6
 	if epilogue and index==0:
 		_story_move = true
 	_loading = not rooms.has(key) or not rooms[key].warm
+	if _curtain and special==7 and index==5:
+		_loading = _loading or not rooms.has(6) or not rooms[6].warm
 	if _loading and _curtain:
 		_curtain.prepare()
 	if not _loading:
@@ -307,6 +466,13 @@ func _load_target(dt: float) -> void:
 	if _wait<.30:
 		return
 	var key := _key_for(_requested)
+	if _curtain and _next_bonus==7 and key==5:
+		if not _warm_summer():
+			return
+		_curtain.reveal()
+		_reveal = .43
+		_loading = false
+		return
 	if not _building and not rooms.has(key):
 		_release_except(key)
 		_reserve(key,true)
@@ -315,7 +481,9 @@ func _load_target(dt: float) -> void:
 	var room := rooms[key]
 	if _curtain:
 		var n: int = room.actor.batches
-		_curtain.progress(.13+.72*float(n)/(float(n)+7.)+.02*room.flush)
+		var built := .13+.49*float(n)/(float(n)+7.)
+		var total: float = 6.+room.actor.preview_count()
+		_curtain.progress(.62+.23*room.warm_fraction()+.14*room.flush/total if room.actor.built else built)
 	if not room.warm:
 		return
 	if _curtain:
@@ -330,7 +498,7 @@ func _start_move() -> void:
 	_activate(_next,_requested,false)
 	_next.actor.sound.set_muted(chapter.sound.muted)
 	chapter.set_process(false)
-	var label: String = "skip"
+	var label: String = "summerwind" if _summer_pass else "skip"
 	if _story_move:
 		label = "shore" if epilogue else CAMERAS[number]
 	_shot = Shot.new()
@@ -366,10 +534,12 @@ func _travel(dt: float) -> void:
 	if not _sounded and _story_move and u>=PASS_AT[_requested]:
 		chapter.sound.passing(_requested)
 		_sounded = true
-	if not _handoff and u>=.52:
+	if not _handoff and u>=(.69 if _summer_pass else .52):
 		chapter.sound.leave(minf(.68,(seconds-_age)*.8))
 		if not _next.street:
 			_next.actor.sound.enter(mini(_requested,6),_requested==RETURN,true)
+			if _requested==RETURN and seconds>10.:
+				_next.actor.sound.cue(&"ebb")
 		_handoff = true
 	if _age<seconds:
 		return
@@ -378,6 +548,8 @@ func _travel(dt: float) -> void:
 	_shot = null
 	var muted: bool = chapter.sound.muted
 	_active.sleep_room()
+	if not rooms.values().has(_active):
+		_active.scene.queue_free()
 	_next.actor.sound.set_muted(muted)
 	if not _next.street:
 		_next.actor.sound.start_scene_music()
@@ -389,17 +561,17 @@ func _travel(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	if _boot>0:
-		_boot-=1
-		_curtain.progress(.88+(5-_boot)*.02)
-		if _boot==0:
-			_people.queue_free()
-			_people = null
-			_curtain.reveal()
-			chapter.set_process(true)
+		_launch()
+		return
+	collection.poll(dt)
+	if sampler.visible:
 		return
 	_service_preparation()
 	if changing:
 		_travel(minf(dt,.08))
+		return
+	if bonus==7 and number==5 and chapter.completed and not screen.menu:
+		next_floor()
 		return
 	if not held and not screen.menu:
 		if not _street() and chapter.marker!=Vector2.ZERO and screen.guide==Vector2.ZERO:
@@ -408,11 +580,18 @@ func _process(dt: float) -> void:
 			idle += dt
 	if not screen.menu:
 		wave.flow(chapter,idle,dt)
+		var pos: Vector2 = pointer.tip
+		var over_ui := pos.is_finite() and (screen.BOOK.has_point(pos) or pos.y<110. and (pos.x<152. or pos.x>1404.) or (screen.done and pos.distance_to(screen.REPLAY)<125.))
+		pointer.hot = over_ui or (pos.is_finite() and screen.guide!=Vector2.ZERO and pos.distance_to(screen.guide)<74.)
+		if not epilogue:
+			chapter.observe(pos if _inside and not over_ui else Vector2.INF,pointer.linger if not over_ui else .0)
+		elif chapter.completed:
+			collection.unlock(21)
 	_settling = maxf(0.,_settling-dt)
 	var ink := smoothstep(0.,.36,.36-_settling)
 	screen.modulate.a = smoothstep(6.46,7.24,chapter.clock) if epilogue and not screen.menu else ink
 	if _street():
-		chapter.hud.self_modulate.a = ink
+		chapter.hud.self_modulate.a = 0. if screen.menu else ink
 	screen.clock += dt
 	screen.sync(chapter,idle,_street())
 
@@ -430,7 +609,15 @@ func _key(event: InputEventKey) -> void:
 	var key := event.keycode
 	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
 		return
-	if key>=KEY_1 and key<=KEY_6:
+	if sampler.visible:
+		if key in [KEY_ESCAPE,KEY_B,KEY_L]:
+			_dismiss()
+		elif key in [KEY_LEFT,KEY_RIGHT]:
+			sampler.flip(1 if key==KEY_RIGHT else -1)
+		return
+	if key==KEY_B:
+		_open_book(bonus if bonus else 0)
+	elif key>=KEY_1 and key<=KEY_6:
 		go(key-KEY_0)
 	elif key == KEY_L or (screen.menu and key == KEY_ESCAPE):
 		_menu()
@@ -442,9 +629,11 @@ func _key(event: InputEventKey) -> void:
 	elif key == KEY_M:
 		chapter.sound.set_muted(not chapter.sound.muted)
 	elif key == KEY_R:
-		go(maxi(number,1))
+		go(5 if bonus==7 else maxi(number,1),bonus)
 	elif screen.on_call and key in [KEY_SPACE,KEY_ENTER]:
 		chapter.skip_call()
+	elif bonus and key==KEY_ESCAPE:
+		_open_book(bonus)
 	elif key in [KEY_SPACE,KEY_ENTER] and screen.done and not screen.hide_controls:
 		next_floor()
 	elif number==0 and key in [KEY_SPACE,KEY_ENTER] and not screen.hide_controls:
@@ -458,7 +647,17 @@ func _key(event: InputEventKey) -> void:
 
 
 func _down(p: Vector2) -> void:
+	if sampler.visible:
+		sampler.press(p)
+		return
+	if screen.BOOK.has_point(p) and (screen.menu or not screen.hide_controls):
+		_open_book(bonus if bonus else 0)
+		return
 	if screen.menu:
+		var sheet := screen.selected_page(p)
+		if sheet>=0:
+			_open_book(sheet)
+			return
 		var pick := screen.row_at(p)
 		if pick >= 0:
 			go(pick)
@@ -466,7 +665,7 @@ func _down(p: Vector2) -> void:
 			_menu()
 		return
 	if not _street() or not (chapter.looking or chapter.lift>.01 or chapter.dolly>.01):
-		if Rect2(12,10,174,105).has_point(p):
+		if Rect2(12,10,140 if number==2 else 174,105).has_point(p):
 			_menu()
 			return
 		if p.distance_to(screen.MUTE)<44:
@@ -476,7 +675,10 @@ func _down(p: Vector2) -> void:
 			next_floor()
 			return
 		if number>0 and p.distance_to(screen.AGAIN)<42:
-			go(number)
+			go(5 if bonus==7 else number,bonus)
+			return
+		if number==0 and collection.available(7) and (Rect2(140,200,1300,353).has_point(p) or screen.SUMMER.has_point(p)):
+			_reward(7)
 			return
 		if number==0 and p.distance_to(screen.SHORE)>=95:
 			go(1)
@@ -484,8 +686,24 @@ func _down(p: Vector2) -> void:
 	held = true
 	idle = 0.
 	chapter.sound.point(p)
+	wave.begin(chapter)
 	chapter.press(p)
 	wave.catch_at(chapter,p)
+
+
+func _release(p: Vector2) -> void:
+	held = false
+	chapter.sound.point(p)
+	wave.follow(chapter,p)
+	chapter.release(p)
+	wave.send(chapter,p)
+	idle = 0.
+
+
+func _drag(p: Vector2) -> void:
+	chapter.sound.point(p)
+	chapter.drag(p)
+	wave.follow(chapter,p)
 
 
 func _input(event: InputEvent) -> void:
@@ -494,6 +712,25 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag:
 		event = event.duplicate()
 		event.position -= margin
+	if event is InputEventMouse and contact_id<0:
+		_inside = true
+		if event is InputEventMouseMotion:
+			pointer.move(event.position,true)
+			if sampler.visible:
+				sampler.hover(event.position)
+		elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				pointer.down(event.position,true)
+			else:
+				pointer.up()
+	elif event is InputEventScreenTouch:
+		if event.pressed and contact_id<0 and not held:
+			_inside = true
+			pointer.down(event.position,false)
+		elif not event.pressed and (event.index==contact_id or contact_id<0):
+			pointer.up()
+	elif event is InputEventScreenDrag and event.index==contact_id:
+		pointer.move(event.position,false)
 	if changing:
 		# Consume the press here. A quick reveal never drags a chapter object.
 		if event is InputEventKey and event.pressed and not event.echo:
@@ -513,24 +750,19 @@ func _input(event: InputEvent) -> void:
 			if event.pressed:
 				_down(event.position)
 			elif held:
-				held = false
-				chapter.sound.point(event.position)
-				chapter.release(event.position)
-				wave.send(chapter,event.position)
-				idle = 0.
+				_release(event.position)
 		elif _street() and not screen.menu:
 			chapter._input(event)
 	elif event is InputEventMouseMotion and contact_id == -1:
+		if sampler.visible:
+			return
 		screen.cursor = event.position
 		if screen.menu:
 			var row := screen.row_at(event.position)
 			if row>=0:
 				screen.selected = row
-		else:
-			wave.follow(event.position)
-			if held or _street():
-				chapter.sound.point(event.position)
-				chapter.drag(event.position)
+		elif held or _street():
+			_drag(event.position)
 	elif event is InputEventScreenTouch:
 		if event.pressed and contact_id == -1 and not held:
 			contact_id = event.index
@@ -540,17 +772,91 @@ func _input(event: InputEvent) -> void:
 			if event.canceled:
 				_abort()
 			elif held:
-				held = false
-				chapter.sound.point(event.position)
-				chapter.release(event.position)
-				wave.send(chapter,event.position)
-				idle = 0.
+				_release(event.position)
 	elif event is InputEventScreenDrag and event.index == contact_id and held:
-		chapter.sound.point(event.position)
-		chapter.drag(event.position)
-		wave.follow(event.position)
+		_drag(event.position)
 
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_MOUSE_EXIT,NOTIFICATION_APPLICATION_FOCUS_OUT] and is_instance_valid(pointer):
+		_inside = false
+		pointer.leave()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(chapter):
 		_abort()
+
+func _exploring(actor: Node) -> bool:
+	return actor==chapter and not changing and not epilogue and not screen.menu and not bonus and _boot==0
+
+
+func _trinket(key: StringName, lingered: bool, actor: Node) -> void:
+	if _exploring(actor):
+		collection.extras.touch(number,key,lingered)
+
+
+func _seaside(milestone: int, actor: Node) -> void:
+	if _exploring(actor):
+		collection.extras.sea(number,milestone)
+
+
+func _refresh_extras() -> void:
+	if sampler.visible and sampler.page>=sampler.FIRST_PAGE:
+		sampler.update_book(collection.earned,collection.visited)
+
+
+func _grant(id: int, owner_actor: Node) -> void:
+	if chapter!=owner_actor or bonus or changing or screen.menu or epilogue or number==0:
+		return
+	if id==16 and number==6:
+		collection.touch_keepsake(1)
+	elif id in collection.GROUPS[number]:
+		collection.unlock(id)
+	elif number==6:
+		var sources: Dictionary = memory.get("passages",{})
+		match id:
+			22: collection.touch_keepsake(2)
+			18:
+				if sources.has(4) and memory.has("rhythm") and memory.has("echo"):
+					collection.unlock(18)
+			19:
+				var wall: Dictionary = memory.get("summer",{})
+				if sources.has(5) and (wall.get("height",-1)>=0 or not wall.get("drawings",[]).is_empty() or wall.get("visits",0)>0):
+					collection.unlock(19)
+			20:
+				if sources.get(2,{}).get("rescued",false) and sources.has(3) and memory.get("supper",{}).get("red",false):
+					collection.unlock(20)
+
+
+func _redraw_stitches() -> void:
+	var motifs := collection.earned
+	_pattern.compose(motifs,Vector2(_stitch_view.size))
+	_stitch_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if number==6 and not epilogue:
+		chapter.set_pattern(_stitch_view.get_texture(),motifs.size())
+	if sampler.visible:
+		sampler.update_book(collection.earned,collection.visited)
+
+
+func _open_book(page: int) -> void:
+	_book_menu = screen.menu
+	_abort()
+	if not screen.menu:
+		_menu()
+	screen.quiet = true
+	sampler.present(collection.earned,collection.visited,page,margin)
+
+
+func _dismiss() -> void:
+	sampler.dismiss()
+	screen.quiet = false
+	if screen.menu and not _book_menu:
+		_menu()
+
+
+func _revisit(which: int) -> void:
+	if which in range(1,7):
+		go(which,0,which==1 and collection.total(1)>0)
+
+
+func _reward(which: int) -> void:
+	if collection.available(which):
+		go(5 if which==7 else which,which)

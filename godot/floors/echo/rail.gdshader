@@ -9,6 +9,8 @@ uniform float age;
 uniform int kind;
 uniform float power;
 uniform float glow;
+uniform float grip;
+uniform vec3 bend;
 uniform float ambient;
 uniform float ready;
 uniform float origin;
@@ -20,6 +22,7 @@ varying float u;
 void vertex() {
 	site = VERTEX;
 	u = UV2.x;
+	VERTEX += bend*sin(PI*u)*exp(-8.*pow(abs(u-grip),2.));
 }
 
 void fragment() {
@@ -46,11 +49,11 @@ void fragment() {
 	float trace = exp(-pow(abs(u-sweep)*6.,2.)) * smoothstep(.0,.1,sweep) * (1.-smoothstep(.82,1.,sweep));
 	float shine = pulse+1.04*wave+power*.71+trace*glow*.93;
 	vec3 base = kind==1 ? vec3(.321,.793,1.) : vec3(.676,.929,1.);
-	vec3 crest = mix(base,vec3(1.,.683,.312),reply*(kind==1 ? .16 : .92));
+	vec3 crest = mix(base,vec3(1.,.683,.312),reply*.67);
 	EMISSION = vec3(.016,.034,.066)+vec3(.126,.208,.314)*smoothstep(-.41,.791,n.y);
 	EMISSION += grazing*vec3(.331,.601,.744)*(.41+glow*.82);
 	EMISSION += vec3(.212,.273,.305)*line*(coarse+.15);
-	EMISSION *= .18+.39*ambient+.43*ready;
+	EMISSION *= .036+.57*ambient+.39*ready;
 	EMISSION += crest*shine*(.34+.57*line+.54*grazing);
 	ALBEDO = col;
 	ROUGHNESS = .27+.16*worn+.28*nick;

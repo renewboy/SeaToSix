@@ -11,6 +11,9 @@ uniform float flash;
 uniform vec2 reply;
 uniform float shell;
 uniform float school;
+uniform vec4 music = vec4(0.);
+uniform float measure;
+uniform vec2 trace;
 varying vec3 site;
 varying float station;
 varying float pen;
@@ -38,7 +41,9 @@ void vertex() {
 	vec2 across = vec2(dot(q,right),dot(q,up))/d-vec2(.26156,.27742);
 	vec2 r = across*vec2(.76,1.11);
 	float scale = length(r)/max(.001,max(abs(r.x),abs(r.y)));
-	float corner = mix(1.,scale,(1.-opened)*.94);
+	float chamber = sin(joint*117. + 2.*sin(38.*joint));
+	float scallop = .026*chamber + .006*cos(joint*327.);
+	float corner = mix(1.+scallop*smoothstep(.0,.22,joint),scale,(1.-opened)*.94);
 	q += (right*across.x+up*across.y)*d*(corner-1.);
 	// The left return runs behind the real room beyond the landing window.
 	float recess = 1.-smoothstep(-.31,-.14,q.x/d);
@@ -64,6 +69,8 @@ void fragment() {
 	float reach = smoothstep(station*.78,station*.78+.23,tide);
 	float answer = exp(-abs(.75*station-reply.x)*23.)*reply.y;
 	float awake = clamp(reach+answer*.65+flash*.38,0.,1.);
+	float shimmer = trace.y*exp(-abs(station-trace.x)*22.);
+	awake = max(awake,shimmer);
 	float pulse = exp(-abs(front-station)*18.)*smoothstep(0.,.27,tide);
 	float key = abs(dot(normalize(NORMAL),normalize(vec3(.29,.87,.41))));
 	float chalk = max(.03,.39*fine+.62*tooth+.31*hatching-.376);
@@ -86,5 +93,18 @@ void fragment() {
 	result += vec3(.047,.106,.139)*pulse;
 	result += (1.-awake)*vec3(.017,.056,.111)*(.71+.36*wash);
 	result += pen*coverage*(1.-awake)*vec3(.046,.082,.114)*(1.-smoothstep(.22,.61,station));
+	float pearl = .66 + .15*sin(station*39. + wash*2.) + .19*tooth;
+	result += awake * vec3(.17,.116,.055)*pearl*chalk*(.42+.58*pen);
+	result = mix(vec3(.003,.009,.029),result,.055+.945*smoothstep(.0,.47,awake+.38*pulse));
+	result += vec3(.42,.8,.98)*shimmer*(.32+pen*.64);
+	if (music.w > 0.) {
+		float cycle = station*5.7-measure;
+		float stripe = .5+.5*cos(cycle*6.283185);
+		float crest = pow(stripe,3.);
+		float edge_light = (.26+.74*pen*coverage)*(.38+.62*crest);
+		vec3 pigment = mix(music.rgb,vec3(1.,.76,.37),.64*crest);
+		result = mix(result,result*mix(vec3(.62,.39,.78),pigment,.5)+
+			pigment*edge_light*(.79+.24*wash)+vec3(.22,.13,.09)*crest, music.w);
+	}
 	ALBEDO = OUTPUT_IS_SRGB ? result : pow(result,vec3(2.2));
 }

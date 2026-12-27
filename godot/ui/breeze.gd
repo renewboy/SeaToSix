@@ -72,7 +72,8 @@ func _draw() -> void:
 			_action(PLAY, "起风")
 		elif done:
 			draw_string(DISPLAY, Vector2(84,775), "风还在吹。", HORIZONTAL_ALIGNMENT_LEFT, -1, 51, WHITE)
-			draw_string(LETTER, Vector2(87,839), "再抖抖床单，鲸会陪你多游一会儿。", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, WHITE)
+			var invitation := "再抖抖床单，鲸会陪你多游一会儿。" if message.is_empty() else message
+			draw_string(LETTER, Vector2(87,839), invitation, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, WHITE)
 			_action(SHORE,"去看海")
 			_action(REPLAY, "上三楼" if journey else "再玩一次")
 		elif not message.is_empty():
@@ -99,12 +100,15 @@ func _stroke(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, weight:
 	draw_polyline(path,col,weight,true)
 
 
-func _action(p: Vector2, caption: String) -> void:
+func _action(p: Vector2, caption: String, shadow := false) -> void:
 	var over := p.distance_to(cursor) < 119
 	var color := GLINT if over else WHITE
 	var tip := 6.0 if over else 0.0
 	var width := 98.0 if done else 74.0
-	_centered(LETTER,caption if done else "  ".join(caption.split("")),p+Vector2(-12,4-tip),32 if done else 38,color)
+	var label := caption if done else "  ".join(caption.split(""))
+	if shadow:
+		_centered(LETTER,label,p+Vector2(-11,6-tip),32 if done else 38,Color("123e4d"))
+	_centered(LETTER,label,p+Vector2(-12,4-tip),32 if done else 38,color)
 	draw_set_transform(p+Vector2(-12,22),0.0)
 	var turn := 3*sin(clock*1.72)
 	_stroke(Vector2(-width,2),Vector2(-28,-13+turn),Vector2(7,13+turn),Vector2(width+tip, -3),color,2.2)

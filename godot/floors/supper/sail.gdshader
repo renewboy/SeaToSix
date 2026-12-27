@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded,cull_disabled;
 uniform float clock;
 uniform float raised;
+uniform float dusk;
 uniform float ink;
 varying vec3 local;
 varying vec3 n;
@@ -26,4 +27,12 @@ void fragment(){
 	vec3 cobalt = mix(vec3(.026,.103,.258),vec3(.084,.375,.647),COLOR.r);
 	cobalt += .045*sin(local.y*84.+sin(local.x*53.));
 	ALBEDO=mix(ALBEDO,cobalt,ink);
+	if(dusk>.0){
+		float cloth=smoothstep(.91,1.,UV.x);
+		vec3 lee=mix(ALBEDO*vec3(.69,.442,.523),ALBEDO*vec3(1.,.81,.69),cloth);
+		lee+=vec3(.35,.131,.04)*max(.0,sun-.34)*cloth;
+		float glow=exp(-abs(local.y-.16)*7.);
+		lee+=vec3(.22,.11,.085)*glow;
+		ALBEDO=mix(ALBEDO,lee,dusk);
+	}
 }

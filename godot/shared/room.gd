@@ -15,6 +15,10 @@ var stored := false
 var flush := 0
 var _entry: Transform3D
 var _entry_fov := 0.
+var _batches: Array = []
+var _previous: Array = []
+var _remaining := 0
+var _ready_to_draw := false
 
 
 func build(parent: Node, source: Resource, alley: bool, paced: bool, budget := Callable()) -> void:
@@ -70,11 +74,58 @@ func fit(px: Vector2i, margin: Vector2, reflection := false) -> void:
 	picture.scale = frame/Vector2(view.size)
 
 
+# In WebGL the first use of a material can synchronously compile its
+# programs. Render one family of surfaces per preparation frame, in
+# the incoming world's own light and shadow configuration.
+func warm_materials() -> bool:
+	if not OS.has_feature("web") or _ready_to_draw:
+		return true
+	if _batches.is_empty():
+		var groups := {}
+		for part: GeometryInstance3D in actor.find_children("*","GeometryInstance3D",true,false):
+			if part.get_viewport()!=view or not part.visible:
+				continue
+			var material := part.material_override
+			var group: Resource = material.shader if material is ShaderMaterial else null
+			if not groups.has(group):
+				groups[group] = []
+			groups[group].append(part)
+			part.hide()
+		_batches = groups.values()
+		_remaining = _batches.size()
+	for part: GeometryInstance3D in _previous:
+		part.hide()
+	if _remaining>0:
+		_remaining-=1
+		_previous = _batches[_remaining]
+		for part: GeometryInstance3D in _previous:
+			part.show()
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return false
+	for batch: Array in _batches:
+		for part: GeometryInstance3D in batch:
+			part.show()
+	_batches.clear()
+	_previous = []
+	_ready_to_draw = true
+	return true
+
+
+func warm_fraction() -> float:
+	if _ready_to_draw:
+		return 1.
+	return 1.-float(_remaining)/_batches.size() if not _batches.is_empty() else 0.
+
+
 # The incoming room is seen through a window or doorway before the camera
 # reaches the gameplay angle. Render both fields of view while still hidden.
 func warm_view(index: int) -> void:
 	var camera: Camera3D = actor.lens
-	if flush==0:
+	var staged: int = actor.preview_count() if OS.has_feature("web") else 0
+	if flush<staged:
+		actor.prepare_view(flush)
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	elif flush==staged:
 		_entry = camera.transform
 		_entry_fov = camera.angle
 		if index==3:
@@ -86,12 +137,12 @@ func warm_view(index: int) -> void:
 			camera.angle = 44.
 		camera.force_update_transform()
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	elif flush==3:
+	elif flush==staged+3:
 		camera.transform = _entry
 		camera.angle = _entry_fov
 		camera.force_update_transform()
 	flush+=1
-	if flush>=6:
+	if flush>=staged+6:
 		warm = true
 		sleep_room()
 

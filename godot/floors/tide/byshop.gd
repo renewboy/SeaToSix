@@ -71,6 +71,20 @@ func pet(p: Vector2) -> bool:
 	return true
 
 
+func chirrup() -> void:
+	_purr = .18
+	reach = .48
+	_host.sound.world(&"paws",_host.creatures.kitten.head.global_position)
+
+
+func roll_on() -> void:
+	_host.sound.point(_host.at(orange.position))
+	_host.sound.cue(&"fruit")
+	stop = 1. if progress<.5 else 0.
+	_speed = (stop-progress)*1.47
+	_look = 0.
+
+
 func press(p: Vector2) -> bool:
 	if p.distance_to(_host.at(orange.position))<48.:
 		rolling = true
@@ -102,10 +116,7 @@ func release(p: Vector2) -> void:
 		drag(p)
 		rolling = false
 		if _speed==.0:
-			_host.sound.point(p)
-			_host.sound.cue(&"fruit")
-			stop = 1. if _origin<.5 else 0.
-			_speed = (stop-progress)*1.47
+			roll_on()
 		else:
 			stop = clampf(progress+.26*(progress-_origin),.0,1.)
 			_speed = stop-progress

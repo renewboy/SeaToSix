@@ -3,13 +3,15 @@ render_mode blend_add, unshaded, cull_disabled, depth_draw_never;
 uniform float reach;
 uniform float brightness;
 uniform float clock;
+uniform float crest;
+uniform float returning;
 varying float flicker;
 void vertex() {
 	float u=UV.x*reach;
-	float wave = sin(27.*u-5.*clock);
+	float wave = sin(27.*u-5.*clock*(1.-2.*returning));
 	float v=UV.y-.5;
 	float bend=.051*sin(7.*u+clock*.85);
-	VERTEX=vec3(.21+u*1.31,1.394+.086*v+.016*wave+bend,.72);
+	VERTEX=vec3(.21+u*1.31,1.394+.086*v+(.016+.037*crest)*wave+bend,.72);
 	flicker=.62+.37*cos(11.*u-3.*clock);
 }
 void fragment() {

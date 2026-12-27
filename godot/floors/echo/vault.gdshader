@@ -25,6 +25,6 @@ void fragment() {
 	float lamp = exp(-.63*length(p-vec2(.0,1.02)));
 	colour += vec3(.966,.532,.209)*lamp*(.18+.59*shine);
 	colour += vec3(.47,.648,.716)*(seam*.163+line*.48)*smoothstep(.216,.48,u);
-	ALPHA = 1.-smoothstep(.602,.991,u);
+	ALPHA = (1.-smoothstep(.602,.991,u))*smoothstep(.0,.39,shine);
 	ALBEDO = OUTPUT_IS_SRGB ? colour : pow(colour,vec3(2.2));
 }

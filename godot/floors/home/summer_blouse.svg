@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="768" height="1152" viewBox="0 0 240 360" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Placket and shell buttons. Positions are in the bodice's bind coordinates. -->
+  <path fill="#d1d2bd" opacity=".65" d="M109 42H127L129 354H108Z"/>
+  <path stroke="#7eaaa4" stroke-width="1.3" d="M109 41Q110 119 108 197L108 349M126 43L128 179L129 351"/>
+  <path stroke="#fffbe4" stroke-width="1.4" d="M111 45L110 345M124 42L127 351"/>
+  <path stroke="#9ca99f" stroke-dasharray="1.2 2" stroke-width=".8" d="M113 50L112 341M122 50L125 341"/>
+  <g id="button" transform="translate(0 2.4)">
+    <circle cx="118" cy="64" r="5.55" fill="#906844" opacity=".5"/>
+    <circle cx="118" cy="63" r="5.2" fill="#164c62"/>
+    <circle cx="118" cy="63" r="3.95" fill="#33768a" stroke="#a0d6cf" stroke-width=".9"/>
+    <path stroke="#f8dbc1" stroke-width="1.35" d="M116.7 62L119.3 64M116.7 64L119.3 62"/>
+  </g>
+  <use xlink:href="#button" x="0.5" y="50.5"/>
+  <use xlink:href="#button" x="1" y="97"/>
+  <use xlink:href="#button" y="151.6"/>
+  <use xlink:href="#button" x="1" y="206"/>
+  <!-- One embroidered spray above the heart, worked in blue and faded coral. -->
+  <g stroke="#245765" stroke-width="1.65">
+    <path d="M149 117Q172 104 176 75M168 97Q181 92 190 76M159 109Q162 89 150 82M152 115Q173 113 183 99"/>
+    <path fill="#427e78" d="M168 98Q155 86 163 77Q169 87 168 98M175 88Q175 73 190 68Q188 78 175 88"/>
+    <path fill="#4b9690" d="M155 113Q137 111 138 98Q148 100 155 113M159 109Q175 110 177 98Q165 97 159 109"/>
+    <path fill="#355e72" d="M166 112Q180 108 185 114Q177 122 166 112M169 96Q176 83 191 93Q182 99 169 96"/>
+  </g>
+  <path stroke="#d8ce92" stroke-width=".95" d="M151 109L141 101M162 107L175 100M168 96L164 81M177 85L188 71M173 95L185 93M170 113L181 115"/>
+  <g id="flower" transform="translate(174 71)">
+    <path stroke="#144c69" stroke-width=".8" fill="#427fa2" d="M-2 0C-19 0-13-13-2-5C-8-17 8-19 4-5C15-13 18 1 5 2C16 10 2 18 0 5C-9 17-18 5-2 0Z"/>
+    <path stroke="#9ad6d4" stroke-width="1.25" d="M-8-5L0 0L1-10M10-4L0 1L7 8M-8 6L0 2"/>
+    <circle cy=".4" r="4.05" fill="#eda24c" stroke="#a25338" stroke-width=".95"/>
+    <circle cx="-1" cy="-.6" r="1.6" fill="#fff9d2"/>
+  </g>
+  <g transform="translate(149 85) rotate(-29) scale(.76)">
+    <path fill="#d96144" stroke="#a94232" stroke-width="1.3" d="M0-4C-9-20-19-8-5-1C-19-1-14 14-3 5C-5 16 9 16 5 4C18 10 21-6 6-3C13-13 0-16 0-4Z"/>
+    <path stroke="#ffb473" stroke-width="1.3" d="M-10-8L-3-3M5-7L2-2M11 1L4 1M2 10L1 4M-10 5L-5 3"/>
+    <circle r="4" fill="#ffd074"/>
+    <circle r="1.9" fill="#763932"/>
+  </g>
+  <g transform="translate(186 102) scale(.62)"><use xlink:href="#flower" x="-174" y="-71"/></g>
+  <path stroke="#b94832" stroke-width="1.7" d="M149 111L156 118M151 109L158 116M154 116Q145 122 139 117"/>
+  <g fill="#cf5e34">
+    <ellipse cx="191" cy="76" rx="2.9" ry="4.5" transform="rotate(37 191 76)"/>
+    <circle cx="143" cy="69" r="2"/>
+    <circle cx="195" cy="88" r="1.9"/>
+  </g>
+  <!-- Two running stitches travel around the curved edge. -->
+  <path stroke="#477a89" stroke-width="2" d="M0 317Q47 330 105 330M130 330Q194 332 240 317"/>
+  <path stroke="#65928c" stroke-width="1.1" stroke-dasharray="3 2" d="M0 321Q47 334 105 334M130 334Q194 336 240 321"/>
+</svg>

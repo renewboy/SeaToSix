@@ -176,6 +176,6 @@ func _specks() -> void:
 
 
 func pose(time: float, amount: float) -> void:
-	date.text = str(2026-roundi(20.*clampf((amount-.202)/.798,0.,1.)))
+	date.text = str(2026-roundi(20.*clampf((amount-.202)/.793,0.,1.)))
 	dust.set_shader_parameter("clock",time)
 	dust.set_shader_parameter("glow",amount)

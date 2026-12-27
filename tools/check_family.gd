@@ -13,6 +13,10 @@ var chest_motion := 0.
 var chest_samples: Array[Array] = []
 var max_turn := 0.
 var prior: Array[Basis] = []
+var bedside_axes: Array[Vector3] = []
+var overhead_elbows: Array[Vector3] = []
+var folds: Array[Array] = []
+var fold_offset := 0.
 var faults := 0
 var resting: Array[Array] = []
 var knuckle: Array = []
@@ -84,6 +88,8 @@ func capture_pads() -> void:
 		if i==0:
 			probes.append_array(PADS)
 			probes.append(Vector3(-.322896,.43024,.045255))
+		# Sample the centre of the inner fold on each textured forearm.
+		probes.append(Vector3(.18575*s,.62845,.00590))
 		for coord: Vector3 in probes:
 			var d := INF
 			var idx := -1
@@ -93,7 +99,9 @@ func capture_pads() -> void:
 					idx=j
 			check(sqrt(d)<.0025,"Grip landmark off the hand")
 			var point := [p[idx],joints.slice(4*idx,4*idx+4),weights.slice(4*idx,4*idx+4)]
-			if samples[i].size()<2:
+			if coord==probes.back():
+				folds.append(point)
+			elif samples[i].size()<2:
 				samples[i].append(point)
 			elif resting.size()==PADS.size():
 				knuckle = point
@@ -145,6 +153,20 @@ func measure(dt: float) -> void:
 			actual.append(actor.position+actor.figure.transform*skinned(sample,transforms))
 		var near_corner: Vector3 = level.cloth.get_shader_parameter("near_left" if i==0 else "near_right")
 		var hand := level.hands[i]
+		if level.dive>.38:
+			var endpoint := level.hem_point(i)
+			check(Rect2(78,65,1444,750).has_point(endpoint),"Child hand out of frame at "+str(level.dream))
+		if level.dive>.99:
+			check(not level.street.visible and level.skiff.visible!=level.childhood,"Incorrect boat or skyline under the sheet")
+			var pivot: Vector4 = actor.arms[i].get_shader_parameter("elbow")
+			var arm: Vector4 = actor.arms[i].get_shader_parameter("arm_axis")
+			var axis := Vector3(arm.x,arm.y,arm.z)
+			var fold := skinned(folds[i],transforms)-Vector3(pivot.x,pivot.y,pivot.z)
+			var t := fold.dot(axis)
+			var span := .042 if t<-.020 else .082
+			var weight := 1.-smoothstep(0.,span,absf(t+.020))
+			fold_offset = maxf(fold_offset,absf(t+weight*arm.w)*actor.HEIGHT)
+			check(axis.is_normalized(),"Missing elbow direction")
 		if i==0 and level.gift>=0. and level.gift<5.66:
 			if level.gift<4.52:
 				check(hand.position.is_equal_approx(level.carrier.position),"Loose carrying knot")
@@ -172,12 +194,16 @@ func advance(seconds: float) -> void:
 		measure(1./60.)
 
 
-func mend_by_hand() -> void:
-	var knot := level.thread_point()
-	level.press(knot)
-	level.release(knot)
-	check(level.phase==level.MEMORY,"The little patch did not reopen the memory")
+func mend_by_hand(replay: bool) -> void:
+	if replay:
+		var knot := level.thread_point()
+		level.press(knot)
+		level.release(knot)
+		check(level.phase==level.MEMORY,"The little patch did not reopen the memory")
+		advance(6.2)
 	advance(2.1)
+	check(level.immediate_hint and level.instruction.contains("牵住红线"),"Inaccessible stitch hint")
+	check(level.escort==0. and not level.joined and level.catch_time<0.,"Memory proceeded without a pull")
 	check(level.mend.visible and level.cabinet.yesterday.visible and not level.cabinet.books_today.visible,
 		"The childhood room was not revealed")
 	var hand := level.grandma
@@ -212,22 +238,65 @@ func mend_by_hand() -> void:
 	advance(.15)
 	check(not level.guiding and not level.joined,"Short pull launched the fish")
 	p = level.stitch_mark
-	var before := level.water_step()
+	check(not level.joined and level.wave_result<0,"Short pull was accepted")
 	level.press(p)
 	for i in 42:
 		level.drag(p+pull*(i/41.))
 		measure(1./60.)
 	level.release(p+pull)
-	check(level.joined and not level.guiding and level.water_step()>before,"The fish missed the pull")
-	advance(1.)
+	check(level.joined and not level.guiding and level.wave_result==1,"The fish missed the pull")
+	advance(1.44)
 	var flick := level.catch_time
 	check(flick>0. and level.escort>.2,"No extra wave for the late fish")
 	advance(.87)
 	check(level.catch_time==flick and level.escort>.99 and level.red_at.x>.54,
 		"The little fish did not catch up with the other two")
-	advance(2.45)
+	advance(2.95)
 	check(level.phase==level.FOLD and not level.mend.visible and level.cabinet.books_today.visible,
 		"Memory did not release the hem")
+
+
+func childhood() -> void:
+	level.enter_room({})
+	level.prepare_childhood()
+	level.start_childhood()
+	prior.clear()
+	advance(3.9)
+	var actor := level.grandma
+	check(actor.arm_lift<.01 and level.dive<.01,"Arms raised before the child lifted the cloth")
+	for dye in actor.paints:
+		if dye.get_shader_parameter("portrait"):
+			check(dye.get_shader_parameter("summer_skin")!=null,"Missing summer skin")
+			check(dye.get_shader_parameter("youth")==1.,"Wrong age while waiting for the child")
+	for side in 2:
+		check(bedside_axes[side].angle_to(level.hands[side].basis.x)<deg_to_rad(4.),"The child bent a wrist away from the bedside grip")
+		var p := level.hem_point(side)
+		var lift := Vector2(0,175)
+		level.press(p)
+		for i in 21:
+			level.drag(p-lift*float(i+1)/21.)
+			measure(1./60.)
+		var hand := level.hands[side]
+		var raised := hand.position
+		if side==0:
+			level.cancel()
+		else:
+			level.release(p-lift)
+		measure(1./60.)
+		check(raised.distance_to(hand.position)<.045,"The wrist jumped when the child let go")
+		advance(.71)
+	advance(4.3)
+	check(level.phase==level.MEMORY and actor.arm_lift>.99,"The hands did not raise the sheet")
+	for side in 2:
+		check(actor.elbows[side].distance_to(overhead_elbows[side])<.03,"The raised elbows differ between the two memories")
+	for i in 3:
+		var point: Vector2 = level._placed[i]
+		level.press(point)
+		level.release(point)
+		advance(.37)
+	advance(5.1)
+	check(level.completed and actor.arm_lift<.01,"The hands did not settle at the end of the summer")
+	check(level.draped.y<1.2 and level.final_corner.y<1.2,"The sheet obstructs the last smile")
 
 
 func run() -> void:
@@ -238,6 +307,8 @@ func run() -> void:
 	level.enter_room({"watermelon":true,"rhythm":[]})
 	level.invite()
 	advance(8.59)
+	for hand in level.hands:
+		bedside_axes.append(hand.basis.x)
 	check(level.beats.size()==2 and is_equal_approx(level.beats[1],.99),"Single knock lost")
 	check(level.carrier.position.y<1.16,"Watermelon never set down")
 	for i in 2:
@@ -247,7 +318,9 @@ func run() -> void:
 			measure(1./60.)
 		level.release(corner-Vector2(0,174))
 		advance(4.4 if i==0 else 7.)
-	mend_by_hand()
+	overhead_elbows.assign(level.grandma.elbows)
+	mend_by_hand(false)
+	mend_by_hand(true)
 	for side in [1,-1]:
 		var point := Vector2(800-side*496,692)
 		level.press(point)
@@ -257,6 +330,18 @@ func run() -> void:
 		advance(.63)
 	level.press(corner)
 	level.release(corner+Vector2(480,0))
+	advance(.65)
+	check(level.gathered and level.phase==level.FOLD,"Gathering triggered the hand-off")
+	corner = level.hem_point(0)
+	var target := level.receive_point(0)
+	level.press(corner)
+	for j in 40:
+		level.drag(corner.lerp(target,j/39.))
+		measure(1./60.)
+	advance(.38)
+	for side in 2:
+		check(level.hem_point(side).distance_to(level.receive_point(side))<40.,"Corners do not meet at the hand")
+	level.release(target)
 	advance(3.7)
 	print("Rig | %d poses | %.2f mm far corner error | %.2f mm pad separation | %.3f m elbow to grip | %.2f degrees per frame" %
 		[frames,1000.*farthest,1000.*most_separation,longest,max_turn])
@@ -273,9 +358,15 @@ func run() -> void:
 	check(level.carrier.visible and level.beats.size()==4 and level.grandma.cover==0.,"Incomplete rewind")
 	preload("res://floors/home/playtest.gd").new().run(level)
 	check(level.completed,"Replay did not complete")
+	var story_frames := frames
+	childhood()
+	print("Childhood | %d poses | %.2f mm widest grip | %.2f degrees per frame" %
+		[frames-story_frames,1000.*most_separation,max_turn])
 	print("Maximum lateral motion at the side seams | %.2f mm" % (1000.*chest_motion))
 	check(chest_motion<.008,"Chest widens during the lift")
 	check(arm_length_error<.0001,"Arm stretched across a joint")
+	print("Raised elbow | %.2f mm maximum fold offset" % (1000.*fold_offset))
+	check(fold_offset<.003,"Elbow crease slid away from the joint")
 	check(farthest<.002,"Fabric is outside the grip")
 	check(most_separation<.007,"Finger pads are too far apart")
 	check(max_turn<22.,"Joint rotation discontinuity")

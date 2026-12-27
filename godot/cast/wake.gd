@@ -5,7 +5,7 @@ var whale := Sprite2D.new()
 var skin := ShaderMaterial.new()
 var petals: Array[MeshInstance3D] = []
 var chime: Node3D
-var strike := AudioStreamPlayer.new()
+var strike := AudioStreamPlayer3D.new()
 var clock := -1.0
 var leap := false
 var energy := 0.0
@@ -23,25 +23,12 @@ func setup(facade: Node3D) -> void:
 		if prop.has_method("ring"):
 			chime=prop
 			break
-	# A short decaying impact in four hollow bamboo tubes.
-	var samples := PackedByteArray()
-	var click := AudioStreamWAV.new()
-	click.format = AudioStreamWAV.FORMAT_16_BITS
-	click.mix_rate = 24000
-	samples.resize(2*click.mix_rate)
-	for j in click.mix_rate:
-		var t := float(j)/click.mix_rate
-		var air := 0.0
-		for k in 4:
-			var x: float = t - [0.0,.063,.192,.411][k]
-			if x>0:
-				var phase := x*TAU*(932.0+float(k)*156.0)
-				air += (sin(phase)+.38*sin(phase*2.73))*(1.-exp(-x*720.))*exp(-x*10.5)
-		samples.encode_s16(j*2,int(12000*air))
-	click.data=samples
-	strike.stream=click
-	strike.volume_db=-8.
-	add_child(strike)
+	strike.stream = preload("res://sound/detail/bamboo.wav")
+	strike.unit_size = 5.2
+	strike.panning_strength = 1.24
+	strike.max_db = 0.
+	chime.add_child(strike)
+	strike.position = Vector3.DOWN*.28
 	var leaf := Batch.new()
 	for i in 10:
 		var u := float(i)/9.
@@ -84,6 +71,8 @@ func pose(t: float, rise: bool, force: float, ocean: Node2D, height: float, aim:
 	if leap and visible:
 		kicker = smoothstep(.25,.83,t)*(1.-smoothstep(1.1,3.6,t))
 		if t >= .61 and not _rang:
+			strike.pitch_scale = .95+.08*absf(height)
+			strike.volume_db = -14.+5.*clampf(force+absf(height)*.5,0.,1.)
 			strike.play()
 			_rang = true
 	if not visible:
