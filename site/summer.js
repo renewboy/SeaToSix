@@ -16,10 +16,10 @@ lightTitle($('h1')).catch(()=> $('h1').classList.remove('live'));
 const floors = [
   null,
   ['铁皮涨潮','铁皮上的浪',15.57,84, '杂货铺门前的浪没有退。<br>橘猫在等你掀起第一片铁皮。',0],
-  ['晾衣巷','晾衣巷的鲸',22.3,66.3,'鲸鱼只能在布里游泳。<br>可是今天，有人收走了一张床单。',1],
-  ['有人把落日夹走了','碗里的船',31.2,55,'一束金光落进碗里。<br>一艘小船从青花瓷上驶了出来。',3],
+  ['晾衣巷','晾衣巷的鲸',22.3,67.4,'鲸鱼只能在布里游泳。<br>可是今天，有人收走了一张床单。',1],
+  ['有人把落日夹走了','碗里的船',31.2,54.8,'一束金光落进碗里。<br>一艘小船从青花瓷上驶了出来。',3],
   ['整栋楼是一枚海螺','楼道回声',43.23,42.2,'把耳朵贴近扶手，轻轻敲几下。<br>整栋楼都在听。',3],
-  ['把墙往回翻二十年','二十年前',50.53,28.5,'从同一扇窗望出去，<br>小时候的大海离家更近一些。',2],
+  ['把墙往回翻二十年','二十年前',50.53,29.6,'从同一扇窗望出去，<br>小时候的大海离家更近一些。',2],
   ['你拉好那头','窗边的风',56.6,17,'外婆收回了晒暖的床单。<br>她捏着一角，给你留了另一角。',4]
 ];
 const numbers = '〇一二三四五六';
@@ -102,11 +102,23 @@ new IntersectionObserver(([e])=>bar.classList.toggle('lifted', !e.isIntersecting
 
 let turned=false;
 const knots=$('.knots');
-const sites=[['鲸影',76,36],['小城',67,64],['角色',24,18],['回声',21,41],['创作',36,81]];
+// Keep the text and lock symbols visible until the stitched artwork is ready.
+function embroiderLabels(group, file) {
+  const sheet = new Image();
+  sheet.onload=()=>{
+    group.style.setProperty('--stitches','url("'+sheet.src+'")');
+    group.classList.add('stitched');
+  };
+  sheet.src='./media/'+file+'.webp';
+}
+embroiderLabels(knots,'story-stitches');
+embroiderLabels($('.pins'),'floor-stitches');
+const sites=[['鲸影',74,20],['小城',63,69],['角色',24,17],['回声',20,41],['创作',37,80]];
 for(const [i,[label,x,y]] of sites.entries()){
   const button=document.createElement('button');
   button.style.left=x+'%';
   button.style.top=y+'%';
+  button.style.setProperty('--cell',i*100/(sites.length-1)+'%');
   button.innerHTML='<span>'+label+'</span>';
   button.onclick=()=>{
     $('#at-tab-'+i).click();
@@ -228,7 +240,7 @@ function showStitches(){
   });
 }
 $('.pins').innerHTML=floors.slice(1).map((f,i)=>
-  '<button style="top:'+f[3]+'%" data-select="'+(i+1)+'"><span></span></button>').join('');
+  '<button style="top:'+f[3]+'%;--cell:'+i*100/(floors.length-1)+'%" data-select="'+(i+1)+'"><span></span></button>').join('');
 for(const b of $$('.pins button')) b.onclick=()=>selectFloor(Number(b.dataset.select));
 $('#above').onclick=()=>selectFloor(selected+1);
 $('#below').onclick=()=>selectFloor(selected-1);

@@ -63,6 +63,8 @@ python3 tools/serve_web.py
 
 首页「在bilibili观看」的链接由 `site/index.html` 的 `bilibili-video` 控制。填入宣传片的哔哩哔哩视频网址即可启用。制作簿的「详情」分别列出游戏、宣传片、网站与片名的统计。
 
+手帕正面的楼层号、锁和背面的五枚布签由 `python3 tools/atelier/applique.py` 生成，需要 NumPy、SciPy 和支持 WebP 的 Pillow。楼层图从左至右为一至六楼和锁，第二行表示选中。布签顺序与 `site/summer.js` 中的 `sites` 一致。
+
 游戏里的小鱼由 `ui/minnow.gdshader` 按像素绘制。运行 `"$GODOT" --path godot --audio-driver Dummy --script "$PWD/tools/atelier/cursors.gd"`，可以从游戏导出网站同款的普通、悬停和按压指针。
 
 ### 立体片名

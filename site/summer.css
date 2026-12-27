@@ -108,11 +108,12 @@ h1 img {width:100%;height:auto}
 .cloth {position:relative;width:100%;max-width:min(80svh,880px);margin:auto}
 .knots {position:absolute;inset:0;pointer-events:none;transform:rotate(3.3deg);animation:knots .26s .62s both}
 @keyframes knots {from{opacity:0}to{opacity:1}}
-.knots button {position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-height:44px;padding:0 .4em;color:#fff7e8;font-size:clamp(13px,1.16vw,20px)}
-.knots button::before {content:"";height:.77em;width:.77em;border:2px solid #fff6e7;background:#bf4026;box-shadow:0 0 0 .25em #8a302982,0 3px 6px #331814;border-radius:50%}
-.knots span {color:#fff9e7;white-space:nowrap;letter-spacing:.1em;font-weight:600;padding:.15em .4em;text-shadow:0 1px 2px #122c38;background:#12383dd6;outline:1px dashed #f9d2a7;outline-offset:-2px}
-.knots button:is(:hover,:focus-visible) span {background:#8c3125}
-.knots button:is(:hover,:focus-visible)::before {background:#ef8a33;scale:1.35}
+.knots,.pins {container-type:inline-size}
+.knots button {position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-height:44px;width:clamp(71px,16.5cqi,118px)}
+.knots span,.pins span {display:grid;place-items:center;background:var(--paper);color:var(--ink);font-weight:650;
+ filter:drop-shadow(0 1px 1px #3d1d0cad) drop-shadow(1px 2px 2px #4b290f4d);transition:scale .22s,rotate .22s}
+.knots span {width:100%;aspect-ratio:21/8;border-radius:30%;white-space:nowrap;--sheet-size:500% 100%}
+.knots button:is(:hover,:focus-visible) span {scale:1.09;rotate:-3deg}
 #handkerchief {position:relative;width:100%;max-width:min(80svh,880px);vertical-align:middle;
   transform:perspective(1500px) rotateZ(3.3deg) rotateY(-3deg);display:block;margin:auto;
   filter:drop-shadow(.1vw .23vw .13vw #4a240f47) drop-shadow(.5vw 1.1vw .9vw #542d1030);transition:transform .58s ease,filter .52s}
@@ -259,13 +260,18 @@ dialog[open]:not(#game) {animation:open-sheet .36s ease-out}
 .map-art {position:relative;width:100%;max-width:95vh;margin:auto;filter:drop-shadow(0 4px 4px #27180c40)}
 .map-art img {width:100%}
 .pins {position:absolute;inset:0}
-.pins button {position:absolute;left:53%;right:17%;transform:translateY(-50%);justify-content:flex-end;height:12.7%;min-height:31px;font-size:clamp(15px,1.35vw,23px)}
-.pins button span {height:1.95em;width:1.95em;display:grid;place-items:center;border:2px solid #fff9df;border-radius:50%;color:var(--paper);box-shadow:0 2px 6px #192f37bb;background:#124950ed;font-weight:650;transition:scale .24s}
-.pins button[aria-pressed=true] span {background:#b94328;scale:1.2;outline:1px solid #fff6e4;outline-offset:4px}
-.pins button.locked span {background:#303833ce;color:#fff3d2}
-.pins button.locked:not([aria-pressed=true]) span {scale:.87}
-.pins button svg {width:1.12em;height:1.12em}
-.pins button:hover span {scale:1.16}
+.pins button {--size:min(8.6cqi,clamp(36px,6.4cqi,56px));position:absolute;left:53%;right:calc(18% - var(--size)/2);
+ transform:translateY(-50%);justify-content:flex-end;height:12.5%;font-size:calc(var(--size)*.52)}
+.pins span {width:var(--size);aspect-ratio:1;border-radius:50%;--sheet-size:700% 200%}
+.pins .locked span {--cell:100%;scale:.88}
+.pins button:is(:hover,:focus-visible) span {scale:1.06}
+.pins button[aria-pressed=true] span {scale:1.15;--row:100%}
+.pins:not(.stitched) button[aria-pressed=true] span {background-color:var(--red);color:var(--paper)}
+@media (forced-colors:none) {
+ .stitched button span {
+  color:transparent;border-radius:0;background:var(--stitches) var(--cell) var(--row,0%) / var(--sheet-size) no-repeat;
+ }
+}
 .place-nav {display:flex;align-items:center;justify-content:space-between;font-size:clamp(17px,1.38vw,24px);line-height:1.5;gap:.42em;text-align:center}
 .place-nav .icon {width:40px;height:40px}
 .place-nav strong {font-weight:650}
@@ -381,8 +387,7 @@ dialog[open]:not(#game) {animation:open-sheet .36s ease-out}
   .scene {max-width:38svh}
   .place .scene {margin-top:14px}
   .exit {top:10px;right:10px}
-  .pins button {font-size:14px;left:52%;min-height:26px}
-  .pins button[aria-pressed=true] span {scale:1.1;outline-offset:2px}
+  .pins button[aria-pressed=true] span {scale:1.08}
   .screen {width:100%;border-width:2px}
   .last {gap:13px}
   .last .begin {font-size:17px}
@@ -401,7 +406,7 @@ dialog[open]:not(#game) {animation:open-sheet .36s ease-out}
  .place-nav {font-size:15px;margin-right:28px}
  .place .scene {margin-top:8px;max-width:57vh}
  .choices button {min-height:30px;font-size:14px}
- .pins button {font-size:14px}
+ .map-art {max-width:calc(110svh - 72px)}
  .hint {font-size:14px;margin:6px 0;min-height:0}
  .exit {top:6px;right:8px;width:34px;height:34px}
  #home {min-height:100svh}
