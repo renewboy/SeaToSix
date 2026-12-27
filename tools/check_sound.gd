@@ -14,6 +14,26 @@ func verify(condition: bool, label: String) -> void:
 		push_error(label)
 
 
+func _check_stage_time() -> void:
+	stage.cue(&"shell")
+	stage.cue(&"hall_show")
+	verify(not stage._effects.any(func(fx): return fx.stream==Stage.SHELL and fx.playing),"Spiral tail overlapped the song")
+	stage._output_delay = .04
+	var start := stage._cursor_usec
+	verify(is_equal_approx(stage._audible_time(.0,start+240000),.20),"A missed frame slowed a cursorless performance")
+	verify(is_equal_approx(stage._audible_time(.32,start+320000),.28),"Speaker latency missing")
+	verify(is_equal_approx(stage._audible_time(.32,start+367000),.327),"Stage stalled between sample reports")
+	verify(is_equal_approx(stage._audible_time(.35,start+368000),.327),"Late report repeated a beat")
+	verify(is_equal_approx(stage._audible_time(19.24,start+19240000),19.2),"Stage lost the refrain after a skipped frame")
+	stage.process_mode = Node.PROCESS_MODE_DISABLED
+	verify(stage._pause_usec>0,"Conductor ignored the album pause")
+	stage.process_mode = Node.PROCESS_MODE_INHERIT
+	verify(stage._pause_usec==0,"Conductor stayed paused")
+	stage.cue(&"show_stop")
+	stage.cue(&"hall_show")
+	verify(stage._beat_time==0. and stage._audio_cursor==0.,"Replay inherited the previous song position")
+
+
 func run() -> void:
 	stage = Stage.new()
 	root.add_child(stage)
@@ -141,6 +161,7 @@ func run() -> void:
 	stage = Stage.new()
 	root.add_child(stage)
 	stage.enter(4)
+	_check_stage_time()
 	for song in Stage.PERFORMANCES:
 		var track: AudioStream = Stage.PERFORMANCES[song][0]
 		stage.cue(song)

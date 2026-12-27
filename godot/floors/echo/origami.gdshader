@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 uniform float beat;
+uniform float stroke = -1.;
 varying vec3 paper;
 varying float light;
 varying vec2 page;
@@ -8,6 +9,7 @@ varying vec2 page;
 void vertex() {
 	// Two hinges on each wing. Keep the middle fold joined as the tip lifts.
 	float angle = .43+.62*sin(beat*6.283185+INSTANCE_CUSTOM.x);
+	if (stroke>=0.) angle = .79-.99*stroke+.11*sin(INSTANCE_CUSTOM.x);
 	float z = abs(VERTEX.z);
 	float v = max(0.,z-.29);
 	float u = max(.0,z-.048-v);

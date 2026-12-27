@@ -149,6 +149,7 @@ func start_reward() -> void:
 
 
 func observe(p: Vector2, linger: float) -> void:
+	if _concert and _concert.playing: return
 	var key := -1
 	if p.is_finite() and touched<0 and pending.is_empty() and beats.is_empty() and not _playing_back and phase in [COMPARE,SEND]:
 		var box := gallery.landing.mailbox(self,p)
@@ -221,6 +222,10 @@ func carrying_water() -> bool:
 	return touched>=0
 
 
+func _hit(kind: int, gain: float, u := .5) -> void:
+	chime.hit(kind,false,gain*(.42 if _concert and _concert.playing else 1.),u)
+
+
 func _trace(u: float) -> void:
 	if u<0.: return
 	var site := gallery.trace_point(u)
@@ -236,10 +241,10 @@ func _trace(u: float) -> void:
 	var source := lens.global_position.lerp(site,4.8/lens.global_position.distance_to(site))
 	chime.locate(source)
 	var timbre: int = [NEAR,WINDOW,BELL][chamber%3]
-	chime.hit(timbre,false,.43+.29*u,u)
+	_hit(timbre,.43+.29*u,u)
 	if _concert: _concert.strike(clock,source,timbre,u,u)
 	gallery.sound_wave(clock,source,false,.66,WINDOW)
-	if chamber>=11 and not _swept:
+	if chamber>=11 and not _swept and not (_concert and _concert.playing):
 		_swept = true
 		sound.cue(&"shell")
 		if answered: gallery.secret = clock
@@ -281,7 +286,7 @@ func press(p: Vector2) -> void:
 		wave_edge = at(slot)
 		gallery.landing.notes[_box] = clock
 		chime.locate(slot)
-		chime.hit([WINDOW,BELL,DOOR][_box],false,.78,.33*_box)
+		_hit([WINDOW,BELL,DOOR][_box],.78,.33*_box)
 		gallery.sound_wave(clock,slot,false,.83,WINDOW)
 		hint("")
 		return
@@ -308,18 +313,18 @@ func press(p: Vector2) -> void:
 	if pick>=WINDOW:
 		var strike := gallery.landing.listening.strike(self,p,pick,clock)
 		wave_edge = at(strike)
-		if pick==BELL:
+		if pick==BELL and not (_concert and _concert.playing):
 			_hold_bell = clock
 			_bells = 2
 		gallery.sound_wave(clock,strike,false,.96,pick)
 		chime.locate(strike)
-		chime.hit(pick,false,.86)
+		_hit(pick,.86)
 		if _concert: _concert.strike(clock,strike,pick)
 		hint("")
 		return
 	gallery.ping(clock,pick,u,false,0.73)
 	chime.locate(gallery.path(pick,u))
-	chime.hit(pick,false,1.,u)
+	_hit(pick,1.,u)
 	if _concert:
 		_concert.strike(clock,gallery.path(pick,u),pick,u)
 		return

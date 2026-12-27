@@ -118,7 +118,9 @@ var _call_end := INF
 var _performing := false
 var _beat_time := 0.
 var _audio_cursor := 0.
-var _cursor_at := 0.
+var _cursor_usec := 0
+var _pause_usec := 0
+var _output_delay := 0.
 
 
 # Register one long clip per frame while the browser's loader is visible.
@@ -270,23 +272,42 @@ func _score(stream: AudioStream, start: float, rate: float, db: float, seconds :
 
 
 func _music_ended() -> void:
+	if _performing:
+		_beat_time = piano.stream.get_length()
 	_performing = false
 
 
-func show_time(fallback: float) -> float:
-	if not _performing or not piano.playing or DisplayServer.get_name()=="headless" or not get_parent().is_processing():
-		return fallback
-	# Sample playback may expose no position on Web. Keep the beat moving
-	# with the scene clock in that case and never play an accent twice.
-	var position := piano.get_playback_position()
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_PAUSED and _performing:
+		_pause_usec = Time.get_ticks_usec()
+	elif what==NOTIFICATION_UNPAUSED and _pause_usec>0:
+		_cursor_usec += Time.get_ticks_usec()-_pause_usec
+		_pause_usec = 0
+
+
+func _audible_time(position: float, now_usec: int) -> float:
+	# The Web sample cursor comes in blocks, and without an AudioWorklet
+	# it can stay at zero. Bridge gaps from the last sample, never from the
+	# simulation delta (limited to 80 ms per frame on a slow device).
 	if position>_audio_cursor:
 		_audio_cursor = position
-		_cursor_at = fallback
-	var t := position
-	if _audio_cursor<=.001 or fallback-_cursor_at>.35:
-		t = _audio_cursor+(fallback-_cursor_at)
-	_beat_time = maxf(_beat_time,t)
+		_cursor_usec = now_usec
+	var since := (now_usec-_cursor_usec)*.000001
+	_beat_time = maxf(_beat_time,_audio_cursor+since-_output_delay)
 	return _beat_time
+
+
+func show_time(fallback: float) -> float:
+	if DisplayServer.get_name()=="headless" or not get_parent().is_processing():
+		return fallback
+	if not _performing or not piano.playing:
+		return maxf(_beat_time,fallback)
+	if _pause_usec>0 or piano.stream_paused:
+		return _beat_time
+	var position := piano.get_playback_position()
+	if not OS.has_feature("web"):
+		position += AudioServer.get_time_since_last_mix()
+	return _audible_time(position,Time.get_ticks_usec())
 
 
 func music() -> void:
@@ -470,11 +491,19 @@ func cue(event: StringName, value := 1.) -> void:
 	if PERFORMANCES.has(event):
 		var part: Array = PERFORMANCES[event]
 		motif.stop()
+		if event==&"hall_show":
+			# Finish the spiral gesture before the arranged first downbeat.
+			for effect in _effects:
+				if effect.stream==SHELL:
+					effect.stop()
+			_duck = 0.
 		_score(part[0],.0,1.,part[1])
 		piano.volume_db = score_target
 		_beat_time = 0.
 		_audio_cursor = 0.
-		_cursor_at = 0.
+		_cursor_usec = Time.get_ticks_usec()
+		_pause_usec = 0
+		_output_delay = AudioServer.get_output_latency()
 		_performing = true
 		return
 	if LINES.has(event):
@@ -723,7 +752,7 @@ func _process(dt: float) -> void:
 		sea = -10.
 		room = -7.
 	elif _floor==4:
-		room = -15.
+		room = -28. if _performing else -15.
 	elif _floor==5:
 		sea = -19.+17.*smoothstep(.2,.68,_exposure)
 		room = -5.-9.*smoothstep(.2,.68,_exposure)

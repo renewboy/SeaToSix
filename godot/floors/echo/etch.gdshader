@@ -98,11 +98,11 @@ void fragment() {
 	result = mix(vec3(.003,.009,.029),result,.055+.945*smoothstep(.0,.47,awake+.38*pulse));
 	result += vec3(.42,.8,.98)*shimmer*(.32+pen*.64);
 	if (music.w > 0.) {
-		float cycle = station*5.7-measure;
+		float cycle = station*3.-measure;
 		float stripe = .5+.5*cos(cycle*6.283185);
-		float crest = pow(stripe,3.);
-		float edge_light = (.26+.74*pen*coverage)*(.38+.62*crest);
-		vec3 pigment = mix(music.rgb,vec3(1.,.76,.37),.64*crest);
+		float crest = .54*pow(stripe,4.)+.94*pulse;
+		float edge_light = (.15+.85*pen*coverage)*(.24+.73*crest);
+		vec3 pigment = mix(music.rgb,vec3(1.,.76,.37),.6*crest);
 		result = mix(result,result*mix(vec3(.62,.39,.78),pigment,.5)+
 			pigment*edge_light*(.79+.24*wash)+vec3(.22,.13,.09)*crest, music.w);
 	}

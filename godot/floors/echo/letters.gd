@@ -5,6 +5,13 @@ const Shell := preload("res://floors/echo/shell.gd")
 const INK := [Color("59dcff"),Color("ffac35"),Color("ff5e79")]
 const STEPS := 176
 const FLOCK := 9
+# Mail leaves in staggered groups. The two short calls each send a pair.
+const LAUNCH := [
+	0.,.5,1.,4.,4.5,5.,8.,9.,10.,12.,12.75,13.5,
+	16.,17.,17.75,20.,20.5,21.75,24.,25.,25.75,28.,28.5,29.,
+	32.,33.,33.5,36.,36.5,37.,40.,40.5,41.5,44.,45.5,46.,
+	48.,49.5,50.,52.,52.5,53.,56.,56.5,58.,58.5,60.,62.,64.,65.,65.5,68.,69.,69.5,
+]
 var flock := MultiMesh.new()
 var paper := ShaderMaterial.new()
 var path := ShaderMaterial.new()
@@ -106,25 +113,25 @@ func _route(u: float, i: int) -> Vector3:
 	return dest+Vector3(.02,.12,.085)*sin(21.*u+i*3.87)*sin(PI*u)
 
 
-func fly(beat: float, swell: float, color: Vector3) -> void:
+func fly(beat: float, swell: float, color: Vector3, stroke: float, front: float) -> void:
 	visible = swell>.001
 	if not visible: return
-	paper.set_shader_parameter("beat",beat)
+	paper.set_shader_parameter("stroke",stroke)
 	path.set_shader_parameter("beat",beat)
 	path.set_shader_parameter("swell",swell)
 	path.set_shader_parameter("tint",color)
+	path.set_shader_parameter("stroke",Vector2(front,stroke))
 	var n := 0
-	# Three birds leave every four beats. Keep only cohorts still in flight.
-	var group := mini(16,floori(beat/4.))
-	for i in range(3*maxi(0,group-2),3*(group+1)):
-		var start := float(i%3)*.5+4.*floorf(float(i)/3.)+.33
-		var u := (beat-start)/(6.57+.24*(i%3))
+	var next := LAUNCH.bsearch(beat,false)
+	for i in range(maxi(0,next-FLOCK),next):
+		var span := 7.46 if LAUNCH[i]<56. else 6.1
+		var u: float = (beat-LAUNCH[i])/(span+.24*(i%3))
 		if u<=0. or u>=1.: continue
 		var p := _route(u,i)
 		var direction := (_route(u+.001,i)-p).normalized()
 		var side := direction.cross(Vector3.UP).normalized()
 		var wings := Basis(direction,side.cross(direction),side)*Basis(Vector3.RIGHT,.52+.32*sin(u*18.+i))
-		var size := (.245+.038*p.distance_to(Shell.EYE))*smoothstep(.0,.08,u)*(1.-smoothstep(.72,1.,u))*swell
+		var size := (.27+.043*p.distance_to(Shell.EYE))*smoothstep(.0,.08,u)*(1.-smoothstep(.72,1.,u))*swell
 		var c: Color = INK[i%3]
 		flock.set_instance_transform(n,Transform3D(wings.scaled(Vector3.ONE*maxf(.00001,size)),p))
 		flock.set_instance_custom_data(n,Color(i*.873,c.r,c.g,c.b))
@@ -144,8 +151,7 @@ func listen(t: float) -> void:
 
 
 func deliver(slot: int, source: Vector3, progress: float) -> void:
-	# A released note flies back to the chosen box. The three track colours
-	# stay distinct even during the full ensemble, where sound alone can mask it.
+	# A released note flies back to the chosen box in its own colour.
 	var u := progress/.27
 	if u<=0. or u>=1. or _delivering>=couriers.instance_count: return
 	var start := source+Vector3.BACK*.139
