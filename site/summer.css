@@ -230,6 +230,7 @@ h1 img {width:100%;height:auto}
  .ledger table {font-size:clamp(12px,3.4vw,17px)}
 }
 #listening {color:#fff3d9;--red:#ffd093;background:#031533;isolation:isolate}
+body:has(> #nl-badge-frame) #listening {padding-bottom:72px}
 .listen-layout {display:grid;grid-template-columns:42% 50%;justify-content:space-between;padding-top:clamp(60px,7.3vw,122px);position:relative;z-index:1}
 .sides {gap:2.3em;border-bottom:1px dashed #ddd4b35c}
 .sides button {padding:0 0 1em;font-size:clamp(17px,1.35vw,21px);color:#b4c5cf}
