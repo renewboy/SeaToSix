@@ -1,6 +1,61 @@
-# 把海送上六楼
+<h1 align="center">
+  <a href="https://sea-to-six.netlify.app/"><img src="https://sea-to-six.netlify.app/title/sign.webp" width="600" alt="把海送上六楼"></a>
+</h1>
 
-单人横屏互动短篇。网页点 **开始游戏**，游戏封面点 **起风**，从一楼街口出发。每完成一层就会解锁下一层。展开手帕或点游戏里的 **楼层**，可以重玩已解锁的楼层。用鼠标或单指按住、拖动、松开。小鱼的嘴尖对准落点。鼠标掠过物件、在旁边停一停，或用手指轻触，都能发现小动作。部分场景可以按住空白处拉近看，拖动观察四周，松手回到主机位。完成一层后，点击右下角继续。
+<p align="center">
+  外婆说，六楼听不见海。<br>
+  「那我给你带上去。」
+</p>
+
+《把海送上六楼》是一款单人互动短篇。你提着半个西瓜走到巷口，接到外婆的电话。潮水退了，一朵浪却留在了杂货铺的卷闸门上。伸手把它提起来，沿着晾衣绳、饭桌和楼梯扶手，一层一层送到外婆手里。
+
+<p align="center">
+  <strong><a href="https://sea-to-six.netlify.app/">在线游玩</a></strong>　·　
+  <a href="https://sea-to-six.reddington11.chatgpt.site/">在 ChatGPT Site 游玩</a>　·　
+  <a href="https://www.bilibili.com/video/BV1u62Jz6E7U/">B 站宣传片（1 分 33 秒）</a>
+</p>
+
+[![游戏主题页，窗边的手帕上绣着蓝鲸、灯塔和一栋六层老楼](https://sea-to-six.netlify.app/media/readme/home.webp)](https://sea-to-six.netlify.app/)
+
+## 怎么把浪送上楼
+
+电脑用鼠标，手机横屏用一根手指。点 **开始游戏**，接起外婆的电话。按住卷闸门的下沿，拖动浪头，等下一件东西有了动静，再松手。送偏了，等浪弹回来就能再试。
+
+<p align="center">
+  <img src="https://sea-to-six.netlify.app/media/readme/whale.gif" width="49%" alt="二楼实机动图，鲸影从一张床单游向另一张">
+  <img src="https://sea-to-six.netlify.app/media/readme/echo.gif" width="49%" alt="四楼实机动图，敲击声沿着扶手传开，楼梯卷成海螺">
+</p>
+
+**二楼，晾衣巷。** 鲸只能在布里游。两张床单之间差了一小截，把手帕搭过去，等一等它的尾巴。
+
+**四楼，整栋楼是一枚海螺。** 在扶手上敲几下，听听楼上怎么回你。关着声音也能玩，沿栏杆亮起的波纹就是回声。
+
+## 手帕里的夏天
+
+<p align="center">
+  <img src="https://sea-to-six.netlify.app/media/sketch-2.webp" width="32%" alt="晾衣巷插画，晚风吹起藏着鲸的白床单">
+  <img src="https://sea-to-six.netlify.app/media/sketch-4.webp" width="32%" alt="楼道插画，螺旋楼梯尽头亮着一盏灯">
+  <img src="https://sea-to-six.netlify.app/media/sketch-6.webp" width="32%" alt="六楼插画，外婆在床的另一边拉住布角">
+</p>
+
+展开首页的刺绣手帕，点一扇窗就能重玩已解锁的楼层。翻到背面，可以逛幕后工作室。片名的六个字也能拆开玩，试着拨一拨「海」里的鲸。
+
+游戏里，点左上角的绣圈，能看见一路收集的绣图。送浪下楼后，记得回网站收下这趟旅程的明信片。
+
+<details>
+<summary>选层、暂停、存档与快捷键</summary>
+
+在游戏封面点「起风」可以从街口出发。在「楼层」里点「回网站」可以暂停，再点「继续游戏」回到刚才的场景。刷新网页会结束本次旅程，清除画迹和明信片。
+
+Netlify 版将收藏保存在当前浏览器。ChatGPT Site 支持登录后同步楼层、绣图和拾趣进度。楼层目录下方的「已同步」表示账号已收到收藏，「仅本次游玩」表示进度无法保存。
+
+- 点击「看海」或在封面、二楼按 V 沿街观景。滚轮前后移动并定住镜头，空格暂停或继续。点击「回晾衣巷」、轻触画面或按 Esc 返回。
+- 1 至 6 选择已解锁的楼层，L 打开或关闭楼层目录，方向键及回车选中。M 切换声音，R 重玩本层，Esc 松手或退出目录。沿楼层顺序前进时，点一下或按空格可以加快镜头移动。
+
+</details>
+
+<details>
+<summary>六层楼的提示与隐藏互动（含剧透）</summary>
 
 | 楼层 | 怎么把浪送上楼 | 还可以试试 |
 | --- | --- | --- |
@@ -13,7 +68,10 @@
 
 点击「送浪下楼」后，回浪经过本局走完的楼层，重现画迹、敲击节奏、航道、鲸的游姿和街口路线。街口走过多条路时，按最后走过各条路的顺序倒放。重玩六楼可以再看一遍。回到封面或刷新网页会清空这趟旅程的记忆，绣册里的收藏会保留。直接选层时，缺少的路线取车轮，缺少的敲击取三下。
 
-## 夏天的针脚
+</details>
+
+<details>
+<summary>绣册、夏日拾趣与隐藏章节（含剧透）</summary>
 
 点左上角的绣圈或按 B 打开绣册。底部可以翻到各楼和「回忆」。解锁的楼层会留下线索，点绣图能查看细节。走过一条街口路线后，从绣册回一楼可直接选路。街口还有别的走法，第一次上楼就能试。
 
@@ -32,23 +90,28 @@
 
 进入「回忆」可以查看四枚跨楼绣图的线索。从起点到触发地点，需要在同一趟旅程里完成相关动作。可以从楼层目录选层，刷新或回封面会结束这趟旅程。
 
-## 夏日拾趣
-
 点绣册上方的「夏日拾趣」，用左右箭头翻阅「看海」「街巷」「家常」「足迹」四组绣图。点一幅淡淡的线稿，读一句线索。随着你在楼里四处探索，绣绷里的图案会渐渐染上颜色。拾趣共 16 枚，单独计数，不影响第七章、各层奖励或结局。
 
-楼层目录下方显示收藏状态。游客的收藏保存在本机。登录后，「已同步」表示账号已收到当前收藏。「仅本次游玩」表示存储不可用。同步内容包括绣图、楼层、已发现的物件、看海里程碑和互动计数。画迹、敲击节奏和具体操作留在本次游戏里。
+</details>
 
-## 观景与快捷键
+---
 
-- 点击「看海」或在封面、二楼按 V 沿街观景。滚轮前后移动并定住镜头，空格暂停或继续。点击「回晾衣巷」、轻触画面或按 Esc 返回。
-- 1 至 6 选择已解锁的楼层，L 打开或关闭楼层目录，方向键及回车选中。M 切换声音，R 重玩本层，Esc 松手或退出目录。沿楼层顺序前进时，点一下或按空格可以加快镜头移动。
-## 主题网站
+## 技术与开发
 
-- 首页的手帕正面可以展开楼层地图，点绣在楼里的窗就能选层。翻到背面可进入幕后工作室。放映室可以直接跳到六层楼的镜头和片尾动画。
-- 打开「楼层」目录，点「回网站」可以暂停这一趟旅程。在同一页点「继续游戏」回到刚才的场景。送浪下楼后回到网站，可以保存本次旅程的明信片。刷新会清除本次画迹和明信片，保留已经解锁的楼层和收藏。
-- 声音档案馆里，点窗户可以听见各层的声音。试着敲一至三下四楼的扶手，留意六楼的灯。
+游戏使用 Godot 4.8 标准版、GDScript 和 Compatibility 渲染器，Web 导出使用单线程模板。游戏入口是 [journey.tscn](godot/journey.tscn)，主题页入口是 [site/index.html](site/index.html)。
 
-从仓库根目录运行以下命令，需要 Godot 4.8、Python 3 和 cwebp。打开 [本机网页](http://127.0.0.1:18476/)。
+### 本地运行
+
+安装 Git LFS、Godot 4.8 及对应版本的 Web 导出模板、Python 3 和 `cwebp`。视频、音频、图片、字体、模型和 Godot 二进制资源由 Git LFS 管理。只构建网页时，可以按以下方式拉取所需资源。
+
+```sh
+git lfs install
+GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/renewboy/SeaToSix.git
+cd SeaToSix
+git lfs pull --include="godot/**,site/**,design/0[246]-*.png"
+```
+
+在仓库根目录执行以下命令。将 `GODOT` 指向本机的 Godot 可执行文件，启动后打开 [本机网页](http://127.0.0.1:18476/)。
 
 ```sh
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
@@ -59,23 +122,64 @@ python3 tools/serve_web.py
 
 `site/` 包含主题站、影片和网页美术资源。`tools/build_site.py` 将站点、游戏音效和字体许可汇集到 `export/web/` 并导出游戏。只编辑网页时可运行 `python3 tools/build_site.py --site-only` 复用现有游戏。服务器需支持 HTTP 字节范围请求，供播放器跳到指定片段。
 
-### GitHub Actions 部署
+制作角色、片名或宣传片时，运行 `git lfs pull` 拉取当前版本的全部源素材。
 
-推送至 `main` 会用 Godot 4.8 构建完整网页。也可以在 Actions 手动运行 **Build and deploy Web**。要启用发布，将 Netlify 的 Project ID 写入 GitHub Actions 变量 `NETLIFY_SITE_ID`，将 Netlify 访问令牌写入 Actions Secret `NETLIFY_AUTH_TOKEN`。每次成功构建后，工作流通过 Netlify CLI 发布 `export/web/`。静态站点的收藏保存在访客浏览器中。[Netlify CLI 文档](https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/)
+<details>
+<summary>场景、交互与跨层运镜</summary>
+
+- `journey.tscn` 是入口。`journey.gd` 负责指针、楼层切换、跨层记忆和视口适配。二楼和封面共用晾衣巷，一楼和尾声共用街口。三至六楼按行进方向准备相邻场景。三至五楼通关后保留场景，停用渲染并缩小主视口，回浪时依次唤醒，回到封面时释放。各层与相邻镜头采用相同的窗口比例。宽屏扩展水平视野，近方形窗口扩展垂直视野。
+- `shared/floor.gd` 定义建场、逐帧更新、按下、拖动、松手与取消。`shared/wave.gd` 将各层抓取和释放接到同一个 `shared/current.gd`，读取关卡提供的接触点 `wave_edge`、材质或物件 `wave_kind` 和松手结果 `wave_result`。正值记录投送，负值触发回弹，零表示中性操作。有效投送保存沿途接触点、方向和力度。亲近度随陪伴和救鱼行为传递。`shared/melon.gd` 生成街口与卧室的网兜西瓜。使用 `at(world)` 从世界坐标得到逻辑像素，`hint(text, point, delta)` 标明引导，`finish()` 开启下一层。
+- `shared/stage.gd` 提供光源、接触阴影、分辨率和材质。使用 `style("wood", Color("98592d"), .24)` 取得同场景内缓存的木材。可选 wood、plaster、metal、ceramic、cloth、rubber、stone。单件需要动态改参数时复制材质实例。
+- `shared/interior.gd` 负责室内窗框、帘子、倒角木作、陶盆和海湾。`world/architecture/houses.gd` 的 `setup(side_filter, first_bay, last_bay)` 可截取单侧连续街区，末列不包含在内。`shared/knock.gd` 供四楼和六楼重放敲击。
+- `cloth/` 与 `cast/` 把小鱼和鲸分别投到布面。布边和缝隙使用同一只鲸的实时纹理做柔化，搭桥处按手帕与两张床单的接触宽度控制透光。上跃和下潜时使用同一鲸网格延伸出布面。`sound/` 包含声音素材及混音控制，`ui/` 以原生分辨率绘制文字与线条。
+- `web/shell.html` 是 Godot Web 导出模板。小鱼沿浪线标记文件下载与场景准备进度，气泡和海面独立运动。首次进入时准备晾衣巷、一楼街口、外婆和玩家的手模。空闲时按楼层准备相邻场景的资源和几何。网站按需加载同源的 `play.html`，入口和游戏共用 `site/progress.js` 的收藏状态。Web 首次绘制所需的材质、倒影和落日机位在小鱼加载页下分帧预热，镜头就绪后开始移动。
+- `travel/` 用相邻的两个实时视口完成连续运镜。实景窗口、搪瓷盆的水面和门框分别显示目标摄像机的画面。两端的环境声随镜头交接，抵达后开放操作。回程中 `undertow.gd` 让每个已完成楼层的 `reprise(u)` 驱动本层实景并返回光点的逻辑坐标。
+
+</details>
+
+<details>
+<summary>试玩与自动检查</summary>
+
+完成导入后，运行主线试玩。以下检查脚本均可用同一方式启动。
+
+```sh
+"$GODOT" --headless --path godot --script "$PWD/tools/play_journey.gd"
+```
+
+- `tools/play_journey.gd` 检查观景返回、提示、各层操作、节奏传递和四种街口回程。二楼的触摸轨迹、手帕和鲸影接缝由 `tools/playtest.gd` 覆盖。`tools/check_route.gd` 用连续单指输入走一遍主线并计时，追加 `-- --explore` 覆盖四路回游、绣帆接力、葱花港、信箱、楼下街景、床头画和多次抖布。`tools/check_current.gd` 验证鱼群反应、有效落点与四种视口比例。前两项在图形渲染器下可追加 `-- --frames="$PWD/.local/frames"` 保存实机画面。
+- `tools/check_street_stitches.gd` 验证街口和晾衣巷的分支。`tools/check_stitches.gd` 从空绣册用单指操作收集 22 枚绣图，检查直接选层和回浪时的解锁条件。`tools/check_rewards.gd` 经绣册打开六种自由玩法和第七章，并检查本局记忆和收藏。两个全收集测试都使用独立的内存存档。
+- `tools/check_outdoor_show.gd` 检查街口合奏与鲸群喷泉，`tools/check_interior_show.gd` 检查餐桌夜航与楼道音乐会，`tools/check_summer_show.gd` 检查鱼风筝与床边的水母。
+- `tools/check_street_extras.gd` 和 `tools/check_interior_extras.gd` 验证六层物件和观景的实际触发条件。`tools/check_exploration.gd` 集齐 16 枚拾趣，检查翻页、跨次合并和第七章的独立解锁条件。
+- `tools/check_chapters.gd` 覆盖顺序上楼、回浪、返回封面、选层和重玩，可用 `-- --frames="$PWD/.local/chapters"` 检查各阶段画面。
+
+</details>
+
+<details>
+<summary>网页构建与 Netlify 部署</summary>
+
+[GitHub Actions 工作流](.github/workflows/web.yml) 在推送到 `main` 或手动运行 **Build and deploy Web** 时检出网页所需的 LFS 资源并构建。配置 Actions 变量 `NETLIFY_SITE_ID` 和密钥 `NETLIFY_AUTH_TOKEN` 后，工作流使用 [Netlify CLI](https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/) 发布 `export/web/`。静态服务器需为 WebAssembly 返回 `application/wasm`。
 
 宣传片与六段楼层预览均为 1920 × 1080、30 帧/秒。构建时优先取 `export/trailer/把海送上六楼-宣传片-v8-1080p.mp4` 原片，缺少母版时取 `site/media/summer.mp4`。放映室和片尾入口共用影片地址，构建时按实际影片的修改时间更新缓存标识。
 
-首页「在bilibili观看」的链接由 `site/index.html` 的 `bilibili-video` 控制。填入宣传片的哔哩哔哩视频网址即可启用。制作簿的「详情」分别列出游戏、宣传片、网站与片名的统计。
+首页「在 bilibili 观看」的地址由 `site/index.html` 中的 `bilibili-video` 指定。
+
+</details>
+
+<details>
+<summary>界面字体、刺绣与指针</summary>
+
+UI 使用 Noto Sans SC 的 510 和 710 字重。更新中文时，下载 [Google Fonts 的可变字体](https://github.com/google/fonts/tree/main/ofl/notosanssc) 并命名为 `NotoSansSC.ttf`。从根目录用带 FontTools 的 Python 执行 `python3 tools/subset_type.py 字体所在目录`，再运行 Godot 导入。
 
 手帕正面的楼层号、锁和背面的五枚布签由 `python3 tools/atelier/applique.py` 生成，需要 NumPy、SciPy 和支持 WebP 的 Pillow。楼层图从左至右为一至六楼和锁，第二行表示选中。布签顺序与 `site/summer.js` 中的 `sites` 一致。
 
 游戏里的小鱼由 `ui/minnow.gdshader` 按像素绘制。运行 `"$GODOT" --path godot --audio-driver Dummy --script "$PWD/tools/atelier/cursors.gd"`，可以从游戏导出网站同款的普通、悬停和按压指针。
 
-### 立体片名
+绣册的花枝、线轴与纽扣工程位于 `design/needlework/`。用 Blender 分别运行 `tools/atelier/notions.py -- bract` 和 `tools/atelier/notions.py -- spool`，将 `.local/needlecraft/` 下同名 PNG 以 cwebp 质量 94、透明度质量 100 编码到 `godot/ui/quilt/`。
 
-点击首页片名的任意一个字，打开对应的分件模型。拖动空白处旋转，滚轮或双指缩放。点「拆开看」观察笔画与道具的前后关系。「回到街口」关闭模型，暂停的旅程保留在当前页面。
+</details>
 
-字模右上角的「音效」和 M 键控制动作声，切换汉字时保留本次会话的选择。每个字按需加载游戏录音。首页划过片名的声音随海风开关启停。放映室的「一朵浪上楼」和网站的 `#closing` 入口定位到片尾。
+<details>
+<summary>立体片名与片尾动画</summary>
 
 `design/lettering/` 保存六份带材质的 Blender 工程。首页和游戏封面共用 `godot/ui/title/` 的网格、两层光照贴图和部件动作。顶点中的编号按个位标识汉字，十位标识联动部件。`site/hai/` 的查看器按字加载 GLB，沿用 Blender 中的父子层级和转轴。
 
@@ -107,44 +211,10 @@ cwebp -quiet -q 96 -alpha_q 100 .local/letterpress/title.png -o godot/ui/title/s
 
 `tools/lettering/tide.py` 控制片尾的六级水阶、浪头、绣鱼和片名收拢。Blender 将「送」各部件的逐帧姿态写入 `song.json`。合成时，`finish.gd` 用同一机位区分釉面、帆船、落日和青花碗，只给金黄笔画应用封面着色器的 `apricot` 函数。六个字排齐后停留 4 秒，再随海面一起淡出。宣传片共 2,796 帧，时长 93.2 秒。
 
-### 宣传片制作
+</details>
 
-从仓库根目录执行 `sh tools/trailer/compose.sh`。FFmpeg 按 30 帧/秒拼接 `design/trailer/` 中的场景片段、窗前风铃和四段补拍镜头，配上 `design/lettering/soundtrack.m4a` 的 48 kHz 立体声混音。脚本输出投稿母版和 `site/media/summer.mp4`，检查帧数、音频长度并完整解码。运行 `python3 tools/build_site.py --site-only` 更新本机网页。
-
-`tools/trailer/` 保存实机摄影、剪辑表、调色和混音代码。`design/trailer/camera` 和 `links` 按两秒分段保存主摄影和补拍素材。`inserts` 保存游鱼图层。下面的命令在本机工作目录中抽查剪辑、重建混音。需要 C++17、FFmpeg、NumPy、SciPy、OpenCV 和 Pillow。
-
-```sh
-mkdir -p .local/trailer-edit
-cd .local/trailer-edit
-clang++ -std=c++17 -O3 -dynamiclib ../../tools/trailer/paint.cc -o paint.dylib
-python3 ../../tools/trailer/edit/edit.py samples 50 1230 1430
-python3 ../../tools/trailer/edit/mix.py
-cd ../..
-```
-
-用 `sh tools/trailer/shoot.sh` 重新录制风铃所在的镜头。渲染结果保存在 `.local/trailer-edit/`，审看后把对应的 window 和 bell 片段放入 `design/trailer/`，再执行合成。
-
-绣册的花枝、线轴与纽扣工程位于 `design/needlework/`。用 Blender 分别运行 `tools/atelier/notions.py -- bract` 和 `tools/atelier/notions.py -- spool`，将 `.local/needlecraft/` 下同名 PNG 以 cwebp 质量 94、透明度质量 100 编码到 `godot/ui/quilt/`。
-
-## 运行结构
-
-Godot 4.8 标准版打开 `godot/project.godot`。Web 预设使用 Compatibility 单线程模板。静态托管需要完整的 Web 导出目录及正确的 `application/wasm` 类型。
-
-- `journey.tscn` 是入口。`journey.gd` 负责指针、楼层切换、跨层记忆和视口适配。二楼和封面共用晾衣巷，一楼和尾声共用街口。三至六楼按行进方向准备相邻场景。三至五楼通关后保留场景，停用渲染并缩小主视口，回浪时依次唤醒，回到封面时释放。各层与相邻镜头采用相同的窗口比例。宽屏扩展水平视野，近方形窗口扩展垂直视野。
-- `shared/floor.gd` 定义建场、逐帧更新、按下、拖动、松手与取消。`shared/wave.gd` 将各层抓取和释放接到同一个 `shared/current.gd`，读取关卡提供的接触点 `wave_edge`、材质或物件 `wave_kind` 和松手结果 `wave_result`。正值记录投送，负值触发回弹，零表示中性操作。有效投送保存沿途接触点、方向和力度。亲近度随陪伴和救鱼行为传递。`shared/melon.gd` 生成街口与卧室的网兜西瓜。使用 `at(world)` 从世界坐标得到逻辑像素，`hint(text, point, delta)` 标明引导，`finish()` 开启下一层。
-- `shared/stage.gd` 提供光源、接触阴影、分辨率和材质。使用 `style("wood", Color("98592d"), .24)` 取得同场景内缓存的木材。可选 wood、plaster、metal、ceramic、cloth、rubber、stone。单件需要动态改参数时复制材质实例。
-- `shared/interior.gd` 负责室内窗框、帘子、倒角木作、陶盆和海湾。`world/architecture/houses.gd` 的 `setup(side_filter, first_bay, last_bay)` 可截取单侧连续街区，末列不包含在内。`shared/knock.gd` 供四楼和六楼重放敲击。
-- `cloth/` 与 `cast/` 把小鱼和鲸分别投到布面。布边和缝隙使用同一只鲸的实时纹理做柔化，搭桥处按手帕与两张床单的接触宽度控制透光。上跃和下潜时使用同一鲸网格延伸出布面。`sound/` 包含声音素材及混音控制，`ui/` 以原生分辨率绘制文字与线条。
-- `web/shell.html` 是 Godot Web 导出模板。小鱼沿浪线标记文件下载与场景准备进度，气泡和海面独立运动。首次进入时准备晾衣巷、一楼街口、外婆和玩家的手模。空闲时按楼层准备相邻场景的资源和几何。网站按需加载同源的 `play.html`，入口和游戏共用 `site/progress.js` 的收藏状态。Web 首次绘制所需的材质、倒影和落日机位在小鱼加载页下分帧预热，镜头就绪后开始移动。
-- `tools/play_journey.gd` 检查观景返回、提示、各层操作、节奏传递和四种街口回程。二楼的触摸轨迹、手帕和鲸影接缝由 `tools/playtest.gd` 覆盖。`tools/check_route.gd` 用连续单指输入走一遍主线并计时，追加 `-- --explore` 覆盖四路回游、绣帆接力、葱花港、信箱、楼下街景、床头画和多次抖布。`tools/check_current.gd` 验证鱼群反应、有效落点与四种视口比例。前两项在图形渲染器下可追加 `-- --frames="$PWD/.local/frames"` 保存实机画面。
-- `tools/check_street_stitches.gd` 验证街口和晾衣巷的分支。`tools/check_stitches.gd` 从空绣册用单指操作收集 22 枚绣图，检查直接选层和回浪时的解锁条件。`tools/check_rewards.gd` 经绣册打开六种自由玩法和第七章，并检查本局记忆和收藏。两个全收集测试都使用独立的内存存档。
-- `tools/check_outdoor_show.gd` 检查街口合奏与鲸群喷泉，`tools/check_interior_show.gd` 检查餐桌夜航与楼道音乐会，`tools/check_summer_show.gd` 检查鱼风筝与床边的水母。
-- `tools/check_street_extras.gd` 和 `tools/check_interior_extras.gd` 验证六层物件和观景的实际触发条件。`tools/check_exploration.gd` 集齐 16 枚拾趣，检查翻页、跨次合并和第七章的独立解锁条件。
-- `travel/` 用相邻的两个实时视口完成连续运镜。实景窗口、搪瓷盆的水面和门框分别显示目标摄像机的画面。两端的环境声随镜头交接，抵达后开放操作。回程中 `undertow.gd` 让每个已完成楼层的 `reprise(u)` 驱动本层实景并返回光点的逻辑坐标。`tools/check_chapters.gd` 覆盖顺序上楼、回浪、返回封面、选层和重玩，可用 `-- --frames="$PWD/.local/chapters"` 检查各阶段画面。
-
-UI 使用 Noto Sans SC 的 510 和 710 字重。更新中文时，下载 [Google Fonts 的可变字体](https://github.com/google/fonts/tree/main/ofl/notosanssc) 并命名为 `NotoSansSC.ttf`。从根目录用带 FontTools 的 Python 执行 `python3 tools/subset_type.py 字体所在目录`，再运行 Godot 导入。
-
-## 角色与声音
+<details>
+<summary>角色建模与绑定</summary>
 
 外婆全身使用 `design/models/Grandmother.glb`。头部、躯干、衣袖、双手及下肢属于同一组 21 个 Tripo 部件，共用一副 Godot 骨架。手臂根据握持方向解算，实际指腹之间的点驱动布角。独立的 `Pinch.glb` 只供玩家第一视角使用。两份参考图与模型同名。模型使用项目原创参考图在 Tripo Studio H3.5 私有模式生成，贴图为 4K 档。
 
@@ -165,7 +235,33 @@ python3 tools/actors/bake_skin.py --godot "$GODOT"
 "$GODOT" --headless --path godot --script "$PWD/tools/check_family.gd"
 ```
 
-[声音设计](design/声音设计.md) 定义街口、海光、到家三段音乐的进出和各个动作的声音。游戏使用 Sound 生成的原创器乐、生活环境和拟音。封面曲《起风之前》在封面和看海时连续循环，进入街口时渐隐。楼梯间的干声与反射分开定位，床沿和竹风铃使用单独的敲击录音。厨房航行、日落和回浪使用同一主题的器乐变奏。外婆和成年外孙女的十一句普通话对白由豆包工作按角色合成，分句后分别处理电话音、房间反射与响度。更新外婆在镜头中的四句对白时，用 FFmpeg 和 `python3 tools/voice_curves.py` 生成每秒 25 次采样的嘴型曲线。`godot/sound/shore.gd` 统一处理场景音乐、环境层、动作音池和切换淡出。`tools/check_sound.gd` 检查环境循环、重复触发、静音、揭纸和举布等行为。
+</details>
+
+<details>
+<summary>宣传片录制与剪辑</summary>
+
+从仓库根目录执行 `sh tools/trailer/compose.sh`。FFmpeg 按 30 帧/秒拼接 `design/trailer/` 中的场景片段、窗前风铃和四段补拍镜头，配上 `design/lettering/soundtrack.m4a` 的 48 kHz 立体声混音。脚本输出投稿母版和 `site/media/summer.mp4`，检查帧数、音频长度并完整解码。运行 `python3 tools/build_site.py --site-only` 更新本机网页。
+
+`tools/trailer/` 保存实机摄影、剪辑表、调色和混音代码。`design/trailer/camera` 和 `links` 按两秒分段保存主摄影和补拍素材。`inserts` 保存游鱼图层。下面的命令在本机工作目录中抽查剪辑、重建混音。需要 C++17、FFmpeg、NumPy、SciPy、OpenCV 和 Pillow。
+
+```sh
+mkdir -p .local/trailer-edit
+cd .local/trailer-edit
+clang++ -std=c++17 -O3 -dynamiclib ../../tools/trailer/paint.cc -o paint.dylib
+python3 ../../tools/trailer/edit/edit.py samples 50 1230 1430
+python3 ../../tools/trailer/edit/mix.py
+cd ../..
+```
+
+用 `sh tools/trailer/shoot.sh` 重新录制风铃所在的镜头。渲染结果保存在 `.local/trailer-edit/`，审看后把对应的 window 和 bell 片段放入 `design/trailer/`，再执行合成。
+
+</details>
+
+### 声音与对白
+
+外婆和成年外孙女的十一句普通话对白由火山引擎按角色合成，分句后分别处理电话音、房间反射与响度。游戏使用 Sound 生成的原创器乐、环境声和拟音。
+
+[声音设计](design/声音设计.md) 说明各段音乐和动作声的触发时机。`godot/sound/shore.gd` 管理场景音乐、环境声、动作音池和切换淡出。`tools/check_sound.gd` 检查环境循环、重复触发、静音、揭纸和举布。更新外婆在镜头中的四句对白时，用 FFmpeg 和 `python3 tools/voice_curves.py` 生成每秒 25 次采样的嘴型曲线。
 
 ## 许可
 
