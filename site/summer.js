@@ -63,7 +63,12 @@ sculpture.onclose=()=>{
   sculpture.replaceChildren();
   sound.returnToPage();
 };
-$('#hamburger').onclick=()=>menu(!$('#bar').classList.contains('expanded'));
+const hamburger = $('#hamburger');
+hamburger.onclick = event => {
+  const open = hamburger.getAttribute('aria-expanded') === 'false';
+  menu(open);
+  if (open && event.detail === 0) $('#links button').focus();
+};
 document.addEventListener('click',event=>{
   if (!event.target.closest('#hamburger')) menu(false);
   const close = event.target.closest('[data-close]');
@@ -74,7 +79,10 @@ document.addEventListener('click',event=>{
   }
 });
 document.onkeydown = e => {
-  if (e.key==='Escape') menu(false);
+  if (e.key==='Escape' && hamburger.getAttribute('aria-expanded') === 'true') {
+    if ($('#links').contains(document.activeElement)) hamburger.focus();
+    menu(false);
+  }
   if (map.open && !film.open && !$('#restart').open && ['ArrowUp','ArrowDown'].includes(e.key)){
     e.preventDefault();
     selectFloor(selected+(e.key==='ArrowUp'?1:-1));

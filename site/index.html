@@ -29,7 +29,11 @@
   </symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
   <symbol id="open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-6 6M10 20H4v-6m0 6 6-6"/></symbol>
-  <symbol id="share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.9"/><circle cx="6" cy="12" r="2.9"/><circle cx="18" cy="19" r="2.9"/><path d="m8.5 10.5 7-4m-7 7 7 4"/></symbol>
+  <symbol id="share-mark" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.9"/><circle cx="6" cy="12" r="2.9"/><circle cx="18" cy="19" r="2.9"/><path d="m8.5 10.5 7-4m-7 7 7 4"/></symbol>
+  <symbol id="github-mark" viewBox="0 0 16 16">
+   <path fill="currentColor" stroke="none" d="M6.76562 11.3281C4.70312 11.0781 3.25 9.59375 3.25 7.67188C3.25 6.89063 3.53125 6.04688 4 5.48438C3.79688 4.96875 3.82813 3.875 4.0625 3.42188C4.6875 3.34375 5.53125 3.67188 6.03125 4.125C6.625 3.9375 7.25 3.84375 8.01562 3.84375C8.78125 3.84375 9.40625 3.9375 9.96875 4.10938C10.4531 3.67188 11.3125 3.34375 11.9375 3.42188C12.1562 3.84375 12.1875 4.9375 11.9844 5.46875C12.4844 6.0625 12.75 6.85938 12.75 7.67188C12.75 9.59375 11.2969 11.0469 9.20312 11.3125C9.73438 11.6562 10.0938 12.4062 10.0938 13.2656V14.8906C10.0938 15.3594 10.4844 15.625 10.9531 15.4375C13.7812 14.3594 16 11.5312 16 8.03125C16 3.60938 12.4062 0 7.98438 0C3.5625 0 0 3.60938 0 8.03125C0 11.5 2.20312 14.375 5.17188 15.4531C5.59375 15.6094 6 15.3281 6 14.9062V13.6563C5.78125 13.75 5.5 13.8125 5.25 13.8125C4.21875 13.8125 3.60938 13.25 3.17188 12.2031C3 11.7812 2.8125 11.5313 2.45312 11.4844C2.26562 11.4688 2.20312 11.3906 2.20312 11.2969C2.20312 11.1094 2.51562 10.9688 2.82812 10.9688C3.28125 10.9688 3.67188 11.25 4.07812 11.8281C4.39062 12.2813 4.71875 12.4844 5.10938 12.4844C5.5 12.4844 5.75 12.3438 6.10938 11.9844C6.375 11.7188 6.57812 11.4844 6.76562 11.3281Z"/>
+  </symbol>
+  <symbol id="bilibili-mark" viewBox="0 0 24 24"><path d="m6 2 4 4m8-4-4 4"/><rect x="1.5" y="6" width="21" height="15.6" rx="4.2"/><path d="M8 12v3.3m8-3.3v3.3" stroke-width="2.4"/></symbol>
   <symbol id="bell" viewBox="0 0 24 24"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4"/></symbol>
   <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.8 19 12 7 19.2Z" fill="currentColor" stroke-width="1.3"/></symbol>
   <symbol id="wind" viewBox="0 0 36 36"><path d="M3 12h16a5 5 0 1 0-5-5M1 18h28a4 4 0 1 0-4-4M6 24h13a4.7 4.7 0 1 1-4.7 5"/></symbol>
@@ -50,10 +54,18 @@
   <a href="#atelier">幕后工作室</a>
   <a href="#stats">制作簿</a>
   <a href="#listening">声音档案馆</a>
+  <div class="profile-links menu-profiles">
+   <a href="https://github.com/renewboy" target="_blank" rel="noopener noreferrer" aria-label="GitHub 个人主页"><svg aria-hidden="true"><use href="#github-mark"/></svg>GitHub</a>
+   <a href="https://space.bilibili.com/1659164042" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#bilibili-mark"/></svg>B 站主页</a>
+  </div>
  </nav>
  <div class="tools">
   <button data-sound aria-pressed="false" aria-label="开启海风声" title="开启海风声"><svg><use href="#bell"/></svg></button>
-  <button id="share-page" aria-label="分享游戏"><svg><use href="#share"/></svg><span>分享</span></button>
+  <button id="share-page" aria-label="分享游戏"><svg><use href="#share-mark"/></svg><span>分享</span></button>
+  <div class="profile-links toolbar-profiles">
+   <a href="https://github.com/renewboy" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#github-mark"/></svg><span>GitHub 个人主页</span></a>
+   <a href="https://space.bilibili.com/1659164042" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#bilibili-mark"/></svg><span>B 站个人主页</span></a>
+  </div>
   <button id="hamburger" aria-label="打开目录" aria-expanded="false" aria-controls="links"><i></i><i></i></button>
  </div>
 </header>
@@ -199,6 +211,10 @@
   </div>
   <footer class="content">
    <a href="#home"><img src="title/sign.webp?v=apricot" alt="把海送上六楼"></a>
+   <div class="profile-links">
+    <a href="https://github.com/renewboy" target="_blank" rel="noopener noreferrer" aria-label="GitHub 个人主页"><svg aria-hidden="true"><use href="#github-mark"/></svg>GitHub</a>
+    <a href="https://space.bilibili.com/1659164042" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#bilibili-mark"/></svg>B 站主页</a>
+   </div>
    <button id="show-credits">制作与致谢</button>
    <a href="#home">回到巷口 ↑</a>
   </footer>
@@ -242,7 +258,7 @@
  <p>《把海送上六楼》是用鼠标或单指游玩的互动短篇。按住、拖动、松开，就能把浪往楼上送。每走完一层，下一扇窗就会打开。</p>
  <p>游戏由创作者与 Codex 协作完成，使用 Godot、Blender 和 Tripo 制作场景与角色。配乐与拟音使用 Sound，人物对白由火山引擎合成。网站的刺绣画面使用 OpenAI 图像生成工具创作。</p>
  <p>游玩收藏保存在这台设备上。通过支持账号同步的页面登录时，绣图、楼层和拾趣进度可以同步。手势和旅程明信片留在本机。</p>
- <div class="legal"><a href="GodotLicense.txt" target="_blank">Godot</a><a href="hai/ThreeLicense.txt" target="_blank">Three.js</a><a href="LetterLicense.txt" target="_blank">Noto Sans SC</a><a href="./Credits.txt" target="_blank">材质与作者</a></div>
+ <div class="legal"><a href="GodotLicense.txt" target="_blank">Godot</a><a href="hai/ThreeLicense.txt" target="_blank">Three.js</a><a href="LetterLicense.txt" target="_blank">Noto Sans SC</a><a href="./OcticonsLicense.txt" target="_blank" rel="noopener noreferrer">Octicons</a><a href="./Credits.txt" target="_blank">材质与作者</a></div>
 </dialog>
 <dialog class="small" id="share" aria-label="分享游戏">
  <button class="exit icon" aria-label="关闭" data-close><svg><use href="#close"/></svg></button>
