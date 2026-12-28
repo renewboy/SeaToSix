@@ -1,0 +1,86 @@
+name: Build and deploy Web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seatosix-web
+  cancel-in-progress: false
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GODOT_RELEASE: 4.8-stable
+      GODOT_TEMPLATES: 4.8.stable
+      NETLIFY_SITE_ID: ${{ vars.NETLIFY_SITE_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache@v6
+        id: godot
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES }}/web_nothreads_release.zip
+          key: godot-${{ env.GODOT_RELEASE }}-linux-x86_64-web-nothreads
+
+      - name: Install Godot and its Web export template
+        if: steps.godot.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          editor="Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          templates="Godot_v${GODOT_RELEASE}_export_templates.tpz"
+          download="https://github.com/godotengine/godot-builds/releases/download/$GODOT_RELEASE"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 --remote-name "$download/$editor" --remote-name "$download/$templates"
+          printf '%s  %s\n' \
+            df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893 "$editor" \
+            b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78 "$templates" | sha256sum --check
+          unzip -q "$editor"
+          install -D "${editor%.zip}" "$HOME/.local/bin/godot"
+          destination="$HOME/.local/share/godot/export_templates/$GODOT_TEMPLATES"
+          mkdir -p "$destination"
+          unzip -jo "$templates" templates/web_nothreads_release.zip -d "$destination"
+
+      - name: Export the website and game
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y webp
+          export GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --headless --path godot --editor --import 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
+          python3 tools/build_site.py 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error|^ERROR:' "$RUNNER_TEMP"/godot-{import,export}.log; then
+            exit 1
+          fi
+          for file in index.html play.html play.js play.wasm play.pck media/summer.mp4; do
+            test -s "export/web/$file"
+          done
+          du -sh export/web
+
+      - uses: actions/setup-node@v6
+        if: env.NETLIFY_SITE_ID != ''
+        with:
+          node-version: '24'
+
+      - name: Install Netlify CLI
+        if: env.NETLIFY_SITE_ID != ''
+        run: npm install --global netlify-cli@27.33.0
+
+      - name: Deploy to Netlify
+        if: env.NETLIFY_SITE_ID != ''
+        shell: bash
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          : "${NETLIFY_AUTH_TOKEN:?Set the NETLIFY_AUTH_TOKEN Actions secret}"
+          netlify deploy --prod --no-build --dir export/web --message "$GITHUB_SHA"

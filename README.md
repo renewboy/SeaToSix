@@ -59,6 +59,10 @@ python3 tools/serve_web.py
 
 `site/` 包含主题站、影片和网页美术资源。`tools/build_site.py` 将站点、游戏音效和字体许可汇集到 `export/web/` 并导出游戏。只编辑网页时可运行 `python3 tools/build_site.py --site-only` 复用现有游戏。服务器需支持 HTTP 字节范围请求，供播放器跳到指定片段。
 
+### GitHub Actions 部署
+
+推送至 `main` 会用 Godot 4.8 构建完整网页。也可以在 Actions 手动运行 **Build and deploy Web**。要启用发布，将 Netlify 的 Project ID 写入 GitHub Actions 变量 `NETLIFY_SITE_ID`，将 Netlify 访问令牌写入 Actions Secret `NETLIFY_AUTH_TOKEN`。每次成功构建后，工作流通过 Netlify CLI 发布 `export/web/`。静态站点的收藏保存在访客浏览器中。[Netlify CLI 文档](https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/)
+
 宣传片与六段楼层预览均为 1920 × 1080、30 帧/秒。构建时优先取 `export/trailer/把海送上六楼-宣传片-v8-1080p.mp4` 原片，缺少母版时取 `site/media/summer.mp4`。放映室和片尾入口共用影片地址，构建时按实际影片的修改时间更新缓存标识。
 
 首页「在bilibili观看」的链接由 `site/index.html` 的 `bilibili-video` 控制。填入宣传片的哔哩哔哩视频网址即可启用。制作簿的「详情」分别列出游戏、宣传片、网站与片名的统计。
