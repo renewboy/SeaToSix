@@ -1,7 +1,5 @@
 extends Node
 ## Only one floor accepts input. A travelling camera can see two live views.
-const Coda := preload("res://floors/tide/return_wave.gd")
-const Street := preload("res://main.tscn")
 const HUD := preload("res://ui/landing.gd")
 const Room := preload("res://shared/room.gd")
 const Shot := preload("res://travel/shot.gd")
@@ -64,6 +62,8 @@ var _stitch_view := SubViewport.new()
 var _pattern := preload("res://ui/stitch_art.gd").new()
 var _inside := true
 var wave := preload("res://shared/wave.gd").new()
+var _street_scene: PackedScene
+var _tide_script: Script
 
 
 func _ready() -> void:
@@ -106,6 +106,25 @@ func _ready() -> void:
 		if _curtain:
 			_boot = 4
 			_curtain.progress(.62)
+	var paced_boot := _curtain != null and OS.has_feature("web_ios")
+	if paced_boot:
+		_site = JavaScriptBridge.get_interface("SeaSite")
+		if _site and _site.embedded():
+			var entry := int(_site.start())
+			if entry in range(1,7) and collection.can_enter(entry):
+				await _open_embedded(entry)
+				return
+	if paced_boot:
+		# Separate engine startup, asset loading and scene construction on iOS.
+		set_process(false)
+		set_process_input(false)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_street_scene = load("res://main.tscn")
+		_curtain.progress(.66)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_boot = 5
 	_reserve(2)
 	_mount(0)
 	get_window().size_changed.connect(_fit)
@@ -115,10 +134,43 @@ func _ready() -> void:
 	else:
 		_reserve(1)
 		_prime("shore")
+	if paced_boot:
+		set_process(true)
+		set_process_input(true)
+
+
+func _open_embedded(index: int) -> void:
+	# The host already opens on a floor. Prepare that room under the loading
+	# curtain and build the cover when the player returns to it.
+	set_process(false)
+	set_process_input(false)
+	await get_tree().process_frame
+	var key := _key_for(index)
+	_reserve(key,key!=2)
+	var room := rooms[key]
+	if not room.street:
+		while not room.actor.built:
+			_curtain.progress(.65+.24*float(room.actor.batches)/(float(room.actor.batches)+7.))
+			await get_tree().process_frame
+		room.warm = true
+		_building = null
+	_mount(index)
+	get_window().size_changed.connect(_fit)
+	_curtain.progress(.92)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_boot = 0
+	_bind_site()
+	_curtain.reveal()
+	set_process(true)
+	set_process_input(true)
 
 
 func _launch() -> void:
 	match _boot:
+		5:
+			_tide_script = load("res://floors/tide/return_wave.gd")
+			_curtain.progress(.75)
 		4:
 			_reserve(1)
 			rooms[1].view.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -151,14 +203,18 @@ func _launch() -> void:
 	if _boot==0:
 		_site = JavaScriptBridge.get_interface("SeaSite")
 		if _site:
-			screen.embedded = _site.embedded()
 			var start := int(_site.start())
 			if start>0:
 				_site_request(start)
-			_site_listener = JavaScriptBridge.create_callback(_site_command)
-			_site.listen(_site_listener)
+			_bind_site()
 		if not _loading:
 			_curtain.reveal()
+
+
+func _bind_site() -> void:
+	screen.embedded = _site.embedded()
+	_site_listener = JavaScriptBridge.create_callback(_site_command)
+	_site.listen(_site_listener)
 
 
 func _site_command(args: Array) -> void:
@@ -263,8 +319,14 @@ func _reserve(key: int, paced := false) -> void:
 	var room := Room.new()
 	var source: Resource
 	match key:
-		1: source = Coda
-		2: source = Street
+		1:
+			if not _tide_script:
+				_tide_script = load("res://floors/tide/return_wave.gd")
+			source = _tide_script
+		2:
+			if not _street_scene:
+				_street_scene = load("res://main.tscn")
+			source = _street_scene
 		5:
 			if not _paper_room:
 				_paper_room = load("res://floors/summer/summer.gd")
@@ -286,7 +348,7 @@ func _reserve(key: int, paced := false) -> void:
 
 
 func _budget() -> bool:
-	if _album_warm:
+	if _boot>0 or _album_warm:
 		return true
 	if changing:
 		return _shot==null and (not _loading or _wait>.28)
@@ -591,11 +653,11 @@ func _load_target(dt: float) -> void:
 		return
 	if not _building and not rooms.has(key):
 		_release_except(key)
-		_reserve(key,true)
+		_reserve(key,key!=2)
 	if not rooms.has(key):
 		return
 	var room := rooms[key]
-	if _curtain:
+	if _curtain and not room.street:
 		var n: int = room.actor.batches
 		var built := .13+.49*float(n)/(float(n)+7.)
 		var total: float = 6.+room.actor.preview_count()
